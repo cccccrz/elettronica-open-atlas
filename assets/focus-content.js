@@ -7162,6 +7162,489 @@ window.ATLAS_FOCUS = {
           ]
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-sampling-reconstruction",
+      "chapterTitle": "采样、重建与混叠",
+      "intro": "本章从基础均匀采样与混叠出发，明确带限采样定理和理想 sinc 插值，推导冲激模型的频谱复制及尺度，最后比较 ADC 前抗混叠滤波和 DAC 后重建的实际限制。",
+      "lessons": [
+        {
+          "id": "dsp-sampling-reconstruction-sampling-theorem",
+          "title": "Nyquist 条件、理想重建与带限假设",
+          "english": "Nyquist condition and ideal reconstruction",
+          "number": "01.02",
+          "definition": "**采样定理**（Sampling theorem）说明，在规定的带限信号类、理想均匀采样及无噪条件下，适当高的采样率使连续时间信号可以由全部样本唯一确定。采样之前必须明确原信号的频谱支持范围。",
+          "formula": "\\[X(f)=0\\quad (|f|>B)\\]\\[f_s=1/T_s>2B.\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "最高频率与 Nyquist 边界",
+              "body": "这里以连续时间傅里叶变换 \\(X(f)=\\int x(t)e^{-j2\\pi ft}\\,dt\\) 为约定，f 以 Hz 计。严格基带带限（Band-limited）意味着频谱在 |f|>B 处为零。若 \\(f_s>2B\\)，采样副本之间有正间隔，允许在理想情况下提取原频谱。**Nyquist 频率**（Nyquist frequency）指给定采样率的一半 \\(f_s/2\\)，而 Nyquist 采样率通常指基带带宽 B 对应的理论下限 2B；前者由采样率决定，后者由信号频谱支持决定，二者虽都以 Hz 表示但意义不同。本章采用严格大于，避免边界纯正弦在采样点全为零的歧义。某些严格的有限能量带限信号类在恰好等号时也有重建结论，但带边线谱等情况不能直接套用。带通信号还可能允许专门规划的欠采样，需要验证谱带不重叠，而不是一律按最高频率或带宽套一个公式。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "从理想矩形低通到 sinc 插值",
+              "body": "设归一化 \\(\\operatorname{sinc}(u)=\\sin(\\pi u)/(\\pi u)\\)，并约定 sinc(0)=1。对以单位面积冲激表示的样本序列，理想重建低通在 \\(|f|<f_s/2\\) 内的增益为 T_s，带外为零（尺度来由见下一节）。其冲激响应为 \\[h_r(t)=\\operatorname{sinc}(t/T_s).\\] 因为在非零整数点 sinc 等于零，在零点等于1，将核平移到每个采样时刻并用样本值加权，会逐点保留采样值，同时在两采样点之间连续插值：\\[x(t)=\\sum_{n\\in\\mathbb Z}x[n]\\operatorname{sinc}(t/T_s-n).\\] 在通常有限能量严格带限信号条件下，这个理想插值重建原信号；具体收敛意义随信号类而定。sinc 核双边无限长，非因果；实际有限长度、有限延迟滤波仅能近似。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "采样点吻合不等于任意信号可恢复",
+              "body": "理想重建的唯一性依赖先验带限限制；不限制频域支持时，无数连续函数可通过同一组点。把任意非零的 \\(\\sin(2\\pi f_s t)\\) 加到原信号上，在 t=nT_s 处添加项为零，因此不改变任何样本，但改变了模拟波形。再者，采样定理使用整条无限样本序列，有限观察记录、量化、噪声、时钟抖动、数据丢失和实际滤波会破坏理想重建条件。通过有限样本的平滑曲线并不自动等于原信号。"
+            }
+          ],
+          "example": "模拟基带信号严格带限至 B=2 kHz，采用 f_s=6 kHz 理想采样。Nyquist 频率、采样间隔及理想重建低通通带增益分别是多少？",
+          "examples": [
+            {
+              "prompt": "模拟基带信号严格带限至 B=2 kHz，采用 f_s=6 kHz 理想采样。Nyquist 频率、采样间隔及理想重建低通通带增益分别是多少？",
+              "solution": "Nyquist 频率为3 kHz，严格大于2 kHz；\\(T_s=1/6000\\,\\mathrm{s}\\approx0.1667\\,\\mathrm{ms}\\)。以未加尺度的冲激采样模型表示时，理想低通截止3 kHz、通带增益 T_s。若采用其他冲激尺度约定，需要相应调整增益。"
+            },
+            {
+              "prompt": "某一条有限能量信号的样本为 x[0]=1，其余所有 n 的样本为0。按理想 Nyquist 带内插值恢复的波形及 t=T_s/2 的值是什么？",
+              "solution": "所有平移项除了 n=0 都为零，因此插值波形为 \\(\\operatorname{sinc}(t/T_s)\\)，在 t=T_s/2 的值为 \\(\\operatorname{sinc}(1/2)=2/\\pi\\approx0.6366\\)。该重建核频谱刚好延伸至 Nyquist 边界，用来演示临界带限核，而非声称其严格带宽小于 f_s/2。"
+            }
+          ],
+          "mistake": "采样定理不是任意连续信号的重建保证；Nyquist 边界、有限观测和实际滤波限制必须说明。",
+          "diagram": "sampling-sinc-kernel"
+        },
+        {
+          "id": "dsp-sampling-reconstruction-sampling-impulse-train",
+          "title": "冲激采样与频谱周期复制",
+          "english": "Impulse-train sampling and spectral replication",
+          "number": "01.03",
+          "definition": "**冲激采样**（Impulse-train sampling）用周期 Dirac 冲激列在连续时间中表示各个采样值。它是数学模型，并非真实 ADC 输出无穷高的脉冲。该模型自然导出采样后的频谱以采样率为间隔复制。",
+          "formula": "\\[p(t)=\\sum_{n\\in\\mathbb Z}\\delta(t-nT_s)\\]\\[x_p(t)=x(t)p(t)\\]\\[=\\sum_{n\\in\\mathbb Z}x(nT_s)\\delta(t-nT_s).\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "冲激列的傅里叶变换",
+              "body": "仍采用 01.02 的 Hz 傅里叶变换约定，周期冲激列可写为广义傅里叶级数 \\(p(t)=\\frac1{T_s}\\sum_{k\\in\\mathbb Z}e^{j2\\pi kf_st}\\)，因为每一周期的单位面积冲激给出相同的傅里叶系数 1/T_s。由复指数的频域冲激关系得到 \\[P(f)=\\frac1{T_s}\\sum_{k\\in\\mathbb Z}\\delta(f-kf_s).\\] 其中每个频域冲激的权重为 1/T_s；冲激的箭头表示面积而非普通函数值。采用角频率变换约定时冲激列的尺度形式不同，不能混用 Hz 与 rad/s 公式。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "时域相乘使谱在频域反复复制",
+              "body": "连续时间乘积对应频域卷积，因此 \\[X_p(f)=X(f)*P(f)\\]\\[=\\frac1{T_s}\\sum_{k\\in\\mathbb Z}X(f-kf_s).\\] 每个谱副本的位置平移 kf_s，并乘 1/T_s；不是仅移动原谱一次，也不是每个输入谱样本仅保留一个离散频率。如果原谱仅在 [−B,B] 非零，且 f_s>2B，则相邻支撑之间有间隔 f_s−2B。理想低通保留中心副本，并用增益 T_s 抵消采样尺度，便得到 X(f)。另一种推导从样本冲激列直接变换得到 \\(X_p(f)=\\sum_n x[n]e^{-j2\\pi fnT_s}\\)，与 DTFT 的关系通过 Ω=2π fT_s 建立；详细数字频域性质见下一章。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "副本重叠与不可逆混叠",
+              "body": "当多个频谱副本在某区间重叠时，那里观察到的是来自不同模拟频率成分的线性和。原始谱信息由多项叠加为一项，因此在一般带限假设不足或采样率太低时不能从样本唯一分离。对于某特定稀疏或结构已知信号，额外先验可能允许不同恢复方法，但常规低通插值无法凭空识别已折叠成同一频率的成分。工程上必须在 ADC 前抑制会落入关注频带的信号，而不是期待采样后的数字低通逆转混叠。"
+            }
+          ],
+          "example": "原谱 X(f) 是 |f|≤1 kHz 内幅值 A 的矩形，采样率4 kHz。写出前三个副本的支撑和幅值。",
+          "examples": [
+            {
+              "prompt": "原谱 X(f) 是 |f|≤1 kHz 内幅值 A 的矩形，采样率4 kHz。写出前三个副本的支撑和幅值。",
+              "solution": "\\(T_s=1/4000\\,\\mathrm{s}\\)。中心副本 [−1,1] kHz，k=−1 副本 [−5,−3] kHz，k=+1 副本 [3,5] kHz。每个副本的谱幅值均为 4000A（按 Hz 变换和未缩放冲激列的约定），彼此不重叠；理想重建乘 T_s 恢复中心幅值 A。"
+            },
+            {
+              "prompt": "同一矩形谱改为采样率1.5 kHz，频率 f=0.75 kHz 处有几份副本叠加？",
+              "solution": "中心副本 [−1,1] kHz 与 k=1 副本 [0.5,2.5] kHz 均包含0.75 kHz；其他副本不包含该频率。于是该点谱幅值为 \\(2f_s A=3000A\\)，低通无法把这两项分开。"
+            }
+          ],
+          "mistake": "冲激采样副本需保留 1/T_s 系数；理想恢复中心副本需匹配 T_s 增益。重叠是频谱相加，不是单独搬运某一成分。",
+          "diagram": "sampling-spectrum-replica"
+        },
+        {
+          "id": "dsp-sampling-reconstruction-anti-alias",
+          "title": "抗混叠与重建滤波的工程限制",
+          "english": "Anti-alias and reconstruction filter limitations",
+          "number": "01.04",
+          "definition": "实际模数与数模转换中的滤波器必须满足有限衰减、过渡带与延迟约束。抗混叠滤波位于 ADC 的模拟输入侧，**重建滤波器**（Reconstruction filter）位于 DAC 的模拟输出侧，主要抑制重复谱像并满足通带幅相要求。",
+          "formula": "\\[\\text{模拟输入}\\to\\text{抗混叠滤波}\\to\\text{ADC}\\]\\[\\text{DAC}\\to\\text{重建滤波}\\to\\text{模拟输出}\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "通带、阻带与采样率裕量",
+              "body": "理想矩形低通不可因果且需要无限脉冲响应；模拟滤波器有有限阶数、过渡带和阻带抑制。若目标是保留 [−B,B] 带内信号，通常将通带边缘设置在 B 附近，并要求会折叠进入所需带内的高频成分获得足够衰减。在采样率 f_s 的情形，第一组正频率折叠到目标带内的区间从 f_s−B 开始延伸至 f_s+B。例如 f_s=10 kHz、B=2 kHz，8 kHz 以上的这一组频率会混叠到带内；若希望整个第一 Nyquist 区域都不受混叠影响，则阻带条件可能更严格。提高采样率使通带与第一组关键阻带之间留有更宽间隔，降低模拟滤波陡度要求，但不自动滤除所有带外扰动。应根据输入频谱、所需 SNR、动态范围和阻带指标确定要求。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "DAC 的零阶保持与重复谱像",
+              "body": "常见理想化 DAC 输出采用**零阶保持**（Zero-order hold, ZOH）：在两个更新时刻之间把样本值保持 T_s。数学上将冲激采样序列与 \\(g(t)=1\\)（0≤t<T_s，否则0）卷积，保持核的变换为 \\[G(f)=T_s e^{-j\\pi fT_s}\\operatorname{sinc}(fT_s).\\] 与前一节 X_p 带有 1/T_s 的尺度相消后，有效中心副本乘 \\(e^{-j\\pi fT_s}\\operatorname{sinc}(fT_s)\\)。因此中心带内幅值也可能下降，而 f_s 及非零整数倍处是 sinc 零点。重要的是，在这些零点附近仍可能存在频谱副本，而非所有谱像都被 ZOH 删除。模拟重建低通需要抑制不需要的谱像，有时还要用数字或模拟均衡补偿通带 sinc 下垂；应避免在 sinc 零点附近强行求逆。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "抗混叠和抗镜像的区别",
+              "body": "抗混叠滤波处理尚未采样的模拟信号，以免不同模拟频率进入同一数字频率；重建（抗镜像）滤波处理 DAC 输出，选择需要的模拟频带并抑制其周期副本。它们都要考虑有限过渡带、幅相误差和元件非理想，但解决的是不同阶段的问题。实际 ADC 量化、采样保持带宽、抖动等也限制有效精度，量化误差模型详见数值表示章节。无限 sinc 重建只给出理想参考，不能直接当作可部署的有限延迟滤波器。"
+            }
+          ],
+          "example": "ADC 采样率10 kHz，只关注0–2 kHz。输入存在 8.5 kHz 的零相位实余弦。若模拟抗混叠滤波在8.5 kHz提供40 dB幅度衰减，折叠频率与相对输入振幅是多少？",
+          "examples": [
+            {
+              "prompt": "ADC 采样率10 kHz，只关注0–2 kHz。输入存在 8.5 kHz 的零相位实余弦。若模拟抗混叠滤波在8.5 kHz提供40 dB幅度衰减，折叠频率与相对输入振幅是多少？",
+              "solution": "采样后折叠频率为 \\(|10-8.5|=1.5\\) kHz，在所需带内。40 dB 衰减对应幅度比例 \\(10^{-40/20}=0.01\\)，混叠成分振幅被降到输入的1%。若该带外干扰初始幅度很大，仍可能超出误差预算。"
+            },
+            {
+              "prompt": "理想 ZOH DAC 更新率 f_s=8 kHz，输出中心频带的2 kHz余弦。求保持导致的相对幅度及分贝衰减。",
+              "solution": "归一化频率 fT_s=1/4，幅度 \\(\\operatorname{sinc}(1/4)=2\\sqrt2/\\pi\\approx0.9003\\)，相对增益约 \\(20\\log_{10}(0.9003)\\approx-0.912\\) dB。若需要平坦的模拟输出，应考虑可实现的通带均衡和谱像抑制。"
+            }
+          ],
+          "mistake": "抗混叠在ADC前，抗镜像重建在DAC后；ZOH 不会自动去除所有谱像，还会引入通带 sinc 下垂。",
+          "diagram": "sampling-zoh-response"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：有限 sinc 插值与混叠验证",
+          "language": "python",
+          "intro": "使用 Python 3 标准库，选择原创严格带限信号 x(t)=sinc(2t)，以8Hz采样；用有限样本近似理想插值，并验证两个混叠余弦的采样序列无法区分。",
+          "code": "from math import sin, cos, pi\n\ndef sinc(u):\n    # 定义 sinc(0)=1，避免数值除零\n    return 1.0 if u == 0 else sin(pi*u)/(pi*u)\n\nfs = 8.0\n# 原始信号 x(t)=sinc(2t)，其谱支持 |f|<=1 Hz\ndef x(t):\n    return sinc(2*t)\n\ndef reconstruct(t, N):\n    # 截断理想 sinc 插值到 [-N,N]；不是无限和\n    return sum(x(n/fs)*sinc(fs*t-n) for n in range(-N,N+1))\n\nfor t in (0.0625, 0.1875, 0.3125):\n    exact = x(t)\n    approx = reconstruct(t, 64)\n    print(f\"t={t:.4f}: exact={exact:.6f}, estimate={approx:.6f}, \"\n          f\"error={abs(exact-approx):.2e}\")\n\n# 对零相位实余弦，1 Hz 与 7 Hz 在 8 Hz 采样时不可区分\nerror = max(abs(cos(2*pi*n/fs)-cos(2*pi*7*n/fs))\n            for n in range(32))\n# 比较容许浮点舍入误差\nprint(\"aliased sample arrays equal:\", error < 1e-12)",
+          "explanation": [
+            "解析信号的谱支持在±1Hz以内，采样率8Hz满足严格采样条件；在理想无限样本条件下 sinc 插值可以重建它。",
+            "有限求和只用129个样本，因此估计误差不必为零；打印非采样时刻的原信号、估计值和绝对误差。",
+            "零相位1Hz与7Hz余弦在8Hz采样下得到相同序列，浮点误差通过容许阈值判断。这是混叠的数值例，不是恢复真实模拟频率的算法。"
+          ],
+          "output": "t=0.0625: exact=0.974495, estimate=0.974495, error=3.20e-07\nt=0.1875: exact=0.784213, estimate=0.784214, error=9.60e-07\nt=0.3125: exact=0.470528, estimate=0.470526, error=1.60e-06\naliased sample arrays equal: True"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-storage",
+      "chapterTitle": "文件系统与持久化",
+      "intro": "本章从路径、目录及文件描述符的对象关系出发，介绍文件读写、缓冲与I/O行为，再讨论写入完成、名字变更和介质持久化之间的区别。最后用一个只在自建目录运行的C/POSIX程序验证基本操作。",
+      "lessons": [
+        {
+          "id": "os-concurrency-storage-filesystem",
+          "title": "文件、目录和 inode",
+          "english": "Files, directories and inodes",
+          "number": "06.01",
+          "definition": "**文件系统**（File system）组织存储设备上的数据与元数据，为程序提供文件、目录及访问接口。在类 Unix 文件系统中，**inode**（Index node）是标识文件对象并记录其元数据与数据位置的结构；文件名通常保存在目录项中，而不是作为文件对象唯一身份。",
+          "formula": "\\[\\text{路径}\\to\\text{目录项}\\to\\text{文件对象}\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "路径、目录项与文件数据",
+              "body": "文件名属于某个目录。绝对路径从根目录解析，相对路径通常从当前工作目录开始（部分系统调用可相对目录描述符解析）。在典型 Unix 文件系统中，目录项建立名字到 inode 编号的关联；inode 保存文件类型、权限、属主、长度、链接数、时间戳和定位数据的映射信息。数据块保存文件内容，空闲空间分配结构记录哪些块可使用，超级块等结构保存文件系统总体信息。实际文件系统可能采用 extents、树索引、写时复制或其他数据布局，不必等同简化的直接块指针模型。多个硬链接可以在同一文件系统内指向同一个 inode；符号链接则是独立文件对象，其内容指定另一条路径，目标可以不存在。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "权限与删除名字",
+              "body": "POSIX 常见权限位区分所有者、所属组和其他用户的读 r、写 w、执行 x；文件的 r/w/x 分别控制读内容、修改和执行的相应访问，目录的 x 表示路径搜索/进入，r 表示读取目录项列表，w 配合必要的搜索权限用于增删改目录项。创建文件时提供的 mode 会受 umask 等机制影响，ACL、有效用户身份、挂载状态和特权也可能改变实际检查结果。删除普通文件使用 unlink，通常主要检查父目录权限而非文件内容是否可写（还要考虑 sticky bit 等约束）。若最后一个硬链接被删除但仍有打开引用，在典型 Unix 语义下文件数据可继续由现有描述符访问，直到相关引用释放后才有资格回收。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "文件描述符与打开文件说明",
+              "body": "**文件描述符**（File descriptor, FD）是进程用于引用已打开对象的小整数；它不是 inode 编号。open 成功时建立打开文件说明（Open file description），记录当前文件偏移及文件状态标志，描述符引用该说明。独立 open 同一文件通常有各自偏移；dup 或 fork 继承的描述符可引用同一打开文件说明，因此共享偏移和相应状态标志。描述符自身某些标志（如 close-on-exec）则独立保存。close 释放描述符引用，不必立即销毁底层对象。路径后来被重命名不会使现有打开描述符自动失效；文件表和描述符表的具体内核实现依系统而异。"
+            }
+          ],
+          "example": "文件 A 和 B 是指向同一 inode 的两个硬链接。删除 A 后 B 是否还可以读取？若再删除 B，但有进程保持原文件打开，会发生什么？",
+          "examples": [
+            {
+              "prompt": "文件 A 和 B 是指向同一 inode 的两个硬链接。删除 A 后 B 是否还可以读取？若再删除 B，但有进程保持原文件打开，会发生什么？",
+              "solution": "删除 A 只移除该名字，B 仍引用同一对象。再删除 B 后无目录名；仍打开该对象的进程可继续通过描述符读取，直到最后相关引用释放后数据才有资格回收。删除名字不等于立即擦除所有数据。"
+            },
+            {
+              "prompt": "进程 open 一个普通文件得到 fd1，再 dup 得 fd2。fd1 从文件开头成功读了3字节，随后 fd2 读2字节，若文件足够长且无其他访问，它从哪里开始？",
+              "solution": "两描述符共享一个打开文件说明及偏移；fd1 读完后偏移为3，fd2 从零基字节偏移3开始读，成功读2字节后偏移为5。若是同一文件的独立 open，则通常分别维护自己的偏移。"
+            }
+          ],
+          "mistake": "文件名、inode、打开文件说明和进程描述符不是同一个对象；删除路径也不等于立刻释放打开文件。",
+          "diagram": "os-file-links"
+        },
+        {
+          "id": "os-concurrency-storage-io",
+          "title": "文件 I/O、阻塞与异步",
+          "english": "File I/O, blocking and asynchronous operations",
+          "number": "06.02",
+          "definition": "**文件输入输出**（File input/output, I/O）通过操作系统接口读取或写入已打开对象。**阻塞 I/O**（Blocking I/O）允许调用等待所需操作完成或数据就绪，**非阻塞 I/O**（Non-blocking I/O）在适用对象尚不就绪时通常立即报告暂时不能完成；**异步 I/O**（Asynchronous I/O）允许先提交工作，再经通知或完成队列取得其结果。",
+          "formula": "\\[\\text{open}\\to\\text{read/write}\\to\\text{close}\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "系统调用接口与库缓冲",
+              "body": "open、read、write、lseek、close 是常见 POSIX 文件操作接口，在 Linux 上通常通过 C 库包装调用进入内核（具体实现可能选择不同的底层系统调用）。read(fd,buffer,count) 返回实际读取字节数；write 返回实际接受的字节数。相比之下，C 标准 I/O 的 fopen/fread/fwrite/printf 管理 FILE 流，可能在用户态缓冲数据并合并底层读写。fflush 将适用的输出流中尚未交给底层文件的缓冲数据推送出去，但不等于存储介质持久化。读写时不要将字符串终止符与文件实际字节数混淆；read 不自动追加空字符。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "部分读写、文件偏移及错误",
+              "body": "即使请求很大，一次 read/write 仍可能仅成功处理其中部分字节，例如遇到信号、对象可用空间不足或其他限制；应按实际返回值推进缓冲区位置和剩余长度。对于普通文件，read 请求大于零且返回0通常表示在当前位置到达文件末尾（EOF）；请求零字节时返回0则不说明已到文件末尾。返回−1表示错误并可检查 errno，包括被信号中断的 EINTR 或非阻塞时 EAGAIN/EWOULDBLOCK。POSIX lseek 可以调整支持定位对象的偏移；例如普通文件通常支持，而管道不支持。O_APPEND 语义是每次写操作在当前文件末尾进行偏移定位与写入，不能据此把多个 write 调用当作同一个不可分割事务。write 成功也不保证介质持久化。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "同步调用、非阻塞与真实异步",
+              "body": "阻塞 read（如从空管道读取）可能等待数据或 EOF，阻塞 write 也可能等待可用空间。非阻塞模式下，支持这一语义的对象尚未就绪时可报告 EAGAIN，应用可用 poll/select 等待就绪再重试；就绪只是提示，仍应处理返回值及可能竞争。普通文件在 Linux 上不能简单依靠 O_NONBLOCK 获得真正不会等待存储设备的磁盘 I/O；应结合对象类型和平台。真正异步接口把请求及完成分离，提交成功不是 I/O 已经完成，缓冲区和对象必须维持到操作完成所要求的生命周期。异步完成也与数据是否持久化不同，持久化需独立的同步语义。"
+            }
+          ],
+          "example": "read 请求8字节第一次返回3，第二次返回2，第三次返回0。第一次调用前文件偏移为0，三次调用请求长度均大于0，无其他访问。如何解释？",
+          "examples": [
+            {
+              "prompt": "read 请求8字节第一次返回3，第二次返回2，第三次返回0。第一次调用前文件偏移为0，三次调用请求长度均大于0，无其他访问。如何解释？",
+              "solution": "实际读到5字节，然后在当前位置观察到 EOF；偏移为5。程序应按 3+2 处理有效数据而不是填满8字节假定；不能对剩余未初始化缓冲数据进行字符串操作。"
+            },
+            {
+              "prompt": "在支持非阻塞语义的空管道中，写端仍打开，非阻塞 read 返回−1且 errno=EAGAIN。是否可以认定 EOF？",
+              "solution": "不能。EAGAIN 表示暂时没有可读数据，写端仍可能写入；可等待就绪后再次读取。普通管道 EOF 条件见进程通信章节。"
+            }
+          ],
+          "mistake": "read/write 返回实际数量而非必然等于请求；非阻塞就绪不等于异步完成，异步完成又不等于数据持久化。"
+        },
+        {
+          "id": "os-concurrency-storage-crash",
+          "title": "持久化、日志与崩溃一致性",
+          "english": "Persistence, journaling and crash consistency",
+          "number": "06.03",
+          "definition": "**持久化**（Persistence）指数据达到系统所承诺的可在指定故障模型后保留的存储状态。**崩溃一致性**（Crash consistency）是当更新被突然中断时，恢复过程仍能得到满足规定一致性约束的文件系统状态。两者需要明确操作顺序与系统保证。",
+          "formula": "\\[\\text{应用缓冲}\\to\\text{内核缓存}\\to\\text{存储设备}\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "为什么 write 成功还不够",
+              "body": "应用的 fwrite 可能只修改用户态缓冲；底层 write 成功也可能只是将数据提交至内核页缓存，脏页稍后才写入设备。设备本身还可能有易失性写缓存。fsync(fd) 请求将该打开文件相关的数据及为恢复文件所需的元数据同步到存储系统，fdatasync 对非必要元数据的同步要求较少。成功与否必须检查：例如空间不足、I/O 错误或系统不支持某操作可能导致失败。普通 close 不等于 fsync，close 也可能报告先前写入错误；Linux 上通常不要简单重试失败的 close，因为描述符可能已释放并被复用。持久化保证取决于文件系统、设备、驱动、正确的刷新语义及实际故障模型；不能声称 fsync 能抵抗任意硬件故障。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "原子重命名与目录同步",
+              "body": "在支持相应语义的本地类 Unix 文件系统中，常见更新模式是在同一目录建立新临时文件，完整 write 并检查，fsync 临时文件，随后成功 rename 为目标名字。对于同一文件系统中普通文件的适用 rename，运行时名字切换具有原子命名语义，避免读者看到新文件逐段写入的过程；但 rename 本身不等于断电持久化。Linux 上还需在支持目录 fsync 的文件系统中打开并 fsync 相关目录，特别是创建、删除、重命名改变目录项时。跨目录、跨文件系统、网络文件系统及其他平台有额外限制；例如跨文件系统 rename 可能失败。任何步骤失败都应向上层报告，不能保证新版本已持久化，也不能盲目覆盖旧内容。应用若要求多个对象间事务原子性，需要更完整的协议或事务存储。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "日志、提交和崩溃后恢复",
+              "body": "文件更新可能同时改变数据块、inode 与空闲块分配信息，如果只写入其中部分就断电，结构可能不一致。**日志文件系统**（Journaling file system）通常先按规定顺序记录事务相关更新，在满足提交条件后写入提交记录，再把更新复制到最终位置（checkpoint）。恢复时识别有效且已提交的事务并按日志协议重做，未提交、不完整或损坏的记录不能当成已提交事务。日志策略可能只保护元数据，也可能保护数据，具体保证因文件系统与配置不同。文件系统结构一致不代表每笔应用写都持久化，更不代表应用多文件事务一致。工程上需根据目标存储协议、失败路径及恢复测试建立可信保证。"
+            }
+          ],
+          "example": "某程序 fwrite 返回成功，随后 fflush 返回成功，就准备向用户承诺断电后新数据必然存在。有什么问题？",
+          "examples": [
+            {
+              "prompt": "某程序 fwrite 返回成功，随后 fflush 返回成功，就准备向用户承诺断电后新数据必然存在。有什么问题？",
+              "solution": "fflush 仅将适用的标准I/O用户态缓冲推进到底层；写入可能仍在内核或设备缓存中。需要检查写入结果、适用的文件 fsync 及涉及目录项时的目录同步，还应明确文件系统和硬件的保证，不能以 fflush 成功给出绝对断电承诺。"
+            },
+            {
+              "prompt": "旧文件内容为 A，程序把 B 写入同目录临时文件，文件 fsync 成功，尚未 rename 时发生断电。是否应认定 B 已成为旧路径的新内容？",
+              "solution": "不能，因为还未进行名字切换；按该应用更新协议，旧目标路径并未完成新版本提交。若旧内容 A 先前已经持久化，正常恢复应以既定文件系统保证为准保留旧目标；临时文件是否存在取决于目录项更新与恢复条件。若实际在 rename 之后、目录同步之前断电，同样不能仅凭运行时名字切换断言断电后新名字必然存在。"
+            }
+          ],
+          "mistake": "写成功、fflush、close、原子 rename 都不能直接代替持久化同步；日志保证范围取决于协议与故障模型。",
+          "diagram": "os-storage-persistence"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "C/POSIX：写入、同步、重命名和读回",
+          "language": "c",
+          "intro": "在 Linux 支持目录 fsync 的本地文件系统中，将以下保存为 storage_example.c，用 cc -Wall -Wextra -Werror -std=c11 storage_example.c -o storage_example 编译并运行。程序仅在当前目录建立独立临时子目录，无需管理员权限，不会访问其他用户文件。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <fcntl.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <unistd.h>\n\nstatic int write_all(int fd, const char *p, size_t n) {\n    while (n > 0) {\n        ssize_t k = write(fd, p, n);\n        if (k < 0 && errno == EINTR) continue;\n        if (k < 0) return -1;\n        if (k == 0) { errno = EIO; return -1; }\n        p += k; n -= (size_t)k;\n    }\n    return 0;\n}\n\nint main(void) {\n    char dir[] = \"./storage-demo-XXXXXX\";\n    if (mkdtemp(dir) == NULL) {\n        perror(\"mkdtemp\");\n        return 1;\n    }\n    int dfd = -1, fd = -1, rc = 1;\n    int created = 0, renamed = 0;\n    const char data[] = \"sample=42\\n\";\n    char buf[sizeof data];  // 多留一个字节检测异常多出的内容\n    size_t used = 0;\n\n    // 仅在刚创建的私有目录内操作，不读写其他文件。\n    dfd = open(dir, O_RDONLY | O_DIRECTORY);\n    if (dfd < 0) { perror(\"open directory\"); goto cleanup; }\n    fd = openat(dfd, \"draft\", O_CREAT | O_EXCL | O_RDWR, 0600);\n    if (fd < 0) { perror(\"openat\"); goto cleanup; }\n    created = 1;\n\n    // 写入返回值可能小于请求，因此循环写完。\n    if (write_all(fd, data, sizeof data - 1) < 0) {\n        perror(\"write\"); goto cleanup;\n    }\n    // 同步文件内容，错误必须检查。\n    if (fsync(fd) < 0) { perror(\"fsync file\"); goto cleanup; }\n    if (renameat(dfd, \"draft\", dfd, \"record\") < 0) {\n        perror(\"renameat\"); goto cleanup;\n    }\n    renamed = 1;\n    // Linux 支持目录同步的文件系统：同步名称更新。\n    if (fsync(dfd) < 0) { perror(\"fsync directory\"); goto cleanup; }\n\n    // rename 改变名字；原来的打开描述符仍可使用。\n    if (lseek(fd, 0, SEEK_SET) < 0) {\n        perror(\"lseek\"); goto cleanup;\n    }\n    while (used < sizeof buf) {\n        ssize_t k = read(fd, buf + used, sizeof buf - used);\n        if (k < 0 && errno == EINTR) continue;\n        if (k < 0) { perror(\"read\"); goto cleanup; }\n        if (k == 0) break;\n        used += (size_t)k;\n    }\n    if (used != sizeof data - 1 || memcmp(buf, data, used) != 0) {\n        fputs(\"unexpected file content\\n\", stderr); goto cleanup;\n    }\n    printf(\"read: %.*s\", (int)used, buf);\n    puts(\"file sync and directory sync succeeded\");\n    rc = 0;\n\ncleanup:\n    // 只清理自己创建的文件及目录；不重试失败的 close。\n    if (fd >= 0 && close(fd) < 0) { perror(\"close\"); rc = 1; }\n    if (created && unlinkat(dfd, renamed ? \"record\" : \"draft\", 0) < 0) {\n        perror(\"unlinkat\"); rc = 1;\n    }\n    if (dfd >= 0 && close(dfd) < 0) { perror(\"close directory\"); rc = 1; }\n    if (rmdir(dir) < 0) { perror(\"rmdir\"); rc = 1; }\n    return rc;\n}",
+          "explanation": [
+            "mkdtemp 创建唯一私有目录；openat 以目录描述符为基准，使用 O_CREAT|O_EXCL 创建新文件。循环 write 处理部分写入与 EINTR。",
+            "文件 fsync 后 renameat 切换名称，再检查目录 fsync。已经打开的描述符仍能定位、读取与核对内容；读循环按真实字节数推进并检测 EOF。",
+            "成功或错误都会清理本程序创建的文件、关闭描述符及删除自建目录；错误时返回非零。实际运行只证明正常调用及读回成功，并未模拟断电，不把该输出冒充崩溃测试。"
+          ],
+          "output": "read: sample=42\nfile sync and directory sync succeeded"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-dft-fft",
+      "chapterTitle": "DFT、FFT 与频谱分析",
+      "intro": "一段录音只留下八个样本。能否从中读出音调和振幅？在尾部添上二十四个零，屏幕上就有了四倍的频点，究竟多知道了什么？先把这八个数拆成旋转的分量，再沿着同一组频点做卷积。最后把记录切成块，看看怎样让滤波结果在接缝处也保持正确。",
+      "lessons": [
+        {
+          "id": "dsp-dft-fft-dft",
+          "title": "离散傅里叶变换、逆变换与频率刻度",
+          "english": "Discrete Fourier transform, inverse transform and frequency bins",
+          "number": "03.01",
+          "definition": "把每个样本看成一个带符号的权重，依次乘上匀速旋转的单位向量，再求和。旋转速度若恰能抵消信号中某个分量的转动，那个分量就会同向累加。**离散傅里叶变换**（discrete Fourier transform，DFT）让向量在整段内分别转过整数圈，得到一组复系数。每个系数对应一个**频点**（frequency bin）。图中八个位置按计算顺序排列，下排给出有符号频率。",
+          "formula": "令 \\(N\\) 为变换长度，\\(x[n]\\) 为输入，\\(X[k]\\) 为系数，\\(n,k\\) 均从 \\(0\\) 到 \\(N-1\\)。记 \\(j^2=-1\\)，令 \\(W_N=e^{-j2\\pi/N}\\)。正变换取负指数，求和不缩放。\\[X[k]=\\sum_{n=0}^{N-1}x[n]W_N^{kn}.\\]**离散傅里叶逆变换**（inverse discrete Fourier transform，IDFT）把各频点换回正向旋转，合成时除以 \\(N\\)。\\[x[n]=\\frac1N\\sum_{k=0}^{N-1}X[k]W_N^{-kn}.\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "为什么逆变换只除一次",
+              "body": "将正变换代回去，观察原来第 \\(m\\) 个样本对重建的第 \\(n\\) 个样本有多少贡献。它的权重是\\[\\frac1N\\sum_{k=0}^{N-1}W_N^{k(m-n)}.\\]当 \\(m=n\\) 时，每一项都是一，权重为一。其余情形的公比不等于一，升到 \\(N\\) 次方却等于一，几何级数之和为零。这就是各旋转分量的**正交性**（orthogonality）。也因此，若 \\(x[n]=A e^{j2\\pi rn/N}\\)，整数 \\(r\\) 对应的频点（按 \\(N\\) 取模）独得 \\(NA\\)。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "从圈数换算到赫兹",
+              "body": "**采样频率**（sampling frequency）\\(f_s\\) 表示每秒采样次数，相邻样本间隔 \\(T_s=1/f_s\\) 秒。先取 \\(N\\) 个实测样本。首末采样时刻相差 \\((N-1)T_s\\)，按块重复时下一块从 \\(NT_s\\) 起步。多转一圈的频率差便是**频点间隔**（bin spacing）\\[\\Delta f=\\frac{f_s}{N}.\\]以 \\(r\\) 表示带符号的圈数，\\(r/N\\) 的单位为周每样本，\\(\\omega_r=2\\pi r/N\\) 的单位为弧度每样本，\\(f_r=r\\Delta f\\) 的单位为赫兹。频点越密未必越能分开两条谱线，第 03.04 节将把观测长度单独列出。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "上半段编号为什么表示负频率",
+              "body": "每个采样间隔多转一整圈，采样值完全相同。因此 \\(k\\) 和 \\(k-N\\) 都可标记同一列基向量。选区间 \\([-f_s/2,f_s/2)\\) 时，若 \\(2k<N\\)，取 \\(r=k\\)，其余取 \\(r=k-N\\)。偶数长度的**奈奎斯特频点**（Nyquist bin）只有一个，双边图常标成 \\(-f_s/2\\)，单边图常标成 \\(+f_s/2\\)。奇数长度没有这个点。"
+            },
+            {
+              "number": "03.01.04",
+              "title": "从复系数读出实正弦的峰值",
+              "body": "实输入满足**共轭对称性**（conjugate symmetry），即 \\(X[(-k)\\bmod N]=X[k]^*\\)，星号表示复共轭。峰值为 \\(A\\) 的实余弦可拆成两个幅值为 \\(A/2\\) 的反向旋转分量。满长矩形观测下，孤立且正好落在格上的实余弦，在正频率内部点的**单边幅度谱**（one-sided amplitude spectrum）读数为 \\(2|X[k]|/N\\)。直流和偶长奈奎斯特点各自与自身配对，只取 \\(|X[k]|/N\\)。要保留直流的符号，用均值 \\(X[0]/N\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中 \\(f_s=8000\\,\\mathrm{Hz}\\)，\\(N=8\\)。输入以伏计，\\(x[n]=1+2\\sin(\\pi n/4)\\)。求全部非零系数，并用逆变换检查第 \\(2\\) 号样本。",
+              "solution": "直流给出 \\(X[0]=8\\)。用 \\(2\\sin\\theta=(e^{j\\theta}-e^{-j\\theta})/j\\)，得 \\(X[1]=-8j\\)，\\(X[7]=8j\\)，分别对应 \\(+1\\) 和 \\(-1\\,\\mathrm{kHz}\\)。其余为零。第 \\(2\\) 号样本的两个旋转因子为 \\(j,-j\\)，故 \\(x[2]=(8+8+8)/8=3\\)，与时域一致。单边峰值为 \\(2\\,\\mathrm V\\)。"
+            },
+            {
+              "prompt": "改取 \\(N=7\\)，\\(f_s=700\\,\\mathrm{Hz}\\)。编号 \\(3,4\\) 分别代表什么频率？若输入为复指数 \\(e^{-j6\\pi n/7}\\)，哪一格非零？",
+              "solution": "间隔 \\(100\\,\\mathrm{Hz}\\)，圈数分别为 \\(3,-3\\)，即 \\(300,-300\\,\\mathrm{Hz}\\)。复指数只有负向旋转，故仅 \\(X[4]=7\\)。不能将负频部分丢掉再把正频翻倍。"
+            }
+          ],
+          "example": "图中 \\(f_s=8000\\,\\mathrm{Hz}\\)，\\(N=8\\)。输入以伏计，\\(x[n]=1+2\\sin(\\pi n/4)\\)。求全部非零系数，并用逆变换检查第 \\(2\\) 号样本。",
+          "mistake": "幅度取绝对值会丢掉相位。把一条正弦换成同频余弦，内部频点的模可以不变，逆变换却需要原来的复系数。",
+          "diagram": "dsp03-dft"
+        },
+        {
+          "id": "dsp-dft-fft-dft-circular",
+          "title": "循环卷积的回绕与线性卷积的零填充",
+          "english": "Circular convolution and zero padding for linear convolution",
+          "number": "03.02",
+          "definition": "设两段非空序列 \\(x,h\\) 从编号零开始，长度分别为 \\(L,M\\)，区间外补零。**线性卷积**（linear convolution）把每对乘积 \\(x[m]h[q]\\) 放在编号 \\(m+q\\) 处。**循环卷积**（circular convolution）只有 \\(P\\) 个位置，编号越界就从头继续计数。图中最后一项回到第一格，改变了本来正确的开头。",
+          "formula": "令 \\(P\\ge\\max(L,M)\\)，两输入末尾补零至 \\(P\\) 点。记 \\(y=x*h\\)，\\(X_P,H_P\\) 为两输入的 \\(P\\) 点变换。逐点相乘再做同长逆变换得到 \\(c\\)。对 \\(0\\le n<P\\)，\\[c[n]=\\sum_{m=0}^{P-1}x[m]h[(n-m)\\bmod P].\\]等价地，\\[c[n]=\\sum_{a\\in\\mathbb Z}y[n+aP].\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "频域乘积怎样决定落点",
+              "body": "展开 \\(X_P[k]H_P[k]\\)。乘积 \\(x[m]h[q]\\) 带有因子 \\(W_P^{k(m+q)}\\)。逆变换再乘 \\(W_P^{-kn}\\) 并对 \\(k\\) 求平均。按上一节的正交性，只要 \\(m+q-n\\) 为 \\(P\\) 的整数倍，这一项就被完整保留。于是编号相差整周期的结果会相加，形成**时域混叠**（time-domain aliasing）。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "为尾部留够空间",
+              "body": "最大的可能编号为 \\((L-1)+(M-1)\\)。要对任意这样的输入都保证各项不折回，变换长度须满足\\[P\\ge L+M-1.\\]这就是卷积中**零填充**（zero padding）的依据。取更长也可以，逆变换后只留前 \\(L+M-1\\) 项。已知端点为零时可先按有效支撑重算长度；若起点非零，还要保留两段起点之和。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令 \\(x=(1,2,3)\\)，\\(h=(1,-1)\\)。比较三点和四点频域乘法的输出。",
+              "solution": "从当前样本减去前一个样本，首尾外侧按零处理，得到 \\(y=(1,1,1,-3)\\)。三点时 \\(c[0]=1-3=-2\\)，其余两项为一。四点恰好容纳全部输出，得到原来的四项。三点结果的和仍为零，只验总和无法发现回绕。"
+            },
+            {
+              "prompt": "两段长度为 \\(100,29\\)，取 \\(127\\) 点是否够用？",
+              "solution": "末项编号为 \\(127\\)，但最后一格编号只有 \\(126\\)。两段末值的乘积会加到首项。取 \\(128\\) 点即可，恰为二的幂只是计算上的便利。"
+            }
+          ],
+          "example": "令 \\(x=(1,2,3)\\)，\\(h=(1,-1)\\)。比较三点和四点频域乘法的输出。",
+          "mistake": "要在变换前给两个输入补零。已经相加的两项不会因给逆变换结果末尾添零而自动分离。",
+          "diagram": "dsp03-dft-circular"
+        },
+        {
+          "id": "dsp-dft-fft-fft",
+          "title": "奇偶分解、蝶形运算与计算量",
+          "english": "Radix-2 fast Fourier transform and butterfly cost",
+          "number": "03.03",
+          "definition": "**快速傅里叶变换**（fast Fourier transform，FFT）是一类复用中间和来计算 DFT 的算法。以时间抽取的基二算法为例，从偶数位置抽出一列，从奇数位置抽出另一列，分别计算半长变换 \\(E,O\\)。一对输出共用偶列项，旋转后的奇列项在一边相加、另一边相减，图中的一次**蝶形运算**（butterfly）便能同时得到它们。",
+          "formula": "设 \\(N\\) 为偶数，记 \\(Q=N/2\\)。对 \\(0\\le k<Q\\)，先用**旋转因子**（twiddle factor）校正奇序列晚一个样本的相位，令 \\(t=W_N^k O[k]\\)，再算\\[X[k]=E[k]+t,\\]\\[X[k+Q]=E[k]-t.\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "减号从哪一步出现",
+              "body": "偶数项的指数因子为 \\(W_N^{2mk}=W_Q^{mk}\\)，奇数项还多乘 \\(W_N^k\\)。将频点从 \\(k\\) 换成 \\(k+Q\\)，半长变换各自重复一遍，额外因子却多乘 \\(W_N^Q=-1\\)。所以一对输出共用同一个复乘结果。若把奇偶位置错分成前后两半，这个推导就不再成立。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "从一级蝶形数到整次变换",
+              "body": "若 \\(N=2^p\\)，递归至单点共 \\(p=\\log_2N\\) 级。每级处理全部 \\(N\\) 个位置，每两个位置组成一只蝶形。总数为 \\((N/2)\\log_2N\\)。按每只一次复乘、两次复加减计，未扣去乘一等简化。直接套定义要算 \\(N^2\\) 个乘积，基二算法的运算量降至 \\(O(N\\log N)\\)。缓存、重排和专用指令还会影响实际耗时。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对 \\(x=(1,2,3,4)\\) 手算两级蝶形，检查正变换的指数符号。",
+              "solution": "偶列 \\((1,3)\\) 给 \\(E=(4,-2)\\)，奇列 \\((2,4)\\) 给 \\(O=(6,-2)\\)。第零对输出为 \\(10,-2\\)。下一对有 \\(W_4=-j\\)，乘积为 \\(2j\\)。按编号排好得 \\((10,-2+2j,-2,-2-2j)\\)。共轭对称符合实输入条件。"
+            },
+            {
+              "prompt": "算一次 \\(1024\\) 点基二变换，未做简化时复乘和复加减各几次？",
+              "solution": "共 \\(10\\) 级，每级 \\(512\\) 只蝶形，复乘 \\(5120\\) 次，复加减 \\(10240\\) 次。直接法的复乘计数为 \\(1048576\\)。这些计数不能直接当成处理器的加速比。"
+            }
+          ],
+          "example": "对 \\(x=(1,2,3,4)\\) 手算两级蝶形，检查正变换的指数符号。",
+          "mistake": "二的幂是这里逐级平分的条件。其他长度也有快速算法。为凑长度而补零会改变输出频率网格，不能把新数组的前几项当作原来同编号的系数。",
+          "diagram": "dsp03-fft"
+        },
+        {
+          "id": "dsp-dft-fft-spectral-leakage",
+          "title": "有限观测、窗函数与频谱泄漏",
+          "english": "Windowing, spectral leakage and the picket-fence effect",
+          "number": "03.04",
+          "definition": "只截取 \\(L\\) 个样本，相当于给长信号乘一个只在这段内取一的**矩形窗**（rectangular window）。一般的**窗函数**（window function）用权重 \\(w[n]\\) 控制各样本的贡献。原来一条理想谱线的能量散布到邻近频率，称为**频谱泄漏**（spectral leakage）。图中蓝线给出一条复指数截短后的连续曲线，圆点和短线在同一条曲线上读数。",
+          "formula": "令 \\(N\\ge L\\)，先给实测段加窗，再补零。第 \\(k\\) 个系数就是在 \\(f_k=k f_s/N\\) 处取样的结果。\\[X_w(f)=\\sum_{n=0}^{L-1}x[n]w[n]e^{-j2\\pi fn/f_s}.\\]对单位复指数 \\(x[n]=e^{j2\\pi f_0n/f_s}\\)，令 \\(\\delta=(f-f_0)/f_s\\)。矩形窗下由几何级数得到\\[\\frac{|X_w(f)|}{L}=\\left|\\frac{\\sin(\\pi L\\delta)}{L\\sin(\\pi\\delta)}\\right|.\\]当 \\(\\delta\\) 为整数时按极限取一。",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "一条曲线与两套读数",
+              "body": "峰两侧最近零点之间称为**主瓣**（main lobe），外侧较小的波瓣称为**旁瓣**（side lobes）。矩形窗在 \\(L\\ge2\\) 时，第一零点距峰 \\(f_s/L\\)。若 \\(N=L\\) 且峰恰好落在格上，其他格全踩在零点上。稍微挪动音调，许多格就会同时亮起。即使没有噪声，峰也可能恰好落在两格之间，离散读数低估峰高。这种只隔着栅格看曲线的现象称为**栅栏效应**（picket-fence effect）。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "两条近邻谱线能否分开",
+              "body": "**频率分辨率**（frequency resolution）在这里指从谱形区分邻近分量的能力。补零缩小 \\(f_s/N\\)，便于找峰，却保持窗和主瓣宽度不变。若维持采样率并取得更多真实样本，同类窗的主瓣通常会变窄。矩形窗的峰到首零距离可作量级参照，能否看到两个峰还受相对幅度、相位、噪声及判据影响。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "强音旁边的弱音",
+              "body": "强分量的旁瓣可能盖住弱分量。**汉恩窗**（Hann window）的一种周期形式为\\[w[n]=\\tfrac12-\\tfrac12\\cos(2\\pi n/L),\\]其中 \\(0\\le n<L\\)。它降低远处旁瓣，但对通常的 \\(L\\ge5\\)，峰到首零的距离扩大到 \\(2f_s/L\\)。要找远离强峰的弱线可优先压旁瓣；要分开贴得很近的分量，应考虑增加实际观测时间。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "幅度与每赫兹功率的分母",
+              "body": "令 \\(S=\\sum_n w[n]\\)，\\(U=\\sum_n w[n]^2\\)，求和只遍历实测段，取实窗且 \\(S>0\\)。对孤立正弦，在准确频率处且负频镜像贡献可忽略时，单边内部峰值约为 \\(2|X_w|/S\\)，输入为伏则读数也为伏。复指数单线取 \\(|X_w|/S\\)。若要估计**功率谱密度**（power spectral density，PSD），双边周期图取\\[I_2[k]=\\frac{|X_w(f_k)|^2}{f_s U},\\]单位为 \\(\\mathrm V^2/\\mathrm{Hz}\\)。实信号折成单边时，成对点的功率相加，直流与偶长奈奎斯特点不翻倍。把双边各格乘 \\(\\Delta f\\) 后求和，按帕塞瓦尔等式应得 \\(\\sum_n|w[n]x[n]|^2/U\\)。连续频率表示见“离散时间频域与数字系统”，估计偏差和分段平均见“谱估计与统计检测”的周期图一节。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中 \\(f_s=8000\\,\\mathrm{Hz}\\)，\\(L=8\\)，单位复指数频率为 \\(1500\\,\\mathrm{Hz}\\)。比较八点、补至三十二点和实测三十二点。",
+              "solution": "原间隔 \\(1000\\,\\mathrm{Hz}\\)，最近两格在 \\(1000,2000\\,\\mathrm{Hz}\\)，各读到归一化幅度 \\(1/(8\\sin(\\pi/16))\\approx0.641\\)。补零后间隔 \\(250\\,\\mathrm{Hz}\\)，第 \\(6\\) 格读到一，首零仍在 \\(500,2500\\,\\mathrm{Hz}\\)。实测三十二点时网格相同，首零移到 \\(1250,1750\\,\\mathrm{Hz}\\)。"
+            },
+            {
+              "prompt": "取第 03.01 节的正弦，去掉直流。八点矩形窗下，第 \\(1\\) 格的单边幅度和双边周期图读数各是多少？补到三十二点后怎样复核总均方值？",
+              "solution": "原来 \\(S=U=8\\)，系数模为 \\(8\\)。单边幅度 \\(2\\,\\mathrm V\\)，双边每个峰为 \\(64/(8000\\cdot8)=0.001\\,\\mathrm V^2/\\mathrm{Hz}\\)。两峰各乘 \\(1000\\,\\mathrm{Hz}\\)，共 \\(2\\,\\mathrm V^2\\)。补零后第 \\(4\\) 格仍读到原峰高，其他格也采到窗谱。要把全部三十二格的双边读数相加再乘 \\(250\\,\\mathrm{Hz}\\)，仍为 \\(2\\,\\mathrm V^2\\)。"
+            }
+          ],
+          "example": "图中 \\(f_s=8000\\,\\mathrm{Hz}\\)，\\(L=8\\)，单位复指数频率为 \\(1500\\,\\mathrm{Hz}\\)。比较八点、补至三十二点和实测三十二点。",
+          "mistake": "补零后若用变换长度代替窗的权重和，幅度会随零的个数改变。加窗时若用权重和的平方代替窗能量，也会错算每赫兹功率。",
+          "diagram": "dsp03-spectral-leakage"
+        },
+        {
+          "id": "dsp-dft-fft-fast-filtering",
+          "title": "长序列滤波的重叠相加与重叠保留",
+          "english": "Fast filtering by overlap-add and overlap-save",
+          "number": "03.05",
+          "definition": "长记录可以分段送入固定长度的 FFT。设因果的**有限冲激响应**（finite impulse response，FIR）滤波器有 \\(M\\) 个系数，初始静止。一块输入结束时，最后一个样本还会影响后面 \\(M-1\\) 个输出。图中上半把这段影响留在输出端，下半把所需的过去样本带回输入端。",
+          "formula": "选变换长度 \\(P\\ge M\\)，预先把 \\(h\\) 补到 \\(P\\) 点并计算 \\(H_P\\)。每块输入做 \\(P\\) 点变换，与 \\(H_P\\) 逐点相乘再做逆变换。每次最多推进的新样本数为\\[B=P-M+1.\\]下文每步推进 \\(B\\) 点，最后一块不足时补零。设总输入长 \\(T\\)，完整输出长 \\(T+M-1\\)。",
+          "sections": [
+            {
+              "number": "03.05.01",
+              "title": "输出重叠，按时间相加",
+              "body": "**重叠相加法**（overlap-add，OLA）把输入切成互不重叠的 \\(B\\) 点块，块末补 \\(M-1\\) 个零。每块的线性卷积长 \\(B+M-1=P\\)，没有折回。第 \\(b\\) 块从全局编号 \\(bB\\) 起累加，\\(b\\) 从零开始。这是把输入写成各个移位块之和，再利用卷积的线性性。若 \\(B<M-1\\)，同一位置可能收到三块以上的贡献，须累加所有覆盖该位置的项。"
+            },
+            {
+              "number": "03.05.02",
+              "title": "输入重叠，舍去回绕区",
+              "body": "**重叠保留法**（overlap-save，OLS）在 \\(B\\) 个新样本之前放入最近的 \\(M-1\\) 个旧样本，最初用零。块内编号 \\(i\\) 的输出要用到 \\(i-m\\)，其中 \\(0\\le m<M\\)。若 \\(i\\ge M-1\\)，所有下标都在块内，所以从 \\(M-1\\) 到 \\(P-1\\) 的 \\(B\\) 项可直接拼接。前面可能回绕的 \\(M-1\\) 项丢弃。要取完整尾部，输入结束后继续送零，直到收满所需项数。"
+            },
+            {
+              "number": "03.05.03",
+              "title": "吞吐量与等待时间",
+              "body": "忽略一次性的滤波器变换，每块需一次正变换、一次逆变换和 \\(P\\) 次逐点复乘。每个新样本摊到的运算量约为 \\(O(P\\log P/B)\\)（取 \\(P\\ge2\\) 且使用快速算法）。增大块长可能降低摊销开销，却要等更多样本到齐。短滤波器或时延受限时，直接卷积也值得比较。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取 \\(x=(1,2,3,4,5)\\)，\\(h=(1,2,-1)\\)，\\(P=5\\)。按图用两种方法分别求完整输出。",
+              "solution": "每步新增三点。相加法的两块输出为 \\((1,4,6,4,-3)\\) 和 \\((4,13,6,-5,0)\\)。第二块右移三位，重叠处得 \\(4+4=8\\) 和 \\(-3+13=10\\)。保留法依次送入 \\((0,0,1,2,3)\\)、\\((2,3,4,5,0)\\)、\\((5,0,0,0,0)\\)。每次舍前两项，得到 \\((1,4,6)\\)、\\((8,10,6)\\)、\\((-5,0,0)\\)。两法截到七项均为 \\((1,4,6,8,10,6,-5)\\)。"
+            },
+            {
+              "prompt": "若 \\(M=P\\)，还能分块吗？若 \\(M=1\\)，要保留多少历史？",
+              "solution": "前者每次仅推进一项，数学上可行但往往代价过高。后者无需历史，整块都有效，只需乘同一常数。程序里取最后零项时要小心，某些语言从负零开始切片会取出整段。"
+            }
+          ],
+          "example": "取 \\(x=(1,2,3,4,5)\\)，\\(h=(1,2,-1)\\)，\\(P=5\\)。按图用两种方法分别求完整输出。",
+          "mistake": "相加法在相同全局时刻求和，保留法将有效区顺次接上。若只处理有新增真实样本的块，最后一块恰好装满时，保留法会漏掉全部滤波尾部。",
+          "diagram": "dsp03-fast-filtering"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从八点记录到分块滤波",
+          "language": "Python",
+          "intro": "使用 Python 3.10 或更新版本与 NumPy。保存为 lab.py，在装有 NumPy 的环境中运行 python lab.py。频率用赫兹，实信号电压用伏。",
+          "code": "import numpy as np\nfrom numpy.fft import fft, ifft\n\nfs = 8000\nfor L, N in [(8, 8), (8, 32), (32, 32)]:\n    # 复指数只有一条线，幅度不翻倍\n    t = np.arange(L) / fs\n    z = np.exp(2j * np.pi * 1500 * t)\n    peak = np.max(abs(fft(z, N))) / L\n    print(L, N, f\"{peak:.3f}\", f\"{fs / L:g}\")\n\n# 原来八点的正弦补到三十二点\nx = 2 * np.sin(np.pi * np.arange(8) / 4)\nN = 32\nX = fft(x, N)\namp = 2 * abs(X[4]) / len(x)\npsd = abs(X)**2 / (fs * len(x))\npower = psd.sum() * fs / N\nprint(f\"{amp:.3f}\", f\"{power:.3f}\")\n\ndef save_filter(x, h, P):\n    # 非空一维序列，P 为整数\n    T, M = len(x), len(h)\n    if not T or not M or P < M:\n        raise ValueError(\"invalid length\")\n    B = P - M + 1\n    H = fft(h, P)\n    # 左端填历史，右端留足尾部和末块\n    stream = np.pad(x, (M - 1, P))\n    out = []\n    for i in range(0, T + M - 1, B):\n        u = stream[i:i + P]\n        v = ifft(fft(u, P) * H)\n        out.extend(v[M - 1:])\n    return np.array(out[:T + M - 1])\n\ny = save_filter([1, 2, 3, 4, 5], [1, 2, -1], 5)\nprint(np.rint(y.real).astype(int).tolist())",
+          "explanation": [
+            "第一列是实测长度，第二列是变换长度，接着是格上的最大归一化幅度和峰到首零的距离。前两行只改变网格，第三行才增加观测。",
+            "实正弦的单边峰值用实测长度定标。双边周期图则对全部格按频率间隔求和。两项恰巧都为二，单位分别是伏和平方伏。",
+            "保留法在输入两端补零，按有效长度前进。循环次数由完整输出长度决定，最后多算的零被截去。仅对本例的实整数输出四舍五入，便于阅读。"
+          ],
+          "output": "8 8 0.641 1000\n8 32 1.000 1000\n32 32 1.000 250\n2.000 2.000\n[1, 4, 6, 8, 10, 6, -5]"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -7672,6 +8155,46 @@ window.ATLAS_FOCUS = {
     "df04-filter-design-workflow": {
       "caption": "横轴为频率（千赫兹），纵轴为幅度倍率。浅绿色是两带允许的范围。蓝实线为三点加权平均，橙虚线为二阶巴特沃思低通。",
       "body": "<title>横轴为频率（千赫兹），纵轴为幅度倍率。浅绿色是两带允许的范围。蓝实线为三点加权平均，橙虚线为二阶巴特沃思低通。</title><text x=\"19\" y=\"19\" text-anchor=\"start\" style=\"font:18px Arial,sans-serif;fill:#183651\">增益</text><path d=\"M102 13L134 13\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><text x=\"159\" y=\"19\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">FIR</text><path d=\"M213 13L248 13\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/><text x=\"272\" y=\"19\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#ac4519\">IIR</text><path d=\"M52 32h64v16.2H52Z M244 123.8h64V140h-64Z\" fill=\"#bcead9\"/><path d=\"M52 32L52 140\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M52 140L308 140\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><text x=\"45\" y=\"54.2\" text-anchor=\"end\" style=\"font:17px Arial,sans-serif;fill:#183651\">0.85</text><path d=\"M52 48.2L308 48.2\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 4\"/><text x=\"45\" y=\"129.8\" text-anchor=\"end\" style=\"font:17px Arial,sans-serif;fill:#183651\">0.15</text><path d=\"M52 123.8L308 123.8\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 4\"/><text x=\"52\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">0</text><text x=\"116\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">1</text><path d=\"M116 32L116 140\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><text x=\"180\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">2</text><text x=\"244\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">3</text><path d=\"M244 32L244 140\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><text x=\"308\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">4</text><text x=\"212\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">kHz</text><polyline points=\"52.00,32.00 53.60,32.01 55.20,32.04 56.80,32.09 58.40,32.17 60.00,32.26 61.60,32.37 63.20,32.51 64.80,32.66 66.40,32.84 68.00,33.04 69.60,33.25 71.20,33.49 72.80,33.75 74.40,34.03 76.00,34.33 77.60,34.64 79.20,34.98 80.80,35.34 82.40,35.71 84.00,36.11 85.60,36.53 87.20,36.96 88.80,37.41 90.40,37.89 92.00,38.38 93.60,38.89 95.20,39.41 96.80,39.96 98.40,40.52 100.00,41.10 101.60,41.70 103.20,42.31 104.80,42.94 106.40,43.59 108.00,44.26 109.60,44.94 111.20,45.63 112.80,46.35 114.40,47.07 116.00,47.82 117.60,48.57 119.20,49.34 120.80,50.13 122.40,50.93 124.00,51.74 125.60,52.57 127.20,53.41 128.80,54.26 130.40,55.12 132.00,56.00 133.60,56.89 135.20,57.79 136.80,58.69 138.40,59.61 140.00,60.54 141.60,61.48 143.20,62.43 144.80,63.39 146.40,64.36 148.00,65.34 149.60,66.32 151.20,67.31 152.80,68.31 154.40,69.31 156.00,70.32 157.60,71.34 159.20,72.37 160.80,73.39 162.40,74.43 164.00,75.47 165.60,76.51 167.20,77.55 168.80,78.60 170.40,79.65 172.00,80.71 173.60,81.76 175.20,82.82 176.80,83.88 178.40,84.94 180.00,86.00 181.60,87.06 183.20,88.12 184.80,89.18 186.40,90.24 188.00,91.29 189.60,92.35 191.20,93.40 192.80,94.45 194.40,95.49 196.00,96.53 197.60,97.57 199.20,98.61 200.80,99.63 202.40,100.66 204.00,101.68 205.60,102.69 207.20,103.69 208.80,104.69 210.40,105.68 212.00,106.66 213.60,107.64 215.20,108.61 216.80,109.57 218.40,110.52 220.00,111.46 221.60,112.39 223.20,113.31 224.80,114.21 226.40,115.11 228.00,116.00 229.60,116.88 231.20,117.74 232.80,118.59 234.40,119.43 236.00,120.26 237.60,121.07 239.20,121.87 240.80,122.66 242.40,123.43 244.00,124.18 245.60,124.93 247.20,125.65 248.80,126.37 250.40,127.06 252.00,127.74 253.60,128.41 255.20,129.06 256.80,129.69 258.40,130.30 260.00,130.90 261.60,131.48 263.20,132.04 264.80,132.59 266.40,133.11 268.00,133.62 269.60,134.11 271.20,134.59 272.80,135.04 274.40,135.47 276.00,135.89 277.60,136.29 279.20,136.66 280.80,137.02 282.40,137.36 284.00,137.67 285.60,137.97 287.20,138.25 288.80,138.51 290.40,138.75 292.00,138.96 293.60,139.16 295.20,139.34 296.80,139.49 298.40,139.63 300.00,139.74 301.60,139.83 303.20,139.91 304.80,139.96 306.40,139.99 308.00,140.00\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\" fill=\"none\"/><polyline points=\"52.00,32.00 53.60,32.00 55.20,32.00 56.80,32.00 58.40,32.00 60.00,32.00 61.60,32.00 63.20,32.00 64.80,32.01 66.40,32.01 68.00,32.01 69.60,32.02 71.20,32.03 72.80,32.04 74.40,32.05 76.00,32.06 77.60,32.08 79.20,32.11 80.80,32.13 82.40,32.17 84.00,32.21 85.60,32.25 87.20,32.30 88.80,32.37 90.40,32.44 92.00,32.52 93.60,32.61 95.20,32.71 96.80,32.82 98.40,32.95 100.00,33.10 101.60,33.26 103.20,33.44 104.80,33.64 106.40,33.86 108.00,34.10 109.60,34.36 111.20,34.65 112.80,34.97 114.40,35.31 116.00,35.68 117.60,36.09 119.20,36.52 120.80,37.00 122.40,37.50 124.00,38.05 125.60,38.63 127.20,39.26 128.80,39.92 130.40,40.63 132.00,41.38 133.60,42.18 135.20,43.02 136.80,43.91 138.40,44.84 140.00,45.82 141.60,46.85 143.20,47.93 144.80,49.05 146.40,50.21 148.00,51.42 149.60,52.68 151.20,53.97 152.80,55.31 154.40,56.68 156.00,58.09 157.60,59.54 159.20,61.01 160.80,62.52 162.40,64.05 164.00,65.61 165.60,67.18 167.20,68.77 168.80,70.38 170.40,72.00 172.00,73.62 173.60,75.26 175.20,76.89 176.80,78.53 178.40,80.16 180.00,81.78 181.60,83.40 183.20,85.01 184.80,86.60 186.40,88.18 188.00,89.74 189.60,91.29 191.20,92.81 192.80,94.31 194.40,95.79 196.00,97.25 197.60,98.68 199.20,100.09 200.80,101.46 202.40,102.81 204.00,104.14 205.60,105.43 207.20,106.70 208.80,107.94 210.40,109.15 212.00,110.33 213.60,111.48 215.20,112.60 216.80,113.70 218.40,114.76 220.00,115.80 221.60,116.81 223.20,117.79 224.80,118.75 226.40,119.67 228.00,120.57 229.60,121.45 231.20,122.30 232.80,123.12 234.40,123.92 236.00,124.69 237.60,125.44 239.20,126.17 240.80,126.87 242.40,127.55 244.00,128.21 245.60,128.85 247.20,129.46 248.80,130.06 250.40,130.63 252.00,131.18 253.60,131.71 255.20,132.23 256.80,132.72 258.40,133.19 260.00,133.65 261.60,134.09 263.20,134.51 264.80,134.91 266.40,135.30 268.00,135.67 269.60,136.02 271.20,136.35 272.80,136.67 274.40,136.98 276.00,137.27 277.60,137.54 279.20,137.80 280.80,138.04 282.40,138.27 284.00,138.48 285.60,138.68 287.20,138.86 288.80,139.03 290.40,139.19 292.00,139.33 293.60,139.46 295.20,139.57 296.80,139.67 298.40,139.76 300.00,139.83 301.60,139.89 303.20,139.94 304.80,139.97 306.40,139.99 308.00,140.00\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"7 4\" fill=\"none\"/>"
+    },
+    "sampling-sinc-kernel": {
+      "caption": "归一化 sinc 重建核在 t=0 取1，其余整数倍采样间隔处为零；相邻采样点之间仍有连续响应。点标记理想采样位置。",
+      "body": "<path d=\"M26 122L309 122\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M164 16L164 149\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M26 22L307 22\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M32.000 122.000 L32.880 121.329 L33.760 120.652 L34.640 119.971 L35.520 119.289 L36.400 118.608 L37.280 117.931 L38.160 117.261 L39.040 116.600 L39.920 115.952 L40.800 115.318 L41.680 114.701 L42.560 114.105 L43.440 113.531 L44.320 112.983 L45.200 112.462 L46.080 111.972 L46.960 111.514 L47.840 111.090 L48.720 110.704 L49.600 110.357 L50.480 110.050 L51.360 109.786 L52.240 109.567 L53.120 109.394 L54.000 109.268 L54.880 109.190 L55.760 109.163 L56.640 109.186 L57.520 109.260 L58.400 109.386 L59.280 109.565 L60.160 109.796 L61.040 110.080 L61.920 110.416 L62.800 110.804 L63.680 111.243 L64.560 111.733 L65.440 112.272 L66.320 112.860 L67.200 113.496 L68.080 114.176 L68.960 114.901 L69.840 115.667 L70.720 116.473 L71.600 117.316 L72.480 118.194 L73.360 119.105 L74.240 120.044 L75.120 121.011 L76.000 122.000 L76.880 123.009 L77.760 124.035 L78.640 125.075 L79.520 126.123 L80.400 127.177 L81.280 128.233 L82.160 129.287 L83.040 130.334 L83.920 131.371 L84.800 132.394 L85.680 133.399 L86.560 134.381 L87.440 135.336 L88.320 136.259 L89.200 137.148 L90.080 137.997 L90.960 138.803 L91.840 139.562 L92.720 140.269 L93.600 140.921 L94.480 141.513 L95.360 142.043 L96.240 142.506 L97.120 142.900 L98.000 143.221 L98.880 143.465 L99.760 143.630 L100.640 143.713 L101.520 143.712 L102.400 143.624 L103.280 143.446 L104.160 143.178 L105.040 142.816 L105.920 142.360 L106.800 141.809 L107.680 141.161 L108.560 140.416 L109.440 139.572 L110.320 138.631 L111.200 137.591 L112.080 136.454 L112.960 135.220 L113.840 133.889 L114.720 132.462 L115.600 130.942 L116.480 129.330 L117.360 127.627 L118.240 125.836 L119.120 123.959 L120.000 122.000 L120.880 119.961 L121.760 117.844 L122.640 115.655 L123.520 113.396 L124.400 111.071 L125.280 108.684 L126.160 106.241 L127.040 103.744 L127.920 101.200 L128.800 98.613 L129.680 95.987 L130.560 93.329 L131.440 90.644 L132.320 87.936 L133.200 85.212 L134.080 82.477 L134.960 79.737 L135.840 76.998 L136.720 74.265 L137.600 71.545 L138.480 68.843 L139.360 66.166 L140.240 63.519 L141.120 60.907 L142.000 58.338 L142.880 55.816 L143.760 53.348 L144.640 50.938 L145.520 48.593 L146.400 46.317 L147.280 44.117 L148.160 41.996 L149.040 39.960 L149.920 38.013 L150.800 36.161 L151.680 34.406 L152.560 32.755 L153.440 31.209 L154.320 29.773 L155.200 28.451 L156.080 27.245 L156.960 26.158 L157.840 25.193 L158.720 24.352 L159.600 23.637 L160.480 23.049 L161.360 22.591 L162.240 22.263 L163.120 22.066 L164.000 22.000 L164.880 22.066 L165.760 22.263 L166.640 22.591 L167.520 23.049 L168.400 23.637 L169.280 24.352 L170.160 25.193 L171.040 26.158 L171.920 27.245 L172.800 28.451 L173.680 29.773 L174.560 31.209 L175.440 32.755 L176.320 34.406 L177.200 36.161 L178.080 38.013 L178.960 39.960 L179.840 41.996 L180.720 44.117 L181.600 46.317 L182.480 48.593 L183.360 50.938 L184.240 53.348 L185.120 55.816 L186.000 58.338 L186.880 60.907 L187.760 63.519 L188.640 66.166 L189.520 68.843 L190.400 71.545 L191.280 74.265 L192.160 76.998 L193.040 79.737 L193.920 82.477 L194.800 85.212 L195.680 87.936 L196.560 90.644 L197.440 93.329 L198.320 95.987 L199.200 98.613 L200.080 101.200 L200.960 103.744 L201.840 106.241 L202.720 108.684 L203.600 111.071 L204.480 113.396 L205.360 115.655 L206.240 117.844 L207.120 119.961 L208.000 122.000 L208.880 123.959 L209.760 125.836 L210.640 127.627 L211.520 129.330 L212.400 130.942 L213.280 132.462 L214.160 133.889 L215.040 135.220 L215.920 136.454 L216.800 137.591 L217.680 138.631 L218.560 139.572 L219.440 140.416 L220.320 141.161 L221.200 141.809 L222.080 142.360 L222.960 142.816 L223.840 143.178 L224.720 143.446 L225.600 143.624 L226.480 143.712 L227.360 143.713 L228.240 143.630 L229.120 143.465 L230.000 143.221 L230.880 142.900 L231.760 142.506 L232.640 142.043 L233.520 141.513 L234.400 140.921 L235.280 140.269 L236.160 139.562 L237.040 138.803 L237.920 137.997 L238.800 137.148 L239.680 136.259 L240.560 135.336 L241.440 134.381 L242.320 133.399 L243.200 132.394 L244.080 131.371 L244.960 130.334 L245.840 129.287 L246.720 128.233 L247.600 127.177 L248.480 126.123 L249.360 125.075 L250.240 124.035 L251.120 123.009 L252.000 122.000 L252.880 121.011 L253.760 120.044 L254.640 119.105 L255.520 118.194 L256.400 117.316 L257.280 116.473 L258.160 115.667 L259.040 114.901 L259.920 114.176 L260.800 113.496 L261.680 112.860 L262.560 112.272 L263.440 111.733 L264.320 111.243 L265.200 110.804 L266.080 110.416 L266.960 110.080 L267.840 109.796 L268.720 109.565 L269.600 109.386 L270.480 109.260 L271.360 109.186 L272.240 109.163 L273.120 109.190 L274.000 109.268 L274.880 109.394 L275.760 109.567 L276.640 109.786 L277.520 110.050 L278.400 110.357 L279.280 110.704 L280.160 111.090 L281.040 111.514 L281.920 111.972 L282.800 112.462 L283.680 112.983 L284.560 113.531 L285.440 114.105 L286.320 114.701 L287.200 115.318 L288.080 115.952 L288.960 116.600 L289.840 117.261 L290.720 117.931 L291.600 118.608 L292.480 119.289 L293.360 119.971 L294.240 120.652 L295.120 121.329 L296.000 122.000\" stroke=\"#4ca9b1\" fill=\"none\" stroke-width=\"2.5\"/><circle cx=\"32\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"32\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">-3</text><circle cx=\"76\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"76\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">-2</text><circle cx=\"120\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"120\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">-1</text><circle cx=\"164\" cy=\"22\" r=\"4\" fill=\"#e2a85c\"/><text x=\"164\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><circle cx=\"208\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"208\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><circle cx=\"252\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"252\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><circle cx=\"296\" cy=\"122\" r=\"4\" fill=\"#e2a85c\"/><text x=\"296\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"143\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"300\" y=\"112\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">t/Tₛ</text>"
+    },
+    "sampling-spectrum-replica": {
+      "caption": "原矩形谱幅值A、B=1 kHz，fₛ=4 kHz，采样后每个副本高度 A/Tₛ，中心与两侧副本相隔4 kHz。橙虚线框代表理想低通保留 |f|<fₛ/2 的中心副本，并需要通带增益 Tₛ。只画前三个副本。",
+      "body": "<path d=\"M26 132L309 132\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 132L165 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"165\" y=\"17\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1/Tₛ × A</text><rect x=\"40\" y=\"42\" width=\"50\" height=\"90\" fill=\"#61c9d2\" fill-opacity=\"0.22\" stroke=\"#4ca9b1\" stroke-width=\"2\"/><rect x=\"140\" y=\"42\" width=\"50\" height=\"90\" fill=\"#61c9d2\" fill-opacity=\"0.22\" stroke=\"#4ca9b1\" stroke-width=\"2\"/><rect x=\"240\" y=\"42\" width=\"50\" height=\"90\" fill=\"#61c9d2\" fill-opacity=\"0.22\" stroke=\"#4ca9b1\" stroke-width=\"2\"/><path d=\"M115 34L215 34\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M115 34L115 132\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M215 34L215 132\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"65\" y=\"155\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−fₛ</text><text x=\"165\" y=\"155\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"265\" y=\"155\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">fₛ</text>"
+    },
+    "sampling-zoh-response": {
+      "caption": "理想零阶保持的有效幅频响应 |sinc(f/fₛ)|，已抵消冲激列尺度，直流增益1；Nyquist 处为2/π，fₛ、2fₛ处为零，但中间谱像不会全部消失。",
+      "body": "<path d=\"M42 136L307 136\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M42 136L42 15\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"24\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"24\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><path d=\"M42.000 18.000 L42.880 18.009 L43.760 18.035 L44.640 18.078 L45.520 18.138 L46.400 18.216 L47.280 18.310 L48.160 18.422 L49.040 18.551 L49.920 18.698 L50.800 18.861 L51.680 19.041 L52.560 19.238 L53.440 19.453 L54.320 19.684 L55.200 19.931 L56.080 20.196 L56.960 20.477 L57.840 20.775 L58.720 21.090 L59.600 21.421 L60.480 21.768 L61.360 22.131 L62.240 22.511 L63.120 22.907 L64.000 23.318 L64.880 23.746 L65.760 24.189 L66.640 24.648 L67.520 25.122 L68.400 25.612 L69.280 26.117 L70.160 26.638 L71.040 27.173 L71.920 27.723 L72.800 28.287 L73.680 28.867 L74.560 29.460 L75.440 30.068 L76.320 30.690 L77.200 31.326 L78.080 31.976 L78.960 32.640 L79.840 33.316 L80.720 34.006 L81.600 34.710 L82.480 35.426 L83.360 36.154 L84.240 36.896 L85.120 37.649 L86.000 38.415 L86.880 39.192 L87.760 39.982 L88.640 40.783 L89.520 41.595 L90.400 42.418 L91.280 43.253 L92.160 44.098 L93.040 44.953 L93.920 45.819 L94.800 46.694 L95.680 47.580 L96.560 48.475 L97.440 49.380 L98.320 50.293 L99.200 51.216 L100.080 52.147 L100.960 53.087 L101.840 54.035 L102.720 54.990 L103.600 55.954 L104.480 56.925 L105.360 57.903 L106.240 58.888 L107.120 59.880 L108.000 60.879 L108.880 61.884 L109.760 62.894 L110.640 63.911 L111.520 64.933 L112.400 65.960 L113.280 66.992 L114.160 68.029 L115.040 69.070 L115.920 70.116 L116.800 71.165 L117.680 72.218 L118.560 73.275 L119.440 74.335 L120.320 75.398 L121.200 76.463 L122.080 77.531 L122.960 78.601 L123.840 79.673 L124.720 80.746 L125.600 81.821 L126.480 82.897 L127.360 83.974 L128.240 85.052 L129.120 86.129 L130.000 87.207 L130.880 88.285 L131.760 89.363 L132.640 90.439 L133.520 91.515 L134.400 92.590 L135.280 93.663 L136.160 94.735 L137.040 95.804 L137.920 96.872 L138.800 97.937 L139.680 98.999 L140.560 100.059 L141.440 101.115 L142.320 102.168 L143.200 103.218 L144.080 104.264 L144.960 105.305 L145.840 106.342 L146.720 107.375 L147.600 108.403 L148.480 109.426 L149.360 110.444 L150.240 111.456 L151.120 112.463 L152.000 113.464 L152.880 114.458 L153.760 115.447 L154.640 116.429 L155.520 117.404 L156.400 118.372 L157.280 119.334 L158.160 120.288 L159.040 121.234 L159.920 122.173 L160.800 123.103 L161.680 124.026 L162.560 124.941 L163.440 125.847 L164.320 126.744 L165.200 127.633 L166.080 128.513 L166.960 129.383 L167.840 130.244 L168.720 131.096 L169.600 131.938 L170.480 132.771 L171.360 133.593 L172.240 134.406 L173.120 135.208 L174.000 136.000 L174.880 135.219 L175.760 134.448 L176.640 133.688 L177.520 132.939 L178.400 132.201 L179.280 131.473 L180.160 130.758 L181.040 130.053 L181.920 129.360 L182.800 128.679 L183.680 128.009 L184.560 127.351 L185.440 126.705 L186.320 126.071 L187.200 125.448 L188.080 124.838 L188.960 124.240 L189.840 123.654 L190.720 123.081 L191.600 122.520 L192.480 121.971 L193.360 121.435 L194.240 120.912 L195.120 120.401 L196.000 119.903 L196.880 119.417 L197.760 118.944 L198.640 118.484 L199.520 118.037 L200.400 117.602 L201.280 117.180 L202.160 116.771 L203.040 116.375 L203.920 115.992 L204.800 115.622 L205.680 115.265 L206.560 114.920 L207.440 114.588 L208.320 114.269 L209.200 113.963 L210.080 113.670 L210.960 113.390 L211.840 113.122 L212.720 112.867 L213.600 112.625 L214.480 112.396 L215.360 112.179 L216.240 111.975 L217.120 111.783 L218.000 111.604 L218.880 111.437 L219.760 111.282 L220.640 111.140 L221.520 111.010 L222.400 110.893 L223.280 110.787 L224.160 110.694 L225.040 110.612 L225.920 110.542 L226.800 110.484 L227.680 110.438 L228.560 110.403 L229.440 110.380 L230.320 110.368 L231.200 110.368 L232.080 110.378 L232.960 110.400 L233.840 110.433 L234.720 110.476 L235.600 110.531 L236.480 110.596 L237.360 110.671 L238.240 110.757 L239.120 110.853 L240.000 110.960 L240.880 111.076 L241.760 111.202 L242.640 111.338 L243.520 111.483 L244.400 111.638 L245.280 111.802 L246.160 111.976 L247.040 112.158 L247.920 112.349 L248.800 112.549 L249.680 112.758 L250.560 112.974 L251.440 113.199 L252.320 113.433 L253.200 113.674 L254.080 113.922 L254.960 114.179 L255.840 114.443 L256.720 114.714 L257.600 114.992 L258.480 115.277 L259.360 115.569 L260.240 115.867 L261.120 116.172 L262.000 116.483 L262.880 116.800 L263.760 117.123 L264.640 117.452 L265.520 117.786 L266.400 118.125 L267.280 118.470 L268.160 118.819 L269.040 119.174 L269.920 119.533 L270.800 119.896 L271.680 120.264 L272.560 120.636 L273.440 121.012 L274.320 121.391 L275.200 121.774 L276.080 122.160 L276.960 122.549 L277.840 122.942 L278.720 123.337 L279.600 123.735 L280.480 124.135 L281.360 124.537 L282.240 124.942 L283.120 125.348 L284.000 125.756 L284.880 126.166 L285.760 126.577 L286.640 126.989 L287.520 127.402 L288.400 127.816 L289.280 128.230 L290.160 128.645 L291.040 129.060 L291.920 129.476 L292.800 129.891 L293.680 130.306 L294.560 130.721 L295.440 131.135 L296.320 131.548 L297.200 131.961 L298.080 132.372 L298.960 132.782 L299.840 133.191 L300.720 133.598 L301.600 134.004 L302.480 134.407 L303.360 134.809 L304.240 135.208 L305.120 135.605 L306.000 136.000\" stroke=\"#4ca9b1\" fill=\"none\" stroke-width=\"2.5\"/><path d=\"M108.0 136L108.0 60.88\" stroke=\"#e2a85c\" stroke-width=\"1.8\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"108.0\" cy=\"60.88\" r=\"4\" fill=\"#e2a85c\"/><text x=\"125\" y=\"52\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2/π</text><text x=\"42\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"108.0\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.5</text><text x=\"174\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"306\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"284\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">f/fₛ</text>"
+    },
+    "os-file-links": {
+      "caption": "两个硬链接目录项引用同一 inode；inode 定位其文件数据块。删除一个目录项不必删除仍被其他目录项或打开引用使用的文件对象。",
+      "body": "<text x=\"77\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">目录项 A</text><text x=\"253\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">目录项 B</text><rect x=\"14\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">名称 A</text><text x=\"253\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">名称 B</text><path d=\"M77 70L139 92 M131.10093779670765 93.26681344661255L139 92L133.66613171887633 86.0376305750463\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M253 70L191 92 M196.33386828112367 86.0376305750463L191 92L198.89906220329235 93.26681344661255\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"108\" y=\"93\" width=\"114\" height=\"34\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"165\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">inode</text><path d=\"M165 128L165 141 M161.16459569116637 133.97933950487703L165 141L168.83540430883363 133.97933950487703\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"108\" y=\"143\" width=\"114\" height=\"30\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"165\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">数据块</text>"
+    },
+    "os-storage-persistence": {
+      "caption": "缓冲文件写入的分层示意：fflush 把标准 I/O 应用缓冲推进至底层（可能调用 write），write 可能仅进入内核缓存；fsync 请求把相关文件状态同步到存储系统，并需要检查返回值与文件系统/设备语义。",
+      "body": "<rect x=\"23\" y=\"7\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"103\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">应用缓冲</text><path d=\"M103 47L103 67 M99.16459569116637 59.97933950487702L103 67L106.83540430883362 59.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"246\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">fflush / write</text><rect x=\"23\" y=\"68\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"103\" y=\"93\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">内核页缓存</text><path d=\"M103 108L103 132 M99.16459569116637 124.97933950487702L103 132L106.83540430883362 124.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"247\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">fsync</text><rect x=\"23\" y=\"133\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"103\" y=\"158\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">存储系统</text>"
+    },
+    "dsp03-dft": {
+      "caption": "八点变换的数组顺序。编号 1 与 7 是一对反向旋转，编号 4 的正负标记对应同一个交替序列。",
+      "body": "<text x=\"10\" y=\"21\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">频点编号</text><text x=\"320\" y=\"21\" text-anchor=\"end\" style=\"font-size:17px;fill:#183853;font-weight:600\">采样率 8 kHz</text><rect x=\"7\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"25\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">0</text><path d=\"M25 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"25\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">0</text><rect x=\"47\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"65\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">1</text><path d=\"M65 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"65\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">1</text><rect x=\"87\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"105\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">2</text><path d=\"M105 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"105\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">2</text><rect x=\"127\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"145\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">3</text><path d=\"M145 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"145\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">3</text><rect x=\"167\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"185\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">4</text><path d=\"M185 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#a63c12\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"185\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">−4</text><rect x=\"207\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"225\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">5</text><path d=\"M225 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"225\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">−3</text><rect x=\"247\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"265\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">6</text><path d=\"M265 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"265\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">−2</text><rect x=\"287\" y=\"33\" width=\"36\" height=\"90\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"305\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">7</text><path d=\"M305 67v22m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"305\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">−1</text><text x=\"10\" y=\"151\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">频率 / kHz</text><text x=\"320\" y=\"151\" text-anchor=\"end\" style=\"font-size:17px;fill:#a63c12;font-weight:600\">橙格仅出现一次</text>"
+    },
+    "dsp03-dft-circular": {
+      "caption": "三格只能容纳前三项。沿橙线把末项 −3 加回首项 1，第一格变成 −2。交叉的线在箭头处才汇入结果。",
+      "body": "<text x=\"12\" y=\"21\" text-anchor=\"start\" style=\"font-size:17px;fill:#17589c;font-weight:600\">线性卷积</text><text x=\"318\" y=\"21\" text-anchor=\"end\" style=\"font-size:17px;fill:#a63c12;font-weight:600\">编号 3 回到编号 0</text><rect x=\"17\" y=\"31\" width=\"62\" height=\"34\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"48\" y=\"54\" text-anchor=\"middle\" style=\"font-size:19px;fill:#17589c;font-weight:600\">1</text><path d=\"M48 68v39m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"17\" y=\"113\" width=\"62\" height=\"33\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"48\" y=\"136\" text-anchor=\"middle\" style=\"font-size:19px;fill:#a63c12;font-weight:600\">−2</text><rect x=\"95\" y=\"31\" width=\"62\" height=\"34\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"126\" y=\"54\" text-anchor=\"middle\" style=\"font-size:19px;fill:#17589c;font-weight:600\">1</text><path d=\"M126 68v39m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"95\" y=\"113\" width=\"62\" height=\"33\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"126\" y=\"136\" text-anchor=\"middle\" style=\"font-size:19px;fill:#17589c;font-weight:600\">1</text><rect x=\"173\" y=\"31\" width=\"62\" height=\"34\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"204\" y=\"54\" text-anchor=\"middle\" style=\"font-size:19px;fill:#17589c;font-weight:600\">1</text><path d=\"M204 68v39m-4 -5l4 5 4 -5\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"173\" y=\"113\" width=\"62\" height=\"33\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"204\" y=\"136\" text-anchor=\"middle\" style=\"font-size:19px;fill:#17589c;font-weight:600\">1</text><rect x=\"251\" y=\"31\" width=\"62\" height=\"34\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"282\" y=\"54\" text-anchor=\"middle\" style=\"font-size:19px;fill:#a63c12;font-weight:600\">−3</text><path d=\"M282 68 Q282 81 267 81 H80 Q66 81 66 106 M61 101l5 6 5 -6\" fill=\"none\" stroke=\"#a63c12\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"281\" y=\"133\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">三格</text><text x=\"126\" y=\"168\" text-anchor=\"middle\" style=\"font-size:17px;fill:#17589c;font-weight:600\">循环卷积</text>"
+    },
+    "dsp03-fft": {
+      "caption": "一只基二蝶形。圆点表示分支，中间交叉处不连接。奇列只做一次相位旋转，结果同时送去求和与求差。",
+      "body": "<text x=\"8\" y=\"19\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">半长变换</text><text x=\"322\" y=\"19\" text-anchor=\"end\" style=\"font-size:17px;fill:#183853;font-weight:600\">成对输出</text><path d=\"M55 49H264M125 49L218 128M146 128H264M146 128L220 49\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2.7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M55 128H84M139 128H146\" fill=\"none\" stroke=\"#a63c12\" stroke-width=\"2.7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"125\" cy=\"49\" r=\"4\" fill=\"#17589c\"/><circle cx=\"146\" cy=\"128\" r=\"4\" fill=\"#17589c\"/><rect x=\"8\" y=\"33\" width=\"47\" height=\"32\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"31\" y=\"55\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">偶</text><rect x=\"8\" y=\"112\" width=\"47\" height=\"32\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"31\" y=\"134\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">奇</text><rect x=\"82\" y=\"110\" width=\"57\" height=\"36\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"110\" y=\"134\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">旋转</text><rect x=\"214\" y=\"32\" width=\"38\" height=\"34\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"233\" y=\"55\" text-anchor=\"middle\" style=\"font-size:21px;fill:#006b63;font-weight:600\">+</text><rect x=\"214\" y=\"111\" width=\"38\" height=\"34\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"233\" y=\"134\" text-anchor=\"middle\" style=\"font-size:21px;fill:#006b63;font-weight:600\">−</text><text x=\"292\" y=\"55\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">和</text><text x=\"292\" y=\"134\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">差</text><text x=\"165\" y=\"168\" text-anchor=\"middle\" style=\"font-size:17px;fill:#183853;font-weight:600\">下路用偶项减去旋转后的奇项</text>"
+    },
+    "dsp03-spectral-leakage": {
+      "caption": "矩形窗下的八个样本。橙点为八点变换，绿短线为补至三十二点后新增的读数。只画出 0 到 3 kHz，峰左右的零点均未移动。",
+      "body": "<path d=\"M44 27V139H314M39 30H44\" fill=\"none\" stroke=\"#61778e\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"48\" y=\"18\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">相对幅度</text><text x=\"26\" y=\"36\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">1</text><text x=\"26\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><path d=\"M44.0 114.48 L45.1 114.31 L46.2 114.19 L47.3 114.09 L48.4 114.04 L49.5 114.02 L50.6 114.04 L51.7 114.1 L52.8 114.2 L53.9 114.34 L55.0 114.51 L56.1 114.73 L57.2 114.99 L58.3 115.29 L59.4 115.63 L60.5 116.02 L61.6 116.44 L62.7 116.91 L63.8 117.42 L64.9 117.97 L66.0 118.56 L67.1 119.2 L68.2 119.88 L69.3 120.6 L70.4 121.36 L71.5 122.16 L72.6 123.01 L73.7 123.9 L74.8 124.83 L75.9 125.8 L77.0 126.8 L78.1 127.85 L79.2 128.94 L80.3 130.07 L81.4 131.24 L82.5 132.44 L83.6 133.68 L84.7 134.96 L85.8 136.27 L86.9 137.62 L88.0 139.0 L89.1 137.59 L90.2 136.14 L91.3 134.66 L92.4 133.15 L93.5 131.61 L94.6 130.05 L95.7 128.45 L96.8 126.84 L97.9 125.19 L99.0 123.52 L100.1 121.83 L101.2 120.12 L102.3 118.39 L103.4 116.64 L104.5 114.87 L105.6 113.08 L106.7 111.28 L107.8 109.47 L108.9 107.65 L110.0 105.81 L111.1 103.97 L112.2 102.11 L113.3 100.25 L114.4 98.39 L115.5 96.52 L116.6 94.66 L117.7 92.79 L118.8 90.92 L119.9 89.05 L121.0 87.19 L122.1 85.34 L123.2 83.49 L124.3 81.65 L125.4 79.83 L126.5 78.01 L127.6 76.21 L128.7 74.42 L129.8 72.65 L130.9 70.89 L132.0 69.16 L133.1 67.45 L134.2 65.76 L135.3 64.09 L136.4 62.45 L137.5 60.84 L138.6 59.25 L139.7 57.69 L140.8 56.17 L141.9 54.67 L143.0 53.21 L144.1 51.79 L145.2 50.4 L146.3 49.04 L147.4 47.73 L148.5 46.45 L149.6 45.22 L150.7 44.03 L151.8 42.88 L152.9 41.77 L154.0 40.71 L155.1 39.69 L156.2 38.72 L157.3 37.8 L158.4 36.93 L159.5 36.1 L160.6 35.33 L161.7 34.6 L162.8 33.93 L163.9 33.31 L165.0 32.74 L166.1 32.22 L167.2 31.76 L168.3 31.35 L169.4 30.99 L170.5 30.69 L171.6 30.44 L172.7 30.25 L173.8 30.11 L174.9 30.03 L176.0 30 L177.1 30.03 L178.2 30.11 L179.3 30.25 L180.4 30.44 L181.5 30.69 L182.6 30.99 L183.7 31.35 L184.8 31.76 L185.9 32.22 L187.0 32.74 L188.1 33.31 L189.2 33.93 L190.3 34.6 L191.4 35.33 L192.5 36.1 L193.6 36.93 L194.7 37.8 L195.8 38.72 L196.9 39.69 L198.0 40.71 L199.1 41.77 L200.2 42.88 L201.3 44.03 L202.4 45.22 L203.5 46.45 L204.6 47.73 L205.7 49.04 L206.8 50.4 L207.9 51.79 L209.0 53.21 L210.1 54.67 L211.2 56.17 L212.3 57.69 L213.4 59.25 L214.5 60.84 L215.6 62.45 L216.7 64.09 L217.8 65.76 L218.9 67.45 L220.0 69.16 L221.1 70.89 L222.2 72.65 L223.3 74.42 L224.4 76.21 L225.5 78.01 L226.6 79.83 L227.7 81.65 L228.8 83.49 L229.9 85.34 L231.0 87.19 L232.1 89.05 L233.2 90.92 L234.3 92.79 L235.4 94.66 L236.5 96.52 L237.6 98.39 L238.7 100.25 L239.8 102.11 L240.9 103.97 L242.0 105.81 L243.1 107.65 L244.2 109.47 L245.3 111.28 L246.4 113.08 L247.5 114.87 L248.6 116.64 L249.7 118.39 L250.8 120.12 L251.9 121.83 L253.0 123.52 L254.1 125.19 L255.2 126.84 L256.3 128.45 L257.4 130.05 L258.5 131.61 L259.6 133.15 L260.7 134.66 L261.8 136.14 L262.9 137.59 L264.0 139.0 L265.1 137.62 L266.2 136.27 L267.3 134.96 L268.4 133.68 L269.5 132.44 L270.6 131.24 L271.7 130.07 L272.8 128.94 L273.9 127.85 L275.0 126.8 L276.1 125.8 L277.2 124.83 L278.3 123.9 L279.4 123.01 L280.5 122.16 L281.6 121.36 L282.7 120.6 L283.8 119.88 L284.9 119.2 L286.0 118.56 L287.1 117.97 L288.2 117.42 L289.3 116.91 L290.4 116.44 L291.5 116.02 L292.6 115.63 L293.7 115.29 L294.8 114.99 L295.9 114.73 L297.0 114.51 L298.1 114.34 L299.2 114.2 L300.3 114.1 L301.4 114.04 L302.5 114.02 L303.6 114.04 L304.7 114.09 L305.8 114.19 L306.9 114.31 L308.0 114.48\" fill=\"none\" stroke=\"#17589c\" stroke-width=\"2.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44.0\" cy=\"114.48\" r=\"5\" fill=\"#a63c12\"/><text x=\"44.0\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><path d=\"M66.0 113.56v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M88.0 134.0v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M110.0 100.81v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"132.0\" cy=\"69.16\" r=\"5\" fill=\"#a63c12\"/><text x=\"132.0\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">1</text><path d=\"M154.0 35.71v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M176.0 25v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M198.0 35.71v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"220.0\" cy=\"69.16\" r=\"5\" fill=\"#a63c12\"/><text x=\"220.0\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">2</text><path d=\"M242.0 100.81v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M264.0 134.0v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M286.0 113.56v10\" fill=\"none\" stroke=\"#006b63\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"308.0\" cy=\"114.48\" r=\"5\" fill=\"#a63c12\"/><text x=\"308.0\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">3</text><text x=\"320\" y=\"19\" text-anchor=\"end\" style=\"font-size:17px;fill:#183853;font-weight:600\">频率 / kHz</text><text x=\"194\" y=\"20\" text-anchor=\"middle\" style=\"font-size:17px;fill:#006b63;font-weight:600\">1.5</text><path d=\"M226 67H242\" fill=\"none\" stroke=\"#a63c12\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"297\" y=\"73\" text-anchor=\"end\" style=\"font-size:17px;fill:#a63c12;font-weight:600\">0.641</text>"
+    },
+    "dsp03-fast-filtering": {
+      "caption": "每次推进三个样本。上图橙格给出 8 和 10 的两对加数。下图绿格把 2 和 3 送到下一块开头。只画前两块，保留法还需送零取尾。",
+      "body": "<text x=\"8\" y=\"18\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">相加法 · 两块输出</text><text x=\"322\" y=\"18\" text-anchor=\"end\" style=\"font-size:17px;fill:#a63c12;font-weight:600\">同列相加</text><rect x=\"7\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"25\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">1</text><rect x=\"47\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"65\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">4</text><rect x=\"87\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"105\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">6</text><rect x=\"127\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"145\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">4</text><rect x=\"167\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"185\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">−3</text><rect x=\"127\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"145\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">4</text><rect x=\"167\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"185\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">13</text><rect x=\"207\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"225\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">6</text><rect x=\"247\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"265\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">−5</text><rect x=\"287\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"305\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">0</text><text x=\"8\" y=\"103\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">保留法 · 两块输入</text><text x=\"322\" y=\"103\" text-anchor=\"end\" style=\"font-size:17px;fill:#006b63;font-weight:600\">复用历史</text><rect x=\"7\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"25\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><rect x=\"47\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"65\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><rect x=\"87\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"105\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">1</text><rect x=\"127\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"145\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">2</text><rect x=\"167\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"185\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">3</text><rect x=\"127\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"145\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">2</text><rect x=\"167\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"185\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">3</text><rect x=\"207\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"225\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">4</text><rect x=\"247\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"265\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">5</text><rect x=\"287\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"305\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text>"
     }
   }
 };
