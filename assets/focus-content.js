@@ -7992,6 +7992,200 @@ window.ATLAS_FOCUS = {
           "output": "N= 1: fixed=1.000, scaled=1.000\nN= 2: fixed=1.667, scaled=1.800\nN= 4: fixed=2.500, scaled=3.400\nN= 8: fixed=3.333, scaled=6.600\nN=16: fixed=4.000, scaled=13.000\nend-to-end: 45.0 ms, speedup=2.222\nintensity=2: bound=40 GFLOP/s\nintensity=8: bound=100 GFLOP/s"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-pca",
+      "chapterTitle": "主成分分析与几何解释",
+      "intro": "一台采集器每次记录两路电压。若每次只能传一个数，接收端能恢复多少信息？本章先找离读数最近的投影点，再用整批样本选择投影方向，最后把允许的误差换算成需要保存的维数。",
+      "lessons": [
+        {
+          "id": "feature-engineering-pca-pca-model",
+          "title": "从投影得分到正交重构",
+          "english": "Scores and orthogonal reconstruction",
+          "number": "02.01",
+          "definition": "两只传感器常常一起升降。把一对读数压成一个数，怎样让这个数尽量保留两路的变化？**主成分分析**（principal component analysis，PCA）在选定的坐标尺度下寻找方差最大的单位方向，再从与之正交的方向中依次寻找下一根轴。把中心化后的特征沿这些轴投影，得到的线性组合称为**主成分**（principal components）。",
+          "formula": "设实矩阵 \\(X\\) 有 \\(n\\ge 2\\) 行观测、\\(p\\) 列特征。把第 \\(i\\) 行写成 \\(x_i^\\top\\)，均值向量为 \\(\\mu=\\sum_i x_i/n\\)。**中心化**（centering）把原点移到样本均值，令 \\(z_i=x_i-\\mu\\)，按行堆成 \\(Z\\)。取 \\(1\\le k\\le p\\)，以 \\(W\\) 的 \\(k\\) 个正交单位列向量作轴，满足 \\(W^\\top W=I_k\\)。所有样本的**投影得分**（scores）及中心化重构为\\[T=ZW,\\qquad \\widehat Z=TW^\\top.\\]单条读数回到原坐标时还要加回均值。\\[\\widehat x_i=\\mu+WW^\\top z_i.\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "一个数怎样还原一对读数",
+              "body": "设两路电压都以毫伏计，训练均值为 \\((10,20)^\\top\\)。先试沿对角线的单位方向 \\(w=(1,1)^\\top/\\sqrt2\\)。对读数 \\((13,21)^\\top\\)，中心化后是 \\((3,1)^\\top\\)。点积 \\(t=w^\\top z\\) 给出带符号的长度 \\(2\\sqrt2\\)，乘回方向才得到垂足 \\(tw=(2,2)^\\top\\)。加回均值，重构是 \\((12,22)^\\top\\)。两个通道各差一毫伏，方向相反。这解释了为什么只保留共同变化会丢掉通道差异。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "为什么要移动原点并限制轴长",
+              "body": "对任意单位向量 \\(w\\)，中心化后的得分均值为零，样本方差为 \\(\\|Zw\\|_2^2/(n-1)\\)。若直接最大化 \\(\\|Xw\\|_2^2\\)，目标中多了 \\(n(\\mu^\\top w)^2\\)，很大的直流偏置也会把轴拉向自己。若允许任意轴长，只要得分方差非零，把 \\(w\\) 放大两倍就使方差变成四倍。固定长度后比较才有意义。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "垂足为什么给出最小误差",
+              "body": "沿用《正交投影与最小二乘》的结论。记 \\(P=WW^\\top\\)，则 \\(P^2=P=P^\\top\\)。任取低维坐标 \\(a\\)，把**残差**（residual）\\(z-Wa\\) 拆成垂直于子空间的 \\((I-P)z\\) 和位于其中的 \\(W(W^\\top z-a)\\)。于是\\[\\|z-Wa\\|_2^2=\\|(I-P)z\\|_2^2\\]\\[{}+\\|W^\\top z-a\\|_2^2.\\]固定轴时，取 \\(a=W^\\top z\\) 恰好消掉第二项。若仿射平面的位置也可选，残差平方和还会增加均值到平面的距离平方乘以 \\(n\\)，故最优平面通过均值。"
+            },
+            {
+              "number": "02.01.04",
+              "title": "把保留的方差换算成损失",
+              "body": "令 \\(\\|\\cdot\\|_F^2\\) 表示所有元素的平方和。逐行用勾股定理，再利用 \\(W\\) 保长，得到\\[E_k=\\|Z-ZP\\|_F^2,\\]\\[E_k+\\|ZW\\|_F^2=\\|Z\\|_F^2.\\]右端固定。左端第二项除以 \\(n-1\\) 恰是各列得分的样本方差之和。因此对同一份中心化数据，在固定维数、同一欧氏尺度、等权平方损失和正交投影下，最大化总得分方差与最小化重构误差选出相同的子空间集合。这个恒等式无需正态假设。若只按纵坐标的偏差平方和拟合回归线，损失就变了。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "仍用对角线方向。读数 \\((11,23)^\\top\\) 和前一条有相同得分吗？若把轴反向，接收端怎样恢复原来的垂足？",
+              "solution": "减去均值得 \\((1,3)^\\top\\)，点积仍为 \\(4/\\sqrt2\\)。两点映到同一垂足，重构也同为 \\((12,22)^\\top\\)，本条残差为 \\((-1,1)^\\top\\)，平方长度为 \\(2\\) 平方毫伏。令 \\(w^\\prime=-w\\)，则 \\(t^\\prime=-t\\)，所以 \\(t^\\prime w^\\prime=tw\\)。编码端与解码端必须使用同一方向约定。"
+            },
+            {
+              "prompt": "若只保留甲通道，前两条观测的总平方误差是多少？能据此判定对角线在所有方向中最优吗？",
+              "solution": "取 \\(w=(1,0)^\\top\\)，乙通道一律还原为其训练均值。两条的乙偏差分别为 \\(1,3\\)，故总损失为 \\(1^2+3^2=10\\) 平方毫伏。对角线给出 \\(2+2=4\\)。这只比较了两个方向和两条记录。全体样本、所有方向的最优性要由协方差谱确定。"
+            }
+          ],
+          "example": "仍用对角线方向。读数 \\((11,23)^\\top\\) 和前一条有相同得分吗？若把轴反向，接收端怎样恢复原来的垂足？",
+          "mistake": "每个样本存 \\(k\\) 个得分，还原时还需要共享的均值和基矩阵。\\(W^\\top W\\) 是单位阵，\\(WW^\\top\\) 在 \\(k<p\\) 时只是投影矩阵，无法一般地恢复被舍弃的坐标。",
+          "diagram": "feature-engineering-pca-foot"
+        },
+        {
+          "id": "feature-engineering-pca-pca-svd",
+          "title": "协方差谱与数据矩阵的奇异值分解",
+          "english": "Covariance spectrum and singular value decomposition",
+          "number": "02.02",
+          "definition": "如何判断刚才试选的对角线是否最优？**样本协方差矩阵**（sample covariance matrix）把每列的波动及列间的共同变化汇集起来。任一方向上的得分方差都能从这一个矩阵读出。",
+          "formula": "沿用《样本方差及自由度》的分母约定。记\\[S=\\frac{Z^\\top Z}{n-1}.\\]对单位方向 \\(w\\)，有\\[\\operatorname{Var}_{s}(Zw)=w^\\top Sw.\\]矩阵 \\(S\\) 对称半正定，取正交单位特征向量 \\(v_j\\)，按特征值 \\(\\lambda_1\\ge\\cdots\\ge\\lambda_p\\ge0\\) 排列。记 \\(V_k=[v_1,\\ldots,v_k]\\)。取 \\(W=V_k\\)，第 \\(j\\) 列得分的样本方差即 \\(\\lambda_j\\)。",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "一根轴和多根轴的最优性",
+              "body": "把 \\(w\\) 展成 \\(\\sum_j c_jv_j\\)。由单位长度，\\(\\sum_j c_j^2=1\\)，所以 \\(w^\\top Sw=\\sum_j c_j^2\\lambda_j\\) 至多为 \\(\\lambda_1\\)。对 \\(k\\) 根轴，令 \\(b_j=\\|W^\\top v_j\\|_2^2\\)，即第 \\(j\\) 个特征方向被保留的长度平方。投影不会变长，故 \\(0\\le b_j\\le1\\)。把每根单位轴在整组特征向量上的系数平方相加，得 \\(\\sum_j b_j=k\\)。用 \\(\\operatorname{tr}\\) 表示矩阵的迹，即对角元之和。于是总方差满足\\[\\operatorname{tr}(W^\\top SW)=\\sum_j b_j\\lambda_j\\]\\[\\le\\sum_{j=1}^k\\lambda_j.\\]若前面尚有空余，后面的权重移到前面不会降低总和。取前 \\(k\\) 个特征方向就达到上界。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "旋转坐标与不相关性",
+              "body": "取特征向量作轴，得分的样本协方差为\\[V_k^\\top S V_k\\]\\[=\\operatorname{diag}(\\lambda_1,\\ldots,\\lambda_k).\\]非对角项为零只保证样本不相关，不能据此推断统计独立。若把选定子空间内的基任意正交旋转，投影、总方差和重构都不变，但单列方差和列间协方差可能改变。若 \\(k<p\\) 且 \\(\\lambda_k>\\lambda_{k+1}\\)，最优子空间唯一。若截断处相等，可能有不同的最优子空间。重根内部可以换正交基，单根的单位向量也有正负两种写法。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "直接分解中心化数据",
+              "body": "沿用《奇异值分解》和《低秩近似与截断》的记号。令 \\(r\\) 为 \\(Z\\) 的秩，紧致**奇异值分解**（singular value decomposition，SVD）只保留正奇异值，按降序写成\\[Z=U_r\\Sigma_r V_r^\\top.\\]代回 \\(Z^\\top Z\\)，利用 \\(U_r^\\top U_r=I_r\\)，得到相同的右奇异方向与谱，\\[\\lambda_j=\\frac{\\sigma_j^2}{n-1},\\quad j\\le r.\\]其余特征值为零。取 \\(k\\le r\\)，得分为 \\(U_k\\Sigma_k\\)，重构为 \\(U_k\\Sigma_k V_k^\\top\\)。左奇异向量本身还缺少尺度。"
+            },
+            {
+              "number": "02.02.04",
+              "title": "样本多与特征多时怎样算",
+              "body": "中心化使行向量之和为零，故 \\(r\\le\\min(n-1,p)\\)。当列数较少时可对小型协方差矩阵做对称特征分解。列数很大时，显式存储它要占用 \\(p^2\\) 个数，而且非零谱的最大最小比等于对应奇异值比的平方，微弱方向容易受舍入影响。直接分解 \\(Z\\) 可以避开显式乘积。只需少数轴时可求截断分解，若只得到部分谱，仍要用全体 \\(Z\\) 的平方和计算总方差。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "四次同步读数依次为 \\((13,21),(11,23)\\) 和 \\((9,17),(7,19)\\)，单位均为毫伏。求两根主轴、特征值与奇异值，核对首列得分。",
+              "solution": "列均值为 \\(10,20\\)。前两行中心化后是 \\((3,1),(1,3)\\)，后两行依次是第二行和第一行的相反数。两列平方和均为 \\(20\\)，内积为 \\(12\\)。\\[S=\\frac13\\begin{pmatrix}20&12\\\\12&20\\end{pmatrix}.\\]乘以 \\((1,1)^\\top\\) 和 \\((1,-1)^\\top\\) 可见特征值分别为 \\(32/3,8/3\\) 平方毫伏。两向量各除以 \\(\\sqrt2\\) 即为单位主轴。奇异值为 \\(\\sqrt{32},\\sqrt8\\) 毫伏。首列得分为 \\(2\\sqrt2(1,1,-1,-1)^\\top\\)，平方和除以三得 \\(32/3\\)。"
+            },
+            {
+              "prompt": "另有四个中心化点 \\((1,0),(-1,0),(0,1),(0,-1)\\)。只留一维，不同程序给出的轴互相垂直，哪一个错了？",
+              "solution": "两列内积为零，平方和同为 \\(2\\)，故 \\(S=(2/3)I_2\\)。任何单位方向都保留 \\(2/3\\) 的样本方差，总平方误差均为 \\(4-3(2/3)=2\\)。不同方向可以同样最优，单个样本的垂足却可能不同。"
+            }
+          ],
+          "example": "四次同步读数依次为 \\((13,21),(11,23)\\) 和 \\((9,17),(7,19)\\)，单位均为毫伏。求两根主轴、特征值与奇异值，核对首列得分。",
+          "mistake": "若统一改用分母 \\(n\\)，特征值都乘以 \\((n-1)/n\\)，方向集合和方差占比不变。换算回平方和时也要把乘数改为 \\(n\\)。",
+          "diagram": ""
+        },
+        {
+          "id": "feature-engineering-pca-variance-ratio",
+          "title": "解释方差与保留维数",
+          "english": "Explained variance and dimension selection",
+          "number": "02.03",
+          "definition": "若每条记录只能保存一个得分，能保留多少变化？第 \\(j\\) 个主成分的**解释方差**（explained variance）是其样本方差 \\(\\lambda_j\\)。用它除以所有特征的总方差，便得到**解释方差比**（explained variance ratio）。",
+          "formula": "把各列样本方差相加，得到总方差 \\(L=\\operatorname{tr}(S)=\\sum_j\\lambda_j\\)。当 \\(L>0\\) 时，单项占比与前 \\(k\\) 项的**累计解释方差比**（cumulative explained variance ratio）为\\[\\rho_j=\\lambda_j/L,\\qquad R_k=\\sum_{j=1}^k\\rho_j.\\]最优重构在训练集上的总平方误差为\\[E_k=(n-1)\\sum_{j>k}\\lambda_j.\\]因此 \\(E_k/\\|Z\\|_F^2=1-R_k\\)。",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "把方差预算换成误差预算",
+              "body": "由前两节，全部中心化平方和为 \\((n-1)L\\)，减去保留的 \\((n-1)\\sum_{j\\le k}\\lambda_j\\) 就得到尾部公式。增加一根轴恰好减少 \\((n-1)\\lambda_{k+1}\\) 的训练损失。每条记录的平均平方距离为 \\(E_k/n\\)，每个标量的均方误差为 \\(E_k/(np)\\)。对后者开方才恢复读数的单位。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "从约束选最小维数",
+              "body": "若要求至少保留比例 \\(\\eta\\)，其中 \\(0<\\eta\\le1\\)，就从大到小累加，取第一个满足 \\(R_k\\ge\\eta\\) 的 \\(k\\)。若直接给定每条记录的平均平方距离上限 \\(B\\)，就检查 \\(E_k\\le nB\\)。把特征值随序号画成**碎石图**（scree plot），斜率明显变缓处可作候选。平缓连续的谱可能没有清楚的拐点。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "训练最优与任务表现",
+              "body": "若后续目标是预测，先留出测试集。在每个训练折内重新估计均值、尺度和方向，再对验证折投影。比较各维数下的预测损失与存储开销，选定后用完整训练集重拟合，最后评估测试集。即使投影没有用标签，在切分前用全体样本定轴也会泄露验证数据的分布。新数据的误差要直接计算，训练谱不能代替。"
+            },
+            {
+              "number": "02.03.04",
+              "title": "零特征值如何处理",
+              "body": "只保留均值相当于 \\(k=0\\)，此时 \\(E_0=\\|Z\\|_F^2\\)。保留到秩 \\(r\\) 时训练误差为零。若所有样本完全相同，\\(L=0\\)，均值就能精确重构，方差比例却是零除以零。实际数值计算应按精度判断有效秩，不能把舍入产生的微小分量看成可靠信息。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "四条电压记录若要求至少保留 \\(80\\%\\) 的方差，该存几个得分？若每个标量的均方根误差不得超过 \\(0.9\\) 毫伏，答案怎样变化？",
+              "solution": "总方差为 \\(40/3\\)，第一项占 \\(32/40=0.8\\)，达到等号即可选一维。舍弃第二项得 \\(E_1=3(8/3)=8\\) 平方毫伏。直接核对，四个点到对角线的平方距离都为 \\(2\\)，合计也是 \\(8\\)。每条平均为 \\(2\\)，每个标量的均方根误差为 \\(\\sqrt{8/(4\\cdot2)}=1\\) 毫伏。要满足第二个要求，必须保留两维。"
+            },
+            {
+              "prompt": "另一个压缩器只返回最大的两个特征值 \\(9,3\\)。已知有 \\(11\\) 条训练记录且中心化平方和为 \\(150\\)。能断言两维保留全部变化吗？",
+              "solution": "总方差为 \\(150/10=15\\)，前两项合计为 \\(12\\)，累计占比只有 \\(12/15=80\\%\\)。尾部总平方误差为 \\(10(15-12)=30\\)。仅用已返回的特征值作分母会错误地得到百分之百。"
+            }
+          ],
+          "example": "四条电压记录若要求至少保留 \\(80\\%\\) 的方差，该存几个得分？若每个标量的均方根误差不得超过 \\(0.9\\) 毫伏，答案怎样变化？",
+          "mistake": "解释方差比衡量选定尺度下的总体波动。它既不表示每个通道都保留了同一比例，也不能直接解释为分类准确率。",
+          "diagram": ""
+        },
+        {
+          "id": "feature-engineering-pca-pca-sensor",
+          "title": "相关传感器的尺度选择与读数恢复",
+          "english": "Scaling and reconstruction of correlated sensors",
+          "number": "02.04",
+          "definition": "如果乙通道的数字刻度改为每毫伏两格，物理过程没有变，直接对数值做主成分分析却可能转动主轴。**标准化**（standardization）在这里指每列减去训练均值，再除以该列的训练样本标准差。它把一倍标准差当作一个单位。",
+          "formula": "令第 \\(j\\) 列标准差为 \\(s_j=\\sqrt{S_{jj}}>0\\)，置 \\(D=\\operatorname{diag}(s_1,\\ldots,s_p)\\)。标准化矩阵及其样本协方差为\\[Y=ZD^{-1},\\qquad C=D^{-1}SD^{-1}.\\]此时 \\(C\\) 正是样本相关矩阵，主对角线全为一，总方差为 \\(p\\)。重新取 \\(C\\) 的前 \\(k\\) 个单位正交特征向量组成 \\(W\\)。对新读数 \\(x\\)，计算\\[y=D^{-1}(x-\\mu),\\quad t=W^\\top y,\\]\\[\\widehat x=\\mu+DWt.\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "绝对误差与相对波动",
+              "body": "若两个通道都用毫伏计，且同样大小的绝对误差代价相同，可先统一物理单位，只做中心化。若希望不同量程的通道按各自波动来比较，可选择标准化。此时单条损失是\\[\\sum_j\\frac{(x_j-\\widehat x_j)^2}{s_j^2}.\\]它会放大小幅通道中同等绝对误差的权重，微弱噪声也可能被放大。垂直关系成立在标准化坐标中，映回原坐标通常不再是欧氏正交投影。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "从相关系数读出共同量与差分量",
+              "body": "沿用《协方差与相关系数》的定义。两列标准化后，记相关系数为 \\(c\\)，有\\[C=\\begin{pmatrix}1&c\\\\c&1\\end{pmatrix}.\\]共同方向 \\((1,1)^\\top/\\sqrt2\\) 与差分方向 \\((1,-1)^\\top/\\sqrt2\\) 分别对应 \\(1+c\\) 与 \\(1-c\\)。正相关时先保留和，负相关时先保留差。若 \\(|c|=1\\)，两列线性相关，一维就能精确重构训练样本。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "把训练参数带到下一批",
+              "body": "保存列顺序、单位、均值、尺度和主轴。新样本先换到训练时的单位，复用这些参数计算得分，再乘回主轴、逐列恢复尺度并加回均值。若某列训练标准差为零，可另存常数后移除该列，恢复时填回常数。遇到缺测需先确定处理规则，不能把缺测当作真实的零。"
+            },
+            {
+              "number": "02.04.04",
+              "title": "压缩前先问哪些差异有用",
+              "body": "回看四条电压记录。若要判断中心化后哪一路更高，前两条的答案恰好相反，但它们的一维得分相同。只看这一得分，任何判别规则都无法把这两条分开。应保留差分信息并重新验证。连续更新主轴和利用得分、残差做统计监控分别留给后续章节。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "把原始乙读数乘二再存储。求新协方差矩阵，说明为什么第一主轴会变。若先标准化，重构第一条记录得到多少格？",
+              "solution": "甲列不变，乙列的方差乘四，互协方差乘二。\\[S^\\prime=\\frac13\\begin{pmatrix}20&24\\\\24&80\\end{pmatrix}.\\]两行的和不同，故对角线已非特征方向。两列标准差变为 \\(s=\\sqrt{20/3}\\) 和 \\(2s\\)，相关系数仍为 \\(12/20=0.6\\)。标准化后的特征值为 \\(1.6,0.4\\)。第一条中心化后为 \\((3,2)\\)，标准化得 \\((3,1)/s\\)，投到共同方向得 \\((2,2)/s\\)。恢复尺度得 \\((2,4)\\)，加回 \\((10,40)\\) 得甲 \\(12\\) 毫伏、乙 \\(44\\) 格，即 \\(22\\) 毫伏。"
+            },
+            {
+              "prompt": "回到两路都用毫伏、只做中心化的模型。新读数为 \\((12,20)^\\top\\)。若有人先减去这一条自身作为批均值，会发生什么？",
+              "solution": "用训练均值得偏差 \\((2,0)^\\top\\)，乘第一主轴的转置得 \\(\\sqrt2\\)，垂足为 \\((1,1)^\\top\\)，恢复后为 \\((11,21)^\\top\\)。若以单条读数自身作均值，偏差恒为零，所有新记录都会给出相同的零得分。"
+            }
+          ],
+          "example": "把原始乙读数乘二再存储。求新协方差矩阵，说明为什么第一主轴会变。若先标准化，重构第一条记录得到多少格？",
+          "mistake": "相关性高只说明两列的线性变化紧密。要解释压缩误差，必须同时说明比较的单位、是否做了标准化以及误差是在恢复尺度之前还是之后计算的。",
+          "diagram": "feature-engineering-pca-scale"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从四对电压读数检验投影和重构",
+          "language": "Python",
+          "intro": "实测环境为 Python 3.12.16 和 NumPy 2.3.5。在装有 NumPy 的环境中按 UTF-8 保存为 pca.py，运行 python pca.py。输入是四行训练读数和一行新读数。",
+          "code": "import numpy as np\n\n\ndef fit(x, k, standard=False):\n    # 行是样本，列是通道。只在训练集估计参数。\n    x = np.asarray(x, dtype=float)\n    if x.ndim != 2 or len(x) < 2 or not x.shape[1]:\n        raise ValueError(\"至少两行、一列\")\n    if not np.isfinite(x).all():\n        raise ValueError(\"数据必须有限\")\n    mu = x.mean(axis=0)\n    z = x - mu\n    # 避免重复的小数求均值时产生虚假波动。\n    constant = np.all(x == x[0], axis=0)\n    mu[constant] = x[0, constant]\n    z[:, constant] = 0\n    scale = np.ones_like(mu)\n    if standard:\n        scale = z.std(axis=0, ddof=1)\n        if np.any(scale == 0):\n            raise ValueError(\"标准化前请移除常数列\")\n        z = z / scale\n\n    # 缩减型分解仍可能包含零奇异值。\n    _, s, vt = np.linalg.svd(z, full_matrices=False)\n    tol = max(z.shape) * np.finfo(float).eps * s[0]\n    rank = int(np.sum(s > tol))\n    if not rank:\n        raise ValueError(\"总方差为零\")\n    if type(k) is not int or not 1 <= k <= rank:\n        raise ValueError(\"保留维数应为不超过数值秩的正整数\")\n    lam = s**2 / (len(x) - 1)\n    w = vt[:k].T.copy()\n    # 每根轴上绝对值最大的系数取正，便于对照手算。\n    for v in w.T:\n        if v[np.argmax(abs(v))] < 0:\n            v *= -1\n    return mu, scale, w, lam\n\n\ndef project(x, model):\n    mu, scale, w, _ = model\n    x = np.asarray(x, dtype=float)\n    if x.ndim != 2 or x.shape[1] != len(mu):\n        raise ValueError(\"请按训练列顺序输入二维数据\")\n    if not np.isfinite(x).all():\n        raise ValueError(\"数据必须有限\")\n    z = (x - mu) / scale\n    t = z @ w\n    back = t @ w.T\n    # 误差在拟合坐标中计算，重构读数恢复原单位。\n    loss = np.sum((z - back)**2)\n    return t, back * scale + mu, loss\n\n\nx = np.array([[13, 21], [11, 23], [9, 17], [7, 19]])\nmodel = fit(x, 1)\nlam = model[-1]\nt, recon, loss = project(x, model)\nprint(\"spectrum\", lam.round(4))\nprint(\"share\", (lam / lam.sum()).round(4))\nprint(\"scores\")\nprint(t.round(4))\nprint(\"first\", recon[0].round(4))\nprint(\"loss\", round(float(loss), 4))\nprint(\"tail\", round(float((len(x)-1) * lam[1:].sum()), 4))\nprint(\"new\", project([[12, 20]], model)[1][0].round(4))\n\n# 乙通道的数值放大两倍，再按训练样本标准差处理。\nscaled = x * [1, 2]\nother = fit(scaled, 1, standard=True)\nprint(\"standard\", other[-1].round(4))\nprint(\"restored\", project(scaled, other)[1][0].round(4))",
+          "explanation": [
+            "fit 用右奇异向量作列，按数值秩限制保留维数。这里选择一维。奇异向量的符号可以不同，整列反号不影响重构。",
+            "project 对新记录复用训练参数。loss 逐元素计算训练残差平方和，tail 从舍弃的特征值换算。两者都应为 8 平方毫伏。",
+            "最后两行输出给出标准化后的谱，以及换回甲通道毫伏数和乙通道格数的第一条重构。"
+          ],
+          "output": "spectrum [10.6667  2.6667]\nshare [0.8 0.2]\nscores\n[[ 2.8284]\n [ 2.8284]\n [-2.8284]\n [-2.8284]]\nfirst [12. 22.]\nloss 8.0\ntail 8.0\nnew [11. 21.]\nstandard [1.6 0.4]\nrestored [12. 44.]"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -8570,6 +8764,14 @@ window.ATLAS_FOCUS = {
     "benchmark-end-to-end": {
       "caption": "端到端假设例的时长按比例绘制。原方案20 ms非加速部分（蓝）+80 ms内核（青）；新方案20 ms不变+10 ms加速内核+15 ms额外开销（橙），共45 ms。",
       "body": "<text x=\"54\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">原方案</text><rect x=\"18\" y=\"34\" width=\"59.0\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"77.0\" y=\"34\" width=\"236.0\" height=\"35\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"47.5\" y=\"58\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">20</text><text x=\"195.0\" y=\"58\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">80</text><text x=\"284\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">100 ms</text><text x=\"54\" y=\"101\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">新方案</text><rect x=\"18\" y=\"110\" width=\"59.0\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"77.0\" y=\"110\" width=\"29.5\" height=\"35\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"106.5\" y=\"110\" width=\"44.25\" height=\"35\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"47.5\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">20</text><text x=\"91.75\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"128.625\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">15</text><text x=\"210\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">45 ms</text>"
+    },
+    "feature-engineering-pca-foot": {
+      "caption": "两轴均为相对训练均值的电压偏差（毫伏）。蓝点是垂足，红虚线从垂足指向观测点。沿蓝线从原点量到垂足的有向长度是得分。",
+      "body": "<title>中心化后的第一条电压及其在共同方向上的垂足</title><path d=\"M37 9V144H310\" class=\"axis\"/><path d=\"M37 13L33 21H41ZM310 144L302 140V148Z\" fill=\"#627d9e\"/><path d=\"M37 144L169 12\" stroke=\"#164e9b\" stroke-width=\"3\"/><path d=\"M37 104H157V144\" class=\"guide\"/><path d=\"M117 64L157 104\" stroke=\"#a43814\" stroke-width=\"3.5\" stroke-dasharray=\"6 3\"/><path d=\"M110 71L117 78L124 71\" fill=\"none\" stroke=\"#193957\" stroke-width=\"2\"/><circle cx=\"117\" cy=\"64\" r=\"5\" fill=\"#164e9b\"/><circle cx=\"157\" cy=\"104\" r=\"5\" fill=\"#a43814\"/><text x=\"16\" y=\"26\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">乙</text><text x=\"298\" y=\"168\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">甲</text><text x=\"23\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">0</text><text x=\"156\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">3</text><text x=\"21\" y=\"111\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">1</text><text x=\"76\" y=\"51\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">(2, 2)</text><text x=\"184\" y=\"25\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">共同方向</text><text x=\"170\" y=\"112\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#a43814\">(3, 1)</text><text x=\"167\" y=\"76\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#a43814\">残差</text>"
+    },
+    "feature-engineering-pca-scale": {
+      "caption": "横轴为甲，纵轴为乙，均已减去均值。两图用同一个标准化模型，蓝点是换回各自刻度的重构。右图把乙的数值加倍，红色残差与蓝线不再垂直。",
+      "body": "<title>数值换刻度前后，同一条读数的垂足</title><path class=\"axis\" d=\"M17 56V144H145M178 56V144H306\"/><path d=\"M17 144L108 53M178 144L224 52\" stroke=\"#164e9b\" stroke-width=\"3\"/><path d=\"M73 88L101 116M220 60L241 102\" stroke=\"#a43814\" stroke-width=\"3\" stroke-dasharray=\"6 3\"/><path d=\"M67 94L73 100L79 94\" fill=\"none\" stroke=\"#193957\" stroke-width=\"2\"/><circle cx=\"73\" cy=\"88\" r=\"5\" fill=\"#164e9b\"/><circle cx=\"101\" cy=\"116\" r=\"5\" fill=\"#a43814\"/><circle cx=\"220\" cy=\"60\" r=\"5\" fill=\"#164e9b\"/><circle cx=\"241\" cy=\"102\" r=\"5\" fill=\"#a43814\"/><text x=\"81\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">统一单位</text><text x=\"245\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">乙换刻度后</text><text x=\"45\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">(2, 2)</text><text x=\"126\" y=\"91\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a43814\">(3, 1)</text><text x=\"264\" y=\"65\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">(2, 4)</text><text x=\"253\" y=\"131\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a43814\">(3, 2)</text><text x=\"82\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#193957\">甲、乙均为毫伏</text><text x=\"245\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#193957\">甲毫伏、乙格</text>"
     }
   }
 };
