@@ -10270,6 +10270,165 @@ window.ATLAS_FOCUS = {
           "output": "1 2.00 2.00 2.00 2.828427\n2 2.50 1.50 1.25 1.414214\n3 2.50 1.50 1.25 0.000000\nbound 1.25"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "circuit-theory-ac-power",
+      "chapterTitle": "正弦稳态与交流功率",
+      "intro": "本章延续复阻抗的基础，建立有效值相量网络分析方法，再从周期功率积分理解有效值、复功率、功率因数以及交流源和负载的功率匹配条件。",
+      "lessons": [
+        {
+          "id": "circuit-theory-ac-power-phasor-networks",
+          "title": "相量 KCL/KVL 与交流等效网络",
+          "english": "Phasor KCL/KVL and AC networks",
+          "number": "05.02",
+          "definition": "**相量法**（Phasor method）在同一角频率的线性正弦稳态中，将具有不同幅值与相位的电压、电流写成复数。这样，时域的微分运算可以转换为复数乘法，电路的节点与回路方程可以直接用复数求解。",
+          "formula": "\\[\\sum_k\\underline I_k=0,\\quad \\sum_k\\underline V_k=0\\]\\[\\underline I=\\underline V/Z.\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "有效值相量与方向约定",
+              "body": "延续05.01的复阻抗模型，本章其余部分采用有效值相量与 \\(e^{j\\omega t}\\) 约定。若 \\(\\underline V=V e^{j\\phi_v}\\)，则时域 \\(v(t)=\\sqrt2 V\\cos(\\omega t+\\phi_v)\\)，其中 V 为非负有效值。电流同样表示。电路中的电压和电流参考方向必须事先约定；KCL和KVL保持原来的代数符号，只是变量变成同频复数。相量方程描述的是稳态正弦分量，不自动包含开关暂态、非线性产生的谐波或异频信号。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "节点方程与导纳并联",
+              "body": "同一节点的电压相量与各支路导纳相乘得到支路电流相量，节点电流守恒。对于图中的两并联支路，\\[\\underline I_s=\\underline I_R+\\underline I_C\\]\\[\\underline I_s=\\underline V(1/R+j\\omega C).\\] 两个支路电流通常不同相，必须做复数相加，而非直接将有效值相加。更一般地，写出每支路从节点a流向b的电流 \\((\\underline V_a-\\underline V_b)/Z_{ab}\\)，再用KCL列出每个独立节点的复数线性方程。选择参考地只是确定节点电压基准，不能改变真实电压差。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "回路方程与复数分压",
+              "body": "串联回路中电流相量相同，沿回路按照电压参考方向写出KVL。若两阻抗串联且总阻抗非零，由 \\(\\underline I=\\underline V_s/(Z_1+Z_2)\\) 得 \\[\\underline V_2=\\frac{Z_2}{Z_1+Z_2}\\underline V_s.\\] 比例通常是复数，因此既改变幅度也改变相位。频率变化时元件阻抗随之改变，同一网络的分压比也变化。求解完成可将所有相量换回时域核查KCL/KVL；仅比较各支路的模往往无法验证方程。"
+            }
+          ],
+          "example": "并联电阻R=6 Ω与容性阻抗Z_C=−j4 Ω，由12 V有效值、相位0的正弦源供电。求各支路及源电流相量。",
+          "examples": [
+            {
+              "prompt": "并联电阻R=6 Ω与容性阻抗Z_C=−j4 Ω，由12 V有效值、相位0的正弦源供电。求各支路及源电流相量。",
+              "solution": "电阻支路 \\(\\underline I_R=12/6=2\\) A；电容支路 \\(\\underline I_C=12/(-j4)=j3\\) A；源电流相量 \\(\\underline I_s=2+j3\\) A。有效值 \\(\\sqrt{13}\\approx3.606\\) A，相位超前电压约56.31°。两个正交支路的有效值不能直接相加成5 A。"
+            },
+            {
+              "prompt": "交流串联网络 Z₁=3+j4 Ω、Z₂=2−j4 Ω，源相量15 V。求电流、Z₂端电压及KVL检验。",
+              "solution": "总阻抗为5 Ω，电流相量3 A；\\(\\underline V_1=9+j12\\) V，\\(\\underline V_2=6-j12\\) V，两者相加恰为15 V。但各端电压有效值之和会大于15 V，因为相位不同。"
+            }
+          ],
+          "mistake": "相量均须采用同频、同参考方向和相同幅值约定；有效值的模不能替代相量加法。",
+          "diagram": "ac-parallel-rc-new"
+        },
+        {
+          "id": "circuit-theory-ac-power-rms",
+          "title": "有效值和平均功率",
+          "english": "Root mean square and average power",
+          "number": "05.03",
+          "definition": "**有效值**（Root mean square，RMS）是信号平方在一个周期上的平均值再开平方。对电阻，它给出产生相同平均热耗的直流电压或电流大小；不能用普通时间平均或峰值直接取代。",
+          "formula": "\\[V_{\\rm rms}=\\sqrt{\\frac1T\\int_0^T v(t)^2\\,dt}\\]\\[P=\\frac1T\\int_0^T v(t)i(t)\\,dt.\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "正弦有效值与峰值换算",
+              "body": "设电压为 \\(v(t)=V_m\\cos(\\omega t+\\phi)\\)，周期 \\(T=2\\pi/\\omega\\)。利用平方恒等式 \\(\\cos^2\\theta=(1+\\cos2\\theta)/2\\)，一个完整周期内高频余弦平均为0，故电压平方平均为 \\(V_m^2/2\\)，有效值为 \\(V_m/\\sqrt2\\)。峰峰值为 \\(2V_m\\)。该峰值换算专用于零平均的单一正弦波；其他波形需按平方积分定义计算。有直流偏置时，直流与零均值交流部分的平方平均相加。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "脉冲、占空比与电阻发热",
+              "body": "若一个周期内电压仅在比例D的时间为常值A、其余为0，则平均值为AD，有效值为 \\(|A|\\sqrt D\\)。图中正脉冲D=1/4，平均值只有振幅的1/4，但有效值是振幅的1/2。若脉冲为双极性且在全周期只取+A和−A，则平方恒为A²，有效值恒为|A|，平均值则取决于两种极性的占空比。对恒定正电阻R，\\[P=\\frac{V_{\\rm rms}^2}{R}=I_{\\rm rms}^2R.\\] 同一有效值产生同一理想电阻平均损耗，但不意味着所有频率相关元件损耗也相同；高频集肤、纹波和实际器件非线性需要另行考虑。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "周期瞬时功率与正弦相位差",
+              "body": "功率的时间平均必须先将瞬时电压与电流相乘，再积分；一般不等于分别平均后相乘。若两者均为同频正弦且有效值分别V、I，令 \\(\\phi=\\phi_v-\\phi_i\\)，利用积化和差公式得到 \\[p(t)=VI\\cos\\phi+VI\\cos(2\\omega t+\\phi_v+\\phi_i).\\] 第二项在完整周期平均为0，故 \\(P=VI\\cos\\phi\\)。相位差为±90°时，理想储能元件周期平均有功功率为0，尽管瞬时功率和电流不为0。非正弦周期波形应使用积分定义，或在适当傅里叶条件下按同频谐波有功功率相加。"
+            }
+          ],
+          "example": "理想电压脉冲在周期的1/4时间为20 V，其余时间为0，连接10 Ω恒定电阻。求平均电压、RMS及平均功率。",
+          "examples": [
+            {
+              "prompt": "理想电压脉冲在周期的1/4时间为20 V，其余时间为0，连接10 Ω恒定电阻。求平均电压、RMS及平均功率。",
+              "solution": "平均值5 V；有效值 \\(20\\sqrt{1/4}=10\\) V；电阻平均功率 \\(10^2/10=10\\) W。若误用平均电压计算，仅得2.5 W，低估4倍。"
+            },
+            {
+              "prompt": "电压 v(t)=12 cos(ωt) V，电流 i(t)=4 cos(ωt−60°) A，均为峰值表达式。求各有效值与平均有功功率。",
+              "solution": "有效值为 \\(12/\\sqrt2\\) V 与 \\(4/\\sqrt2\\) A，两者乘积24 VA；平均有功功率 \\(24\\cos60^\\circ=12\\) W。"
+            }
+          ],
+          "mistake": "有效值不是平均值；峰值除以根号2只适用于零偏置单一正弦；非正弦平均功率须从瞬时乘积计算。",
+          "diagram": "ac-rms-pulse-new"
+        },
+        {
+          "id": "circuit-theory-ac-power-complex-power",
+          "title": "有功、无功、视在功率与功率因数",
+          "english": "Active, reactive and apparent power and power factor",
+          "number": "05.04",
+          "definition": "在采用有效值相量、被动符号约定及同频正弦稳态时，**复功率**（Complex power）定义为电压相量与电流相量共轭的乘积。实部是周期平均**有功功率**（Active power），虚部是**无功功率**（Reactive power），复功率的模是**视在功率**（Apparent power）。",
+          "formula": "\\[\\underline S=\\underline V\\underline I^*=P+jQ\\]\\[P=VI\\cos\\phi,\\quad Q=VI\\sin\\phi\\]\\[|\\underline S|=VI=\\sqrt{P^2+Q^2}.\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "功率三角形与电流共轭",
+              "body": "若有效值相量分别为 \\(\\underline V=Ve^{j\\phi_v}\\)、\\(\\underline I=Ie^{j\\phi_i}\\)，电流共轭使相位相减而不是相加，即 \\(\\underline S=VIe^{j(\\phi_v-\\phi_i)}\\)。被动符号约定要求电流流入标正的电压端，正P表示负载吸收有功功率。对于感性负载，电流滞后电压时 \\(\\phi>0\\)、Q为正；容性负载则Q为负。P、Q、|S|常分别用W、var、VA表示，避免将视在功率直接当作消耗功率。若改用峰值相量，则复功率乘积须再乘1/2。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "功率因数与无功补偿",
+              "body": "**功率因数**（Power factor）定义为 \\(\\mathrm{PF}=P/(V_{\\rm rms}I_{\\rm rms})\\)，视在功率非零；被动正向用电场景通常在0到1之间，带反向有功时可采用有符号定义。正弦同频下等于 \\(\\cos\\phi\\)。固定正电阻耗能与电压有效值，减少无功电流可减少总电流，但要区别负载支路电流与供电电流。理想并联电容的无功为 \\(Q_C=-\\omega CV^2\\)，可补偿感性负载的正Q；在假定电源电压维持不变、忽略额外损耗且频率固定下，补偿后的总Q是各支路Q之和。具体器件与电网谐振、谐波风险属于后续工程设计。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "非正弦波形中的总功率因数",
+              "body": "整流和PWM负载可能使电流波形畸变，即使电压近似正弦，基波电压与电流同相也不保证总功率因数为1。若电压只有基波、零直流且电流包含整数谐波，则各不同频率项在基波周期内正交；有功仅来自基波电流，\\[P=V_1I_1\\cos\\phi_1\\]\\[\\mathrm{PF}=\\frac{I_1}{I_{\\rm rms}}\\cos\\phi_1.\\] 其中有效值包含全部谐波和可能的直流电流。若电压也畸变，则应回到时间积分和总有效值定义；不能直接以单频Q和简单功率三角形描述所有非正弦情形。"
+            }
+          ],
+          "example": "某感性负载的电压24 V、电流3 A（均为有效值），电流滞后60°。求P、Q、|S|和PF；理想并联补偿到Q总=0后，供电电流有效值是多少？",
+          "examples": [
+            {
+              "prompt": "某感性负载的电压24 V、电流3 A（均为有效值），电流滞后60°。求P、Q、|S|和PF；理想并联补偿到Q总=0后，供电电流有效值是多少？",
+              "solution": "视在功率72 VA，有功36 W，无功 \\(36\\sqrt3\\approx62.35\\) var，PF=0.5滞后。假设源电压不变，理想电容提供等量负Q，总P不变，补偿后源电流 \\(I_s=P/V=1.5\\) A；负载自身支路电流仍为3 A。"
+            },
+            {
+              "prompt": "电压仅有基波12 V有效值，电流基波3 A同相，三次谐波4 A有效值，无其他分量。求总电流与功率因数。",
+              "solution": "由不同谐波正交，总电流有效值 \\(\\sqrt{3^2+4^2}=5\\) A。有功36 W，视在功率60 VA，总PF=0.6。基波位移因数为1，但畸变使总功率因数下降。"
+            }
+          ],
+          "mistake": "有效值相量复功率必须用电流共轭；无功不是有功损耗；正弦功率三角形不能任意扩展到畸变波形。",
+          "diagram": "ac-power-triangle-new"
+        },
+        {
+          "id": "circuit-theory-ac-power-matching",
+          "title": "共轭匹配与交流最大功率传输",
+          "english": "Conjugate matching and maximum AC power transfer",
+          "number": "05.05",
+          "definition": "**共轭匹配**（Conjugate matching）是指在固定频率、线性戴维南源内阻实部为正、负载实部和电抗可独立调节且无额外限制时，将负载阻抗设为源等效阻抗的复共轭，以最大化负载吸收的平均有功功率。",
+          "formula": "\\[Z_s=R_s+jX_s,\\quad Z_L=R_L+jX_L\\]\\[P_L=\\frac{|\\underline V_s|^2 R_L}{(R_s+R_L)^2+(X_s+X_L)^2}\\]\\[Z_L=Z_s^*,\\quad P_{\\max}=\\frac{|\\underline V_s|^2}{4R_s}.\\]",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "负载得到的是哪一种功率",
+              "body": "将线性交流网络在指定频率化为戴维南等效，即有效值开路电压相量与串联复阻抗。取 \\(R_s>0\\)、\\(R_L\\ge0\\)，负载电流为 \\(\\underline I=\\underline V_s/(Z_s+Z_L)\\)。负载吸收的平均有功功率为 \\(P_L=|\\underline I|^2 R_L\\)，而非以负载整个复阻抗乘有效值平方的模。这里假设源参数固定，不受负载改变而改变；实际源限流、器件应力与工作频率可能缩小可选负载范围。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "先抵消电抗，再匹配实部",
+              "body": "若源开路电压非零，固定任意正 \\(R_L\\) 时，令 \\(X_L=-X_s\\) 可使分母最小。此时 \\(P_L=|\\underline V_s|^2 R_L/(R_s+R_L)^2\\)。利用 \\((R_s-R_L)^2\\ge0\\)，可得 \\((R_s+R_L)^2\\ge4R_sR_L\\)，从而 \\(P_L\\le |\\underline V_s|^2/(4R_s)\\)，等号在 \\(R_L=R_s\\) 时成立。这证明匹配关系和全局最大值。若开路电压为零，所有可用负载均不吸收有功，匹配不唯一；若源内阻实部为0，以上上界公式不适用。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "固定纯电阻负载与效率取舍",
+              "body": "若负载只能为纯电阻，则 \\(X_L=0\\)，不能进行独立电抗补偿。对功率表达式关于正负载电阻求导，符号由 \\(R_s^2+X_s^2-R_L^2\\) 决定，因此唯一最大点为 \\(R_L=\\sqrt{R_s^2+X_s^2}=|Z_s|\\)。另外，在无其他损耗的理想串联等效中，负载吸收有功占源内外电阻有功总和的比例是 \\(R_L/(R_s+R_L)\\)，匹配时为1/2。增大负载电阻可提高该比例但可能降低输出有功；最大功率传输和最大效率并非同一设计目标。实际电力转换通常更关注效率、热和额定约束。"
+            }
+          ],
+          "example": "戴维南源相量12 V有效值，源阻抗3+j4 Ω，负载R与X均可自由选取。求共轭匹配负载、最大平均功率及源内电阻损耗。",
+          "examples": [
+            {
+              "prompt": "戴维南源相量12 V有效值，源阻抗3+j4 Ω，负载R与X均可自由选取。求共轭匹配负载、最大平均功率及源内电阻损耗。",
+              "solution": "匹配负载3−j4 Ω，总阻抗6 Ω，电流有效值2 A。负载有功 \\(2^2\\times3=12\\) W；源内电阻同样损耗12 W，理想等效效率50%。"
+            },
+            {
+              "prompt": "同一12 V、3+j4 Ω源若负载只允许纯电阻，最佳负载及最大平均有功是多少？",
+              "solution": "最佳纯电阻 \\(R_L=\\sqrt{3^2+4^2}=5\\) Ω。代入得 \\(P_L=144\\times5/(8^2+4^2)=9\\) W，小于可自由调节电抗时的12 W。"
+            }
+          ],
+          "mistake": "共轭匹配需明确固定频率、正源电阻和负载可选范围；匹配最大有功不等于效率最高。"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -11000,6 +11159,18 @@ window.ATLAS_FOCUS = {
     "oc03-projection": {
       "caption": "第一轮局部放大。向右为第一路增加，向上为第二路增加。两轴同尺度，橙线垂直于绿色可行线段。",
       "body": "<path d=\"M4 15 L125 136\" fill=\"none\" stroke=\"#007760\" stroke-width=\"4\"/><path d=\"M32 43 L125 74\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/><path d=\"M125 74 L94 105\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"3\"/><path d=\"M86 97 l8 -8 8 8\" stroke=\"#b34c0a\" fill=\"none\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"43\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"74\" r=\"5\" fill=\"#b34c0a\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"105\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"136\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><path d=\"M103 105 L156 105\" fill=\"none\" stroke=\"#007760\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><text x=\"48\" y=\"33\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">起点</text><text x=\"146\" y=\"79\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">试探点</text><text x=\"162\" y=\"112\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">投影点</text><text x=\"145\" y=\"151\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">上限端点</text>"
+    },
+    "ac-parallel-rc-new": {
+      "caption": "并联R与C支路的相量KCL：源电流向右进入节点，分支向下流入负载正电压端；两个支路共享端电压。",
+      "body": "<circle cx=\"55\" cy=\"90\" r=\"20\" stroke=\"#718aa5\" stroke-width=\"2\" fill=\"none\"/><path d=\"M41 90Q48 78 55 90T69 90\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M55 70L55 33\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M55 110L55 148\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M55 33L268 33\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M55 148L268 148\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M157 33L157 63\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M157 115L157 148\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"144\" y=\"63\" width=\"26\" height=\"52\" stroke=\"#718aa5\" stroke-width=\"2\" fill=\"#DDEAF6\"/><text x=\"183\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><path d=\"M268 33L268 82\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M268 97L268 148\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M249 82L287 82\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M249 97L287 97\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"306\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">C</text><path d=\"M75 24L125 24 M118.8569220667674 27.35597877022942L125 24L118.8569220667674 20.64402122977058\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"100\" y=\"16\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Iₛ</text><path d=\"M137 39L137 58 M133.64402122977057 51.85692206676739L137 58L140.35597877022943 51.85692206676739\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"112\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Iᵣ</text><path d=\"M246 39L246 67 M242.64402122977057 60.85692206676739L246 67L249.35597877022943 60.85692206676739\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"225\" y=\"55\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I꜀</text><text x=\"20\" y=\"65\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">+</text><text x=\"20\" y=\"122\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−</text><text x=\"20\" y=\"96\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">V</text>"
+    },
+    "ac-rms-pulse-new": {
+      "caption": "例题1的20 V单极性脉冲，占空比1/4。实线为瞬时电压，虚线标出10 V有效值及5 V平均值；一个周期内高电平长度恰为四分之一。",
+      "body": "<path d=\"M42 140L313 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M42 140L42 12\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M42 140V36H106V140H298\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M42 114L298 114\" stroke=\"#e2a85c\" stroke-width=\"1.5\" fill=\"none\" stroke-dasharray=\"5 4\"/><path d=\"M42 88L298 88\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\" stroke-dasharray=\"5 4\"/><text x=\"23\" y=\"42\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">20</text><text x=\"23\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10</text><text x=\"23\" y=\"120\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"42\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"106\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">T/4</text><text x=\"298\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">T</text><text x=\"232\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">有效值</text><text x=\"232\" y=\"108\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">平均值</text><text x=\"16\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">V</text>"
+    },
+    "ac-power-triangle-new": {
+      "caption": "同频正弦感性例题的功率三角形：水平P=36 W、竖边Q=36√3 var、斜边|S|=72 VA，角度60°；两轴采用相同尺度。",
+      "body": "<path d=\"M62 145L305 145\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M62 145L62 12\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M62 145L128 145\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M128 145L128 30.68464670045411\" stroke=\"#e2a85c\" stroke-width=\"3\" fill=\"none\"/><path d=\"M62 145L128 30.68464670045411\" stroke=\"#14568f\" stroke-width=\"3\" fill=\"none\"/><text x=\"95\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P=36</text><text x=\"205\" y=\"77\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Q≈62.35</text><text x=\"220\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">|S|=72</text><path d=\"M104 72.25L172 40\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 3\"/><path d=\"M82 145A20 20 0 0 0 72 127.68\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"100\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">60°</text><text x=\"40\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Q</text><text x=\"307\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P</text>"
     }
   }
 };
