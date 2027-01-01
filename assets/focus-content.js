@@ -11232,6 +11232,460 @@ window.ATLAS_FOCUS = {
           "output": "misses=4/12, accuracy=0.667\nstates after each outcome: 233233323332\nfinal=2"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-isa",
+      "chapterTitle": "体系结构、ISA 与数据表示",
+      "intro": "本章从软件与处理器接口的含义出发，以RV32I说明寄存器、指令字段与字节寻址，再通过执行时间方程建立后续流水线、缓存和处理器性能分析的基本口径。",
+      "lessons": [
+        {
+          "id": "architecture-isa-isa",
+          "title": "指令集架构与微体系结构",
+          "english": "Instruction set architecture and microarchitecture",
+          "number": "01.01",
+          "definition": "**指令集架构**（Instruction set architecture，ISA）定义机器代码能表达的操作及程序可观察的执行语义，是软件和处理器之间的接口。**微体系结构**（Microarchitecture）则是实现这一接口的硬件组织，决定如何使用数据通路、控制、流水线和存储层次高效执行指令。",
+          "formula": "\\[\\text{软件}\\longrightarrow\\text{ISA}\\longrightarrow\\text{硬件实现}\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "体系结构规定可观察行为",
+              "body": "ISA通常规定指令编码、寄存器及其宽度、数据类型和操作解释、寻址、异常以及相关的内存顺序规则等。若两个处理器实现同一ISA版本及程序使用的扩展，并且执行环境和其他软件接口满足要求，就可以执行相应机器码并产生符合规定的体系结构可见行为。相同ISA不是相同操作系统、可执行文件格式或ABI的保证；二进制兼容还依赖调用约定、环境与扩展支持。汇编语言是机器指令的一种助记表示，伪指令可能由汇编器展开为一条或多条真实指令。编译器将高级语言的语义转为目标ISA及ABI要求下的指令序列。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "数据通路、流水线和实现自由",
+              "body": "一个简化处理器可用程序计数器、指令存储访问、译码与控制、寄存器文件、算术逻辑单元（ALU）及数据存储访问组织取指和执行。两种实现可选择不同流水线级数、执行单元数量、缓存结构及分支预测方法，却仍执行同一指令的正确语义。架构寄存器是软件承诺的一部分，物理寄存器数量和重命名表可能是微体系结构内部细节。常见实现允许指令重叠、乱序执行，但仍须满足可见的异常与内存规则；这些具体时序见后续处理器流水线与执行章节。ISA本身通常不规定每条普通指令在所有实现上消耗相同周期。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "用RV32I区分操作与实现成本",
+              "body": "RISC-V基础整数指令集RV32I规定32个整数寄存器，每个宽32位，寄存器 \\(x_0\\) 总是读取零，其他寄存器可保存32位数据；程序计数器PC保存当前指令地址。ADD在寄存器之间加法，ADDI加一个符号扩展立即数，LW读存储器的一个32位字，SW写入一个32位字。它们说明RV32I采用典型的访存与寄存器运算分离的Load-store设计，不表示所有加载指令都只能一拍执行。扩展指令可增加操作，例如M扩展支持整数乘除；不能假定只有基础I的实现也支持乘法指令。"
+            }
+          ],
+          "example": "两台处理器均支持同一RV32I程序使用的扩展；一台采用简单顺序执行，另一台采用更深流水线和物理寄存器重命名。ADD结果与具体执行周期是否必须相同？",
+          "examples": [
+            {
+              "prompt": "两台处理器均支持同一RV32I程序使用的扩展；一台采用简单顺序执行，另一台采用更深流水线和物理寄存器重命名。ADD结果与具体执行周期是否必须相同？",
+              "solution": "在执行环境、输入及体系结构状态相同且指令语义确定的条件下，ADD的体系结构结果相同；内部执行周期、物理寄存器号及微体系结构状态不必相同。性能比较需实际测量或明确模型。"
+            },
+            {
+              "prompt": "一个程序含M扩展的整数乘法指令，另一台CPU仅实现RV32I。两者是否必然直接执行相同机器码？ABI相同能否解决此问题？",
+              "solution": "不保证。该机器码依赖M扩展，而RV32I基础没有规定该乘法指令的直接支持，执行环境可能触发非法指令异常或提供软件模拟。相同ABI本身不能补齐缺少的ISA扩展；可改用由基础指令实现的乘法序列。"
+            }
+          ],
+          "mistake": "ISA规定可观察语义，微体系结构决定执行组织；不能将ISA兼容直接等同于任意二进制可运行或性能相同。",
+          "diagram": "isa-abstraction-new"
+        },
+        {
+          "id": "architecture-isa-register-address",
+          "title": "寄存器、指令格式与寻址",
+          "english": "Registers, instruction format and addressing",
+          "number": "01.02",
+          "definition": "**指令编码**（Instruction encoding）将操作类别、操作数位置和常量等信息按指定格式存入指令位串。**寻址方式**（Addressing mode）说明怎样从指令中的寄存器、偏移或其他字段得到操作数或其地址。",
+          "formula": "\\[\\begin{aligned}\\mathrm{EA}&=(x_{rs1}+\\mathrm{sext}_{32}(\\mathrm{imm}_{12}))\\\\&\\quad\\bmod 2^{32}.\\end{aligned}\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "寄存器与立即数的位宽",
+              "body": "在RV32I中，五位寄存器字段能够表示 \\(2^5=32\\) 个寄存器号。ADDI属于I型格式：指令位31到20携带12位立即数、19到15源寄存器rs1、14到12功能字段funct3、11到7目标寄存器rd、6到0操作码opcode。对于ADDI，funct3为0，opcode为十六进制0x13；立即数解释为12位补码，范围 \\(-2048\\le\\mathrm{imm}_{12}\\le2047\\)，在参与32位加法前符号扩展。若和超出32位表示范围，保留低32位而不产生算术溢出异常。图中各段按位宽比例绘制。R型通常携带两个源寄存器，S型的存储立即数分布于两个字段；分支立即数另有布局，不应将I型格式直接应用于所有指令。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "字节地址、有效地址和端序",
+              "body": "RISC-V是字节寻址：连续地址相差1对应一个8位字节。以LW为例，指令给出基址寄存器和有符号12位字节偏移，按上式形成32位**有效地址**（Effective address，EA），读取四个连续字节并形成一个32位字。**端序**（Endianness）是多字节值在连续字节地址中的排列；例如小端模式较低地址容纳较低有效字节。RV32的执行环境可以规定数据小端或大端，本章数例明确假设小端。自然对齐的32位读写从4的整数倍地址开始；不自然对齐的访问能否完成或产生异常依赖执行环境，不应无条件宣称硬件都会报错或自动完成。地址翻译及权限检查见操作系统与存储层次章节。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "程序计数器与数据解释",
+              "body": "**程序计数器**（Program counter，PC）定位当前指令；RV32I仅基础32位指令、没有压缩指令扩展时，普通顺序执行的下一指令地址通常为当前 \\(\\mathrm{PC}+4\\)；控制转移和异常可能改变这一规则。引入允许16位指令的扩展后，顺序地址还取决于指令实际长度。寄存器位串本身没有附带“有符号”或“无符号”类型；例如同一32位串按补码或无符号方式解释可得到不同数值，不同指令依据各自语义处理这些位。有关补码的完整范围及运算规则见数字电子数值表示章节。"
+            }
+          ],
+          "example": "在RV32I中编码 ADDI x5, x6, −4。给出12位立即数、32位十六进制机器码；若\\(x_6\\)初值为2，\\(x_5\\)最终位串是什么？",
+          "examples": [
+            {
+              "prompt": "在RV32I中编码 ADDI x5, x6, −4。给出12位立即数、32位十六进制机器码；若\\(x_6\\)初值为2，\\(x_5\\)最终位串是什么？",
+              "solution": "立即数为12位补码0xFFC；\\(\\mathrm{rs1}=6\\)、\\(\\mathrm{rd}=5\\)、\\(\\mathrm{funct3}=0\\)，opcode为0x13。按字段移位并按位或得到0xFFC30293。执行时将−4符号扩展，在32位加法中 \\(2-4=-2\\)，结果低32位为0xFFFFFFFE，按补码为−2。"
+            },
+            {
+              "prompt": "数据小端RV32I，基址寄存器\\(x_2\\)为0x1000；指令LW x10, 12(x2)。有效地址及读取的字节范围是什么？若依次存有78、56、34、12（十六进制），读取结果是什么？",
+              "solution": "有效地址为十六进制0x100C，读取0x100C至0x100F四字节。低地址字节0x78进入32位字的最低8位，因此\\(x_{10}\\)得到0x12345678。地址可自然对齐，因为0x100C可被4整除。"
+            }
+          ],
+          "mistake": "立即数宽度不一定等于寄存器宽度；内存地址按字节计，不同端序改变字节排列而非整数本身的位意义。",
+          "diagram": "isa-i-format-new"
+        },
+        {
+          "id": "architecture-isa-performance",
+          "title": "执行时间、CPI 与时钟周期",
+          "english": "Execution time, CPI and clock period",
+          "number": "01.03",
+          "definition": "**每指令平均周期数**（Cycles per instruction，CPI）表示选定执行区间内，处理器消耗的时钟周期总数除以该区间完成的指令数。在频率恒定、统计区间和口径明确时，它与执行指令数、时钟周期一起确定该处理器的执行时间；不能只比较频率。",
+          "formula": "\\[T_c=1/f_{\\rm clk}\\]\\[T=\\mathrm{IC}\\times\\mathrm{CPI}\\times T_c\\]\\[\\mathrm{CPI}=\\sum_i\\frac{n_i}{\\mathrm{IC}}\\,\\mathrm{CPI}_i.\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "指令数、周期数与物理时间",
+              "body": "设 \\(\\mathrm{IC}\\) 是一次程序运行中实际提交的指令数量，时钟频率为 \\(f_{\\rm clk}\\)，时钟周期 \\(T_c=1/f_{\\rm clk}\\)，统计周期总数为 \\(C\\)，则 \\(\\mathrm{CPI}=C/\\mathrm{IC}\\)（指令数非零），因此CPU执行时间为 \\(T=C T_c\\)。公式使用恒定时钟周期且周期数、指令数来自同一区间；动态变频时需要分时段累加各段周期乘以各段时钟周期，不能直接使用任意一个频率。提交指令数是动态计数，循环执行多次和条件分支会改变数量，不等于源代码行数或静态指令条数。CPU执行时间还应与包含I/O等待、线程休眠等的端到端墙钟时间区别；多核的累计CPU时间也不等于程序墙钟时间。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "按动态指令比例估计CPI",
+              "body": "将动态指令划分为不重叠类别，第\\(i\\)类含 \\(n_i\\) 条指令，若题设提供每类可归属或可加的平均周期代价 \\(\\mathrm{CPI}_i\\)，则平均CPI是按动态数量比例加权的结果。不能把不同类型的CPI直接算术平均，除非各类数量相同。例图展示三类指令分别占\\(60\\%\\)、\\(30\\%\\)、\\(10\\%\\)时，虽然第三类最少，但单条代价较高，对周期贡献大于其指令比例。在真实流水线、乱序及超标量实现中，指令时延和总周期贡献可能因重叠而不同；如果只有单条操作的孤立延迟，就不能简单将它们相加当作运行的平均CPI。总周期除以提交指令数仍是实际统计定义。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "同任务下比较不同实现",
+              "body": "提高时钟频率会缩短单周期，但可能需要更多流水阶段并加大某些停顿代价，从而使CPI变化；编译器选择不同指令序列可能改变IC。比较同一任务时应保持输入、输出与精度等有意义条件一致，记录IC、CPI和频率三者，而不是只比较GHz或每秒指令数。执行时间比较也要采用相同计时范围，包括是否计入初始化、数据准备和I/O。具体加速比、缓存瓶颈、硬件计数器等测量细节见体系结构性能与设计取舍章节。"
+            }
+          ],
+          "example": "同一程序动态提交1亿条指令，其中三类占\\(60\\%\\)、\\(30\\%\\)、\\(10\\%\\)，可加平均代价分别1、2、4拍/条，时钟\\(2\\,\\mathrm{GHz}\\)。求平均CPI、总周期和CPU执行时间。",
+          "examples": [
+            {
+              "prompt": "同一程序动态提交1亿条指令，其中三类占\\(60\\%\\)、\\(30\\%\\)、\\(10\\%\\)，可加平均代价分别1、2、4拍/条，时钟\\(2\\,\\mathrm{GHz}\\)。求平均CPI、总周期和CPU执行时间。",
+              "solution": "平均CPI \\(0.6\\times1+0.3\\times2+0.1\\times4=1.6\\)。周期总数 \\(10^8\\times1.6=1.6\\times10^8\\)，周期 \\(T_c=0.5\\,\\mathrm{ns}\\)。因此 \\(T=0.08\\,\\mathrm{s}=80\\,\\mathrm{ms}\\)。"
+            },
+            {
+              "prompt": "在同一任务同一计时口径下，实现A提交1亿条指令、\\(\\mathrm{CPI}=1.6\\)、时钟\\(2\\,\\mathrm{GHz}\\)；实现B提交8000万条指令、\\(\\mathrm{CPI}=2.1\\)、时钟\\(3\\,\\mathrm{GHz}\\)。比较执行时间和相对加速。",
+              "solution": "A为 \\(80\\,\\mathrm{ms}\\)。B为 \\(8\\times10^7\\times2.1/(3\\times10^9)\\,\\mathrm{s}=56\\,\\mathrm{ms}\\)。B相对A加速 \\(80/56\\approx1.429\\)；尽管B的CPI较高，较少的动态指令与较高的频率仍使其CPU执行时间更短。"
+            }
+          ],
+          "mistake": "平均CPI与单条指令延迟不同；频率、动态指令数和平均CPI共同决定同一计时口径下的CPU执行时间。",
+          "diagram": "isa-cpi-components-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：RV32I 的 ADDI 编码与整数结果",
+          "language": "python",
+          "intro": "使用Python 3模拟ADDI的32位机器码编码、解码和基础寄存器语义。运行 python isa_example.py 即可；不依赖RISC-V设备、汇编器或外部库。",
+          "code": "def encode_addi(rd, rs1, imm):\n    # RV32I 的 ADDI：12位补码立即数、funct3=0、opcode=0x13。\n    if any(type(r) is not int or not 0 <= r < 32 for r in (rd, rs1)):\n        raise ValueError(\"register number must be 0..31\")\n    if type(imm) is not int or not -2048 <= imm <= 2047:\n        raise ValueError(\"immediate must be -2048..2047\")\n    return ((imm & 0xFFF) << 20) | (rs1 << 15) | (rd << 7) | 0x13\n\ndef decode_addi(word):\n    # 仅解析真实32位 ADDI 编码，拒绝其他操作码或 funct3。\n    if type(word) is not int or not 0 <= word < 2**32:\n        raise ValueError(\"not a 32-bit instruction\")\n    if word & 0x7F != 0x13 or (word >> 12) & 7 != 0:\n        raise ValueError(\"not ADDI\")\n    rd = (word >> 7) & 31\n    rs1 = (word >> 15) & 31\n    imm = word >> 20\n    if imm & 0x800:\n        imm -= 0x1000  # 12位立即数按补码解释\n    return rd, rs1, imm\n\ndef execute_addi(word, registers):\n    # 这里只模拟整数寄存器结果，不模拟PC、异常、内存或计时。\n    rd, rs1, imm = decode_addi(word)\n    value = ((0 if rs1 == 0 else registers[rs1]) + imm) & 0xFFFFFFFF\n    if rd != 0:\n        registers[rd] = value\n\nregs = [0]*32\nregs[6] = 2\nword = encode_addi(5, 6, -4)\nprint(f\"instruction=0x{word:08x}, decoded={decode_addi(word)}\")\nexecute_addi(word, regs)\nprint(f\"x5=0x{regs[5]:08x}\")\nexecute_addi(encode_addi(0, 5, 1), regs)\nprint(f\"x0={regs[0]}\")",
+          "explanation": [
+            "将12位立即数、源寄存器、目标寄存器及操作码放到各自位段；解码时明确检查操作码和funct3，对立即数符号扩展。",
+            "例题编码0xFFC30293，解码得到目标寄存器号5、源寄存器号6及立即数−4；寄存器6值2，加法保留低32位，结果0xFFFFFFFE。",
+            "写x0时丢弃算术结果。代码假定32项寄存器列表已初始化且元素为整数，只模拟ADDI寄存器效果，不模拟PC、访存、异常、流水线或性能。非法寄存器号、超范围立即数及非ADDI编码会拒绝。"
+          ],
+          "output": "instruction=0xffc30293, decoded=(5, 6, -4)\nx5=0xfffffffe\nx0=0"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-multirate",
+      "chapterTitle": "多速率信号处理",
+      "intro": "由已有采样定理、离散频谱与数字滤波基础出发，本章讨论更改数字序列的采样率时如何避免混叠和镜像，并由多相结构进一步走向滤波器组。区分物理频率、归一化频率与不同速率下的索引。",
+      "lessons": [
+        {
+          "id": "dsp-multirate-decimation",
+          "title": "抽取、抗混叠滤波与采样率变化",
+          "english": "Decimation and anti-aliasing",
+          "number": "06.01",
+          "definition": "**抽取**（Decimation）把较高采样率的序列变成较低采样率序列。整数倍降采样只保留每隔固定整数个旧样本所得的新序列；实际抽取器通常先低通抗混叠，再降采样，以免被删除样本所携带的高频内容折回目标频带。",
+          "formula": "\\[v[n]=(h*x)[n],\\qquad y[m]=v[mM].\\]\\[Y(e^{j\\omega})=\\frac1M\\sum_{k=0}^{M-1}V(e^{j(\\omega+2\\pi k)/M}).\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "采样率与归一化频率",
+              "body": "设原采样率为\\(F_s\\)，抽取因子为正整数\\(M\\)，输出采样率为\\(F_s/M\\)。原样本间隔为\\(1/F_s\\)，新间隔为\\(M/F_s\\)，新下标\\(m\\)对应旧下标\\(mM\\)。对物理频率\\(f\\)（Hz）的复指数，输入归一化角频率\\(\\Omega=2\\pi f/F_s\\)，输出归一化角频率为\\(M\\Omega\\)，按\\(2\\pi\\)周期取代表值。频率单位随采样率而变，而保留下来的物理频率并不被自动乘大。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "从保留样本到频谱叠加",
+              "body": "以下以一般离散时间傅里叶变换为例（绝对可和序列足以保证普通函数形式）。对\\(V(e^{j\\Omega})\\)在\\(M\\)个等间隔角度平均，代入\\(V\\)的求和式。指数因子之和\\[\\frac1M\\sum_{k=0}^{M-1}e^{-j2\\pi kn/M}=\\begin{cases}1&n\\equiv0\\pmod M\\\\0&\\text{其他}\\end{cases}\\]只保留旧下标为\\(M\\)整数倍的项，剩余指数为\\(e^{-j\\omega m}\\)。于是得到上式的频谱和。各项来自不同旧频率，在新频率位置相加；这就是混叠的产生方式。无限周期正弦不绝对可和，但可通过其逐样本表达式直接验证相同的频率折叠。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "抗混叠滤波器的截止频带",
+              "body": "如果输入旧频率只在\\(|\\Omega|<\\pi/M\\)内有谱，则理想降采样不会把不同频带重叠。换成物理单位，是\\(|f|<F_s/(2M)\\)。因此对普通基带采样率转换，先用**抗混叠滤波器**（Anti-aliasing filter）限制频带，再保留样本；滤掉的带外信息不能靠随后插值恢复。实际有限阶滤波器存在过渡带与有限阻带衰减，所以应留守护频带并根据允许的混叠误差设计，不意味着只要截止点设在目标 Nyquist 频率就完全无混叠。图中两支不同输入在保留位置完全一致，说明降采样本身无法区分它们。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "原采样率\\(12\\,\\mathrm{kHz}\\)，信号含\\(2\\,\\mathrm{kHz}\\)和\\(4\\,\\mathrm{kHz}\\)两个余弦；直接二倍降采样后各自成为哪种频率？如何处理？",
+              "solution": "新采样率为\\(6\\,\\mathrm{kHz}\\)，新 Nyquist 频率为\\(3\\,\\mathrm{kHz}\\)。前者相位增量\\(2\\pi/3\\)，后者为\\(4\\pi/3\\equiv-2\\pi/3\\pmod{2\\pi}\\)，实余弦正负频率对称，两者均出现在\\(2\\,\\mathrm{kHz}\\)。若目标保留\\(2\\,\\mathrm{kHz}\\)，应在降采样前滤除\\(4\\,\\mathrm{kHz}\\)分量，实际设计需要覆盖通带到阻带的过渡。"
+            }
+          ],
+          "example": "原采样率\\(12\\,\\mathrm{kHz}\\)，信号含\\(2\\,\\mathrm{kHz}\\)和\\(4\\,\\mathrm{kHz}\\)两个余弦；直接二倍降采样后各自成为哪种频率？如何处理？",
+          "mistake": "归一化频率要标明属于哪个采样率；抗混叠在降采样之前才有效。",
+          "diagram": "mr-decimation"
+        },
+        {
+          "id": "dsp-multirate-interpolation",
+          "title": "插值、镜像抑制与重建",
+          "english": "Interpolation and image rejection",
+          "number": "06.02",
+          "definition": "**插值**（Interpolation）产生采样率更高的序列。整数倍数字插值通常分为两个过程：先在原样本之间插入零，再用低通滤波器抑制频谱镜像并填充新增采样时刻的数值。仅插零并未重建新时刻的信号。",
+          "formula": "\\[u[k]=\\begin{cases}x[k/L]&k\\equiv0\\pmod L\\\\0&\\text{其他}\\end{cases}\\]\\[U(e^{j\\omega})=X(e^{jL\\omega}).\\]\\[Y(e^{j\\omega})=G(e^{j\\omega})U(e^{j\\omega}).\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "插零与镜像的产生",
+              "body": "整数上采样因子\\(L\\)使采样率变为\\(LF_s\\)。原下标\\(n\\)的样本到达新下标\\(Ln\\)。在DTFT求和中，非零的项恰好位于这些下标，代入可得本节的频谱关系：新频率区间\\([-\\pi,\\pi)\\)覆盖旧频谱的\\(L\\)个压缩周期，因此除中央基带外还出现镜像。镜像不是原信号中真正添加的物理频率，而是插零这一离散操作带来的可消除频谱成分。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "为什么滤波器直流增益是插值因子",
+              "body": "对于普通基带信号，理想**抗镜像滤波器**（Anti-imaging filter）在高采样率下通过\\(|\\omega|<\\pi/L\\)，增益为\\(L\\)，其余阻带为零。若原信号是常数\\(c\\)，插零后一个周期仅一个样本是\\(c\\)，平均值为\\(c/L\\)；滤波器去掉非直流镜像后，需将直流放大\\(L\\)倍，才恢复原幅值\\(c\\)。理想冲激响应为\\[g[k]=\\operatorname{sinc}(k/L).\\]\\[\\operatorname{sinc}(t)=\\frac{\\sin(\\pi t)}{\\pi t},\\;\\operatorname{sinc}(0)=1.\\]其由理想矩形频率响应的逆DTFT得到。于是原采样点上\\(g[Lr]\\)仅在\\(r=0\\)等于1、其余整数为零，原样本保持不变。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "理想与实用插值的差异",
+              "body": "理想 sinc 响应无限长且非因果；有限长滤波器只能近似通带与镜像抑制，常需引入时延。另一种较简单的两倍插值是令\\(g[-1]=g[1]=1/2,g[0]=1\\)，其他为零。卷积使新偶数位置保持旧样本，奇数位置等于相邻旧样本平均值。这是线性插值，只是局部近似，不能等同于严格带限重建；实际选择取决于信号带宽、幅相误差和计算预算。图显示这一有限序列零延拓的内部采样点。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "序列的3个样本为\\(2,6,4\\)，用上述两倍线性插值，求从第一个原样本到最后一个原样本之间的输出。",
+              "solution": "插零后为\\(2,0,6,0,4\\)。偶数位置不改变，奇数位置取相邻样本平均，故输出为\\(2,4,6,5,4\\)。若对有限序列完整卷积且两端零延拓，还存在端点外的过渡；本题仅取原时间范围，不宣称这5点是无限卷积的全部输出。"
+            }
+          ],
+          "example": "序列的3个样本为\\(2,6,4\\)，用上述两倍线性插值，求从第一个原样本到最后一个原样本之间的输出。",
+          "mistake": "插零不是补全样本；抗镜像低通的幅值尺度必须与插值因子匹配。",
+          "diagram": "mr-interpolation"
+        },
+        {
+          "id": "dsp-multirate-rational-resampling",
+          "title": "有理倍采样率变换及多相实现",
+          "english": "Rational resampling and polyphase implementation",
+          "number": "06.03",
+          "definition": "**有理倍采样率变换**（Rational resampling）用两个互素正整数\\(L,M\\)实现采样率比例\\(L/M\\)。先升至共同高采样率，滤波抑制镜像和可能的混叠，再降到目标采样率。**多相实现**（Polyphase implementation）把滤波器按系数下标的余数组分解，只计算真正需要的输出。",
+          "formula": "\\[F_{\\mathrm{out}}=\\frac{L}{M}F_s.\\]\\[F_{\\mathrm{mid}}=LF_s.\\]\\[\\omega_c=\\min\\!\\left(\\frac\\pi L,\\frac\\pi M\\right).\\]\\[H(e^{j0})=L.\\]\\[y[m]=\\sum_n x[n]h[mM-nL].\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "中间采样率与双重频带限制",
+              "body": "例如从\\(8\\,\\mathrm{kHz}\\)变为\\(12\\,\\mathrm{kHz}\\)，比例为\\(3/2\\)。插零后中间采样率为\\(24\\,\\mathrm{kHz}\\)，理想低通截止归一化角频率为\\(\\min(\\pi/3,\\pi/2)=\\pi/3\\)，对应\\(4\\,\\mathrm{kHz}\\)，通带增益为3。前一限制抑制升采样镜像，后一限制防止后续降采样混叠。一般实际设计的有效通带必须低于输入和输出 Nyquist 频率的较小者，并留过渡带；有限滤波器的实际阻带衰减、延时和边界处理需另行确定。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "多相分解为什么只访问必要系数",
+              "body": "设\\(h[k]\\)是高率有限长因果FIR。将插零序列卷积求和的非零位置写为\\(k=nL\\)，再取第\\(mM\\)个卷积结果，便得到本节最后一式。设\\(mM=qL+r\\)，其中\\(0\\le r<L\\)。定义\\(e_r[a]=h[aL+r]\\)，则\\[y[m]=\\sum_nx[n]e_r[q-n].\\]相应的Z变换为\\[H(z)=\\sum_{r=0}^{L-1}z^{-r}E_r(z^L).\\]每个输出只访问一个相位的有效系数，而不是先构造整条高率零插值序列，再求全部中间点。若\\(L,M\\)互素，余数\\(r=mM\\bmod L\\)会周期遍历所有相位。相位与原序列读取位置是由同一整数除法确定的，不能只轮流换系数而忘记推进原下标。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "有限记录的索引、时延和计算量",
+              "body": "设输入长度为\\(N\\)，FIR长度为\\(K\\)，起始下标均为零并在记录外零延拓。插零序列最后一个原样本在\\((N-1)L\\)，卷积最后可能非零的位置为\\((N-1)L+K-1\\)，故保留所有输出下标不超过该值除以\\(M\\)的整数下界。代码示例用这个明确边界比较直接卷积与多相输出，并不补偿实际低通滤波器的群延迟。对较长FIR，每次输出最多检查约\\(\\lceil K/L\\rceil\\)个有效系数，避免对插入的零做乘法；具体运行效率还取决于存储布局与实现平台。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "仅为验证索引，取\\(L=3,M=2\\)，输入\\(x=[1,2,3]\\)，教学用FIR系数\\(h=[1,2,3,4]\\)，求有限卷积的全部降采样输出。",
+              "solution": "三个相位的系数分别是\\([1,4],[2],[3]\\)。保留高率下标\\(0,2,4,6,8\\)，对应相位\\(0,2,1,0,2\\)。\\(y[0]=1\\)，\\(y[1]=3\\)，\\(y[2]=4\\)，\\(y[3]=3\\cdot1+2\\cdot4=11\\)，\\(y[4]=3\\cdot3=9\\)。因此\\(y=[1,3,4,11,9]\\)。这些人为设定的系数只检验多相索引，不具备设计好的抗镜像和抗混叠性能。"
+            }
+          ],
+          "example": "仅为验证索引，取\\(L=3,M=2\\)，输入\\(x=[1,2,3]\\)，教学用FIR系数\\(h=[1,2,3,4]\\)，求有限卷积的全部降采样输出。",
+          "mistake": "中间速率下的截止频率必须同时满足插值与抽取约束；相位索引要同时更新商和余数。",
+          "diagram": "mr-rational"
+        },
+        {
+          "id": "dsp-multirate-filterbanks",
+          "title": "分析/综合滤波器组与子带处理",
+          "english": "Analysis and synthesis filter banks",
+          "number": "06.04",
+          "definition": "**滤波器组**（Filter bank）用若干分析滤波器把信号分成不同频带或表示分量，通常对各分量降采样以减少冗余；综合端再插值、滤波并叠加各支路。它是否能重建输入取决于分析与综合的共同设计，而不只是每个滤波器单独的频率响应。",
+          "formula": "\\[\\begin{aligned}\\hat X(z)&=T_0(z)X(z)\\\\&\\quad+T_1(z)X(-z),\\\\T_0(z)&=\\tfrac12\\sum_{i=0}^1G_i(z)H_i(z),\\\\T_1(z)&=\\tfrac12\\sum_{i=0}^1G_i(z)H_i(-z).\\end{aligned}\\]",
+          "sections": [
+            {
+              "number": "06.04.01",
+              "title": "两通道分析与综合关系",
+              "body": "设两支分析滤波器分别为\\(H_0,H_1\\)，每支先滤波后按二倍抽取；综合端每支先二倍插零再经\\(G_0,G_1\\)，输出相加。每个支路由原速率变为一半，因此两支的合计系数率与输入相同，称为临界采样（Critical sampling）。不考虑有限序列边界、量化等附加问题，使用双边Z变换（或在单位圆上作频率解释），某输入\\(V(z)\\)经二倍抽取再插零后的Z变换为\\((V(z)+V(-z))/2\\)，因为奇数下标被抵消，偶数下标保留。代入两支滤波器与叠加，即得到本节总传输关系。"
+            },
+            {
+              "number": "06.04.02",
+              "title": "混叠抵消与完全重建",
+              "body": "其中\\(T_0\\)是希望保留的通路，\\(T_1\\)是折叠镜像通路。若要求对任意允许输入均只产生固定整数延时且幅值不变，则**完全重建**（Perfect reconstruction）要求\\[T_1(z)=0,\\qquad T_0(z)=z^{-d}.\\]若允许固定非零增益，则可放宽为\\(T_0(z)=cz^{-d}\\)。各支路输出即使分别存在混叠，综合端仍可能通过相消消除它；因此不能从某支单独有混叠就推出全系统必然失真。反之，若在子带中独立量化、修改或丢弃系数，线性相消条件一般不再保证原信号的完全重建。"
+            },
+            {
+              "number": "06.04.03",
+              "title": "成对均值与差值：可手算的滤波器组",
+              "body": "最简单的一种分解以相邻两样本为一组，令\\[a[m]=\\tfrac12(x[2m]+x[2m+1]).\\]\\[b[m]=\\tfrac12(x[2m]-x[2m+1]).\\]均值反映局部缓变分量，差值反映组内变化。逆向恢复为\\[\\hat x[2m]=a[m]+b[m].\\]\\[\\hat x[2m+1]=a[m]-b[m].\\]这是缩放后的Haar两通道示例：若需按前述滤波器形式实现，可选\\(H_0(z)=(1+z)/2,H_1(z)=(1-z)/2,G_0(z)=1+z^{-1},G_1(z)=1-z^{-1}\\)，分析端读取下一拍，可用额外时延实现因果版本。代入\\(T_0,T_1\\)分别为1和0，所以无子带修改时精确重建。这里不把简单均值与差值声称为理想砖墙低通、高通；其频带有重叠。图中的分解与重建使用原创两点算例。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "输入的四个样本为\\(4,2,1,5\\)。求各组均值和差值，并分别恢复输入及只保留均值的序列。",
+              "solution": "第一组\\(a[0]=3,b[0]=1\\)，第二组\\(a[1]=3,b[1]=-2\\)。合成时两组得到\\((3+1,3-1)=(4,2)\\)及\\((3-2,3+2)=(1,5)\\)。若丢弃两组差值，则两组均恢复为\\((3,3)\\)，输出成为\\([3,3,3,3]\\)，局部变化信息丢失。"
+            }
+          ],
+          "example": "输入的四个样本为\\(4,2,1,5\\)。求各组均值和差值，并分别恢复输入及只保留均值的序列。",
+          "mistake": "完全重建必须检查整体两通道关系；对子带进行修改后不再默认无失真。",
+          "diagram": "mr-filterbanks"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：逐点卷积与多相实现对照",
+          "language": "python",
+          "intro": "使用 Python 3 语言功能，无第三方库。两种算法采用相同有限记录和零延拓，不做实际抗混叠滤波器设计。",
+          "code": "def resample_reference(x, h, L, M):\n    # 有限记录，起始于下标0，两端零延拓\n    if not x or not h or type(L) is not int or type(M) is not int or L < 1 or M < 1:\n        raise ValueError(\"nonempty x/h and positive factors\")\n    u = [0] * ((len(x)-1)*L + 1)\n    u[::L] = x\n    v = [0] * (len(u)+len(h)-1)\n    for n, value in enumerate(u):\n        for k, tap in enumerate(h):\n            v[n+k] += value*tap\n    return v[::M]\n\ndef resample_polyphase(x, h, L, M):\n    if not x or not h or type(L) is not int or type(M) is not int or L < 1 or M < 1:\n        raise ValueError(\"nonempty x/h and positive factors\")\n    phases = [h[r::L] for r in range(L)]\n    last = (len(x)-1)*L + len(h)-1\n    y = []\n    for k in range(0, last+1, M):\n        q, r = divmod(k, L)\n        y.append(sum(tap*x[q-a] for a, tap in enumerate(phases[r])\n                     if 0 <= q-a < len(x)))\n    return y\n\nx, h = [1, 2, 3], [1, 2, 3, 4]\na = resample_reference(x, h, 3, 2)\nb = resample_polyphase(x, h, 3, 2)\nprint(\"direct:\", a)\nprint(\"polyphase:\", b)\nassert a == b",
+          "explanation": [
+            "直接版本插零、求完有限卷积，再按抽取因子保留结果。",
+            "多相版本按系数下标余数分组，每次输出只使用对应相位并按商定位原样本。",
+            "两者以同样的最后可能非零下标为界；示例系数是索引验证用，不是低通设计。"
+          ],
+          "output": "direct: [1, 3, 4, 11, 9]\npolyphase: [1, 3, 4, 11, 9]"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "circuit-theory-network-response",
+      "chapterTitle": "网络函数与二端口",
+      "intro": "本章从已知 RLC 电路的端口关系抽象出网络函数，随后将频率响应绘成波特图；再用两端口参数描述独立模块，最后计算实际级联时的源与负载影响。",
+      "lessons": [
+        {
+          "id": "circuit-theory-network-response-network-functions",
+          "title": "极点零点、阻抗函数与传递函数",
+          "english": "Poles, zeros, impedance and transfer functions",
+          "number": "06.01",
+          "definition": "**网络函数**（Network function）用复频率 \\(s=\\sigma+j\\omega\\) 描述线性时不变网络中特定端口变量之比。在相同电路中换一个输出变量，函数也可能改变。例如串联电路可以用输入端的电压电流之比描述阻抗，也可以用电阻电压与源电压之比描述滤波。首先必须说明参考方向、变量和初始状态。",
+          "formula": "\\[Z(s)=\\frac{V_{\\mathrm{in}}(s)}{I_{\\mathrm{in}}(s)}\\]\\[H(s)=\\frac{V_{\\mathrm{out}}(s)}{V_{\\mathrm{in}}(s)}\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "零状态与驱动点",
+              "body": "对于理想线性电阻、电感、电容，零初态的单边拉普拉斯域元件关系为 \\(Z_R=R\\)、\\(Z_L=sL\\)、\\(Z_C=1/(sC)\\)。电压为伏特，电流为安培，阻抗的单位为欧姆。上述电压传递函数是无量纲比；跨端口也可定义转移阻抗（输出电压除以输入电流）。传递函数只描述零状态响应：若电容起初带电或电感中已有电流，还要加上由初态引起的零输入响应，不能将含初态的输出与输入直接相除当作固定传递函数。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "从电路到有理函数",
+              "body": "设串联 RLC 以源电压为输入，电阻电压为输出，\\(R,L,C>0\\)。由电压分配得到 \\[H_R(s)=\\frac{R}{R+sL+1/(sC)}\\]\\[H_R(s)=\\frac{RCs}{LCs^2+RCs+1}.\\] 分母根与本输出能观察到的自然响应模式有关；分子根说明在某些复频率下，传输为零。先约去公共因子，才能判定这个输入输出函数的**极点**（Pole）和**零点**（Zero）；被消去的模式可能仍存在于内部状态。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "复平面与正弦稳态",
+              "body": "令 \\(s=j\\omega\\) 便可从传递函数求正弦稳态复增益，前提是系统能达到该稳态且在该频率没有极点。对因果且分子次数不大于分母次数的约分后有理传递函数，所有极点严格位于左半平面是输入输出 BIBO 稳定的条件；这不等价于对隐藏内部状态的稳定性保证。图示给出例题中的重实极点和原点零点。"
+            }
+          ],
+          "example": "串联 RL 网络，\\(R=5\\,\\Omega\\)、\\(L=20\\,\\mathrm{mH}\\)，以电阻电压为输出，求阻抗、传递函数及极点。",
+          "examples": [
+            {
+              "prompt": "串联 RL 网络，\\(R=5\\,\\Omega\\)、\\(L=20\\,\\mathrm{mH}\\)，以电阻电压为输出，求阻抗、传递函数及极点。",
+              "solution": "零状态串联阻抗为 \\(Z(s)=5+0.02s\\,\\Omega\\)。输出比例 \\[H_R(s)=\\frac{5}{5+0.02s}=\\frac{250}{s+250}.\\] 极点为 \\(s=-250\\,\\mathrm{s^{-1}}\\)，无有限零点。令 \\(s=0\\) 时电压增益为 \\(1\\)，但输入阻抗为 \\(5\\,\\Omega\\)，两种函数不能混用。"
+            },
+            {
+              "prompt": "串联 RLC，\\(R=20\\,\\Omega\\)、\\(L=0.1\\,\\mathrm{H}\\)、\\(C=1\\,\\mathrm{mF}\\)，求电阻电压传递函数及 \\(\\omega=100\\,\\mathrm{rad/s}\\) 的增益。",
+              "solution": "代入得 \\(RC=0.02\\,\\mathrm{s}\\)、\\(LC=0.0001\\,\\mathrm{s^2}\\)。因此 \\[H_R(s)=\\frac{200s}{(s+100)^2}.\\] 原点为一个零点，\\(s=-100\\,\\mathrm{s^{-1}}\\) 为二重极点。\\(\\omega L=1/(\\omega C)=10\\,\\Omega\\)，阻抗的电抗相消，故 \\(H_R(j100)=1\\)。注意这是特定输出和频率，不是所有 RLC 输出都在该频点等于 \\(1\\)。"
+            }
+          ],
+          "mistake": "网络阻抗不是电压增益；不能由传递函数的极点断定所有隐藏状态稳定，也不要漏掉初态造成的响应。",
+          "diagram": "network-response-poles"
+        },
+        {
+          "id": "circuit-theory-network-response-bode-passive",
+          "title": "网络频率响应与被动滤波器 Bode 图",
+          "english": "Frequency response and passive-filter Bode plots",
+          "number": "06.02",
+          "definition": "**频率响应**（Frequency response）描述不同频率的正弦输入经网络后的幅度比例和相位差。**波特图**（Bode plot）以对数频率轴呈现幅频曲线与相频曲线；电压增益的幅频一般用分贝，相位一般用度或弧度。这里仅讨论未接其他负载的理想被动一阶 RC，闭环稳定性另见控制理论。",
+          "formula": "\\[M_{\\mathrm{dB}}=20\\log_{10}|H(j\\omega)|\\]\\[\\phi=\\arg H(j\\omega),\\quad \\omega=2\\pi f.\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "低通和高通的输出位置",
+              "body": "串联 RC 中，输入源跨两元件；低通输出跨 \\(C\\)，高通输出跨 \\(R\\)。定义 \\(\\tau=RC\\)、归一化频率 \\(x=\\omega\\tau>0\\)。应用阻抗分压得到 \\[H_{\\mathrm{LP}}=\\frac{1}{1+jx}\\]\\[H_{\\mathrm{HP}}=\\frac{jx}{1+jx}.\\] 低频时电容阻抗幅度大，低通增益趋于 \\(1\\)；频率升高后电容阻抗变小，电阻分得更大份额，高通增益趋于 \\(1\\)。两者复数和恰为 \\(1\\)，不意味着幅度相加等于 \\(1\\)。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "转折点与斜率",
+              "body": "低通幅度为 \\((1+x^2)^{-1/2}\\)，高通幅度为 \\(x/(1+x^2)^{1/2}\\)。两者在 \\[\\omega_c=1/\\tau=1/(RC)\\]\\[f_c=\\frac{1}{2\\pi RC}\\] 达到各自单位通带幅度的 \\(1/\\sqrt2\\)，即约 \\(-3.01\\,\\mathrm{dB}\\)。图中的两条实线是由准确公式绘出而非近似直线。低通在 \\(x\\gg1\\) 的渐近斜率 \\(-20\\,\\mathrm{dB/dec}\\)；高通在 \\(x\\ll1\\) 的渐近斜率 \\(+20\\,\\mathrm{dB/dec}\\)。每十倍频率才是一个 decade。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "相位和分贝的边界",
+              "body": "对正频率，低通相角 \\(\\phi_{\\mathrm{LP}}=-\\arctan x\\)，高通相角 \\(\\phi_{\\mathrm{HP}}=\\pi/2-\\arctan x\\)，在转折点分别为 \\(-45^\\circ\\) 与 \\(+45^\\circ\\)。高通在直流处幅度为零，相角本身不定义；\\(+90^\\circ\\) 是正频率极限，幅度分贝趋于负无穷。增益的 \\(20\\) 倍对数来自幅度比；功率比本身用 \\(10\\log_{10}(P_2/P_1)\\)。只有相同实阻抗等合适条件下才能由电压比换算功率比。"
+            }
+          ],
+          "example": "理想 RC 低通，\\(R=1\\,\\mathrm{k\\Omega}\\)、\\(C=1\\,\\mathrm{\\mu F}\\)，求 \\(f_c\\) 及该频率的幅相。",
+          "examples": [
+            {
+              "prompt": "理想 RC 低通，\\(R=1\\,\\mathrm{k\\Omega}\\)、\\(C=1\\,\\mathrm{\\mu F}\\)，求 \\(f_c\\) 及该频率的幅相。",
+              "solution": "\\(\\tau=0.001\\,\\mathrm{s}\\)，\\(\\omega_c=1000\\,\\mathrm{rad/s}\\)，\\(f_c=1000/(2\\pi)\\approx159.15\\,\\mathrm{Hz}\\)。\\(x=1\\)，故幅度为 \\(1/\\sqrt2\\approx0.7071\\)，幅度为 \\(-3.0103\\,\\mathrm{dB}\\)，相角 \\(-45^\\circ\\)。若输入为峰值 \\(2\\,\\mathrm V\\) 的正弦，稳态输出峰值约 \\(1.414\\,\\mathrm V\\)。"
+            },
+            {
+              "prompt": "同一 RC 改为输出电阻两端的电压，在 \\(\\omega=100\\,\\mathrm{rad/s}\\) 时求高通幅相。",
+              "solution": "归一化频率 \\(x=0.1\\)。幅度 \\(0.1/\\sqrt{1.01}\\approx0.09950\\)，增益 \\(20\\log_{10}(0.09950)\\approx-20.043\\,\\mathrm{dB}\\)；相角 \\(90^\\circ-\\arctan(0.1)\\approx84.29^\\circ\\)。这个低频端点接近 \\(+20\\,\\mathrm{dB/dec}\\) 渐近线，但不能把近似当作精确值。"
+            }
+          ],
+          "mistake": "不要混淆 Hz 和 rad/s、幅度与功率分贝，也不要把高通直流相角极限当作定义值。",
+          "diagram": "network-response-bode"
+        },
+        {
+          "id": "circuit-theory-network-response-two-port",
+          "title": "二端口 Z、Y、ABCD 参数",
+          "english": "Two-port Z, Y and ABCD parameters",
+          "number": "06.03",
+          "definition": "**二端口网络**（Two-port network）把一个线性电路视为具有两对端子的模块。每个端口定义上端相对下端的电压，且每对的流入与流出电流相等；约定 \\(I_1,I_2\\) 均从外部流入各端口正端。为级联，将右侧的向外电流另记为 \\(J_2=-I_2\\)。只对零状态线性网络或正弦稳态的给定频率建立下列参数。",
+          "formula": "\\[\\begin{bmatrix}V_1\\\\V_2\\end{bmatrix}=\\mathbf Z\\begin{bmatrix}I_1\\\\I_2\\end{bmatrix}\\]\\[\\begin{bmatrix}I_1\\\\I_2\\end{bmatrix}=\\mathbf Y\\begin{bmatrix}V_1\\\\V_2\\end{bmatrix}\\]\\[\\begin{bmatrix}V_1\\\\I_1\\end{bmatrix}=\\begin{bmatrix}A&B\\\\C&D\\end{bmatrix}\\begin{bmatrix}V_2\\\\J_2\\end{bmatrix}\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "开路阻抗和短路导纳",
+              "body": "若 \\(\\mathbf Z\\) 表示存在，\\(Z_{11}=V_1/I_1\\)、\\(Z_{21}=V_2/I_1\\) 都在端口 2 开路（\\(I_2=0\\)）条件下取得；交换激励方向可得其余两项。\\(\\mathbf Y\\) 表示则将未激励端口的电压置零；例如 \\(Y_{21}=I_2/V_1\\) 在 \\(V_2=0\\) 时测得。所有 \\(\\mathbf Z\\) 元素是欧姆，\\(\\mathbf Y\\) 元素是西门子。仅当 \\(\\mathbf Z\\) 有逆矩阵时，才可由 \\(\\mathbf Y=\\mathbf Z^{-1}\\) 转换；某些理想网络没有全部参数表示。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "T 型电阻网络示例",
+              "body": "图中左、右串联电阻分别为 \\(R_a,R_b\\)，中点到参考线的并联电阻为 \\(R_g\\)。节点流入电流相加，因此中点电压为 \\(R_g(I_1+I_2)\\)。列出两端口电压并比较系数：\\[\\mathbf Z=\\begin{bmatrix}R_a+R_g&R_g\\\\R_g&R_b+R_g\\end{bmatrix}.\\] 这个互易网络的交叉阻抗相等；互易不要求两侧对称，若 \\(R_a\\ne R_b\\)，对角元素一般不同。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "传输矩阵的电流方向",
+              "body": "ABCD 使用右侧向外电流 \\(J_2\\)，好处是它恰是下一网络的流入电流。矩阵参数 \\(A,D\\) 无量纲，\\(B\\) 为欧姆，\\(C\\) 为西门子。串联阻抗 \\(z\\)（同一电流、压差 \\(zJ_2\\)）及并联导纳 \\(y\\)（同一电压、额外流入 \\(yV_2\\)）分别对应 \\[\\mathbf T_s=\\begin{bmatrix}1&z\\\\0&1\\end{bmatrix}\\]\\[\\mathbf T_p=\\begin{bmatrix}1&0\\\\y&1\\end{bmatrix}.\\] 对串、并元件串接得到的互易网络，矩阵行列式为 \\(1\\)；但矩阵相乘一般不可交换。"
+            }
+          ],
+          "example": "T 型网络取 \\(R_a=2\\,\\Omega\\)、\\(R_b=3\\,\\Omega\\)、\\(R_g=4\\,\\Omega\\)，端口 2 开路，端口 1 流入 \\(1\\,\\mathrm A\\)，求 \\(\\mathbf Z\\) 与两端口电压。",
+          "examples": [
+            {
+              "prompt": "T 型网络取 \\(R_a=2\\,\\Omega\\)、\\(R_b=3\\,\\Omega\\)、\\(R_g=4\\,\\Omega\\)，端口 2 开路，端口 1 流入 \\(1\\,\\mathrm A\\)，求 \\(\\mathbf Z\\) 与两端口电压。",
+              "solution": "\\[\\mathbf Z=\\begin{bmatrix}6&4\\\\4&7\\end{bmatrix}\\,\\Omega.\\] 端口 2 开路，所以 \\(I_2=0\\)。由第一列可知 \\(V_1=6\\,\\mathrm V\\)、\\(V_2=4\\,\\mathrm V\\)。中点电压 \\(4\\,\\mathrm V\\)，右支路无电流、无压降，与电路直觉一致。"
+            },
+            {
+              "prompt": "对该 T 型网络，求 \\(\\mathbf Y\\) 和 ABCD，检查互易性。",
+              "solution": "\\(\\det\\mathbf Z=6\\times7-4^2=26\\,\\Omega^2\\)，所以 \\[\\mathbf Y=\\frac1{26}\\begin{bmatrix}7&-4\\\\-4&6\\end{bmatrix}\\,\\mathrm S.\\] 数值矩阵（在 V、A 的 SI 单位下）为 \\[\\mathbf T=\\mathbf T_s(2)\\mathbf T_p(1/4)\\mathbf T_s(3)\\]\\[\\mathbf T=\\begin{bmatrix}1.5&6.5\\\\0.25&1.75\\end{bmatrix}.\\] \\(AD-BC=2.625-1.625=1\\)。\\(\\mathbf Y\\) 的交叉项为负，与两端口电流都流入的方向一致。"
+            }
+          ],
+          "mistake": "Z/Y 的右侧电流流入，ABCD 的右侧电流流出；不能把两种约定的 \\(I_2\\) 不加负号直接混用。",
+          "diagram": "network-response-twoport"
+        },
+        {
+          "id": "circuit-theory-network-response-cascade-loading",
+          "title": "级联网络、输入输出阻抗与负载效应",
+          "english": "Cascade networks, input/output impedances and loading",
+          "number": "06.04",
+          "definition": "**负载效应**（Loading effect）指后一电路的有限输入阻抗改变前一电路的电流和端口电压，因此开路电压增益不一定等于连接后的增益。若使用二端口传输参数，可以无需假设各段互不干扰，就直接计算给定源与负载的级联网络。",
+          "formula": "\\[\\mathbf T_{\\mathrm{total}}=\\mathbf T_1\\mathbf T_2\\]\\[Z_{\\mathrm{in}}=\\frac{AZ_L+B}{CZ_L+D}\\]",
+          "sections": [
+            {
+              "number": "06.04.01",
+              "title": "开路增益和实际增益",
+              "body": "将一个线性模块的输出端用戴维南等效表示，记开路输出电压为 \\(V_{\\mathrm{oc}}\\)、输出阻抗为 \\(Z_{\\mathrm{out}}\\)，负载为 \\(Z_L\\)。在分母非零时，\\[V_L=V_{\\mathrm{oc}}\\frac{Z_L}{Z_{\\mathrm{out}}+Z_L}.\\] 输出阻抗由关断独立源（理想电压源短接、电流源开路）、保持受控源并在输出施加试验量得到；也必须固定输入侧终端条件。只有在 \\(|Z_{\\mathrm{out}}/Z_L|\\ll1\\) 时才可忽略加载，或用理想缓冲器隔离。"
+            },
+            {
+              "number": "06.04.02",
+              "title": "传输矩阵与终端",
+              "body": "对于总 ABCD 矩阵，端口 2 向外的电流为 \\(J_2=V_2/Z_L\\)（有限非零负载阻抗）。代回得到 \\(V_1=(A+B/Z_L)V_2\\)、\\(I_1=(C+D/Z_L)V_2\\)。于是输入阻抗为本节公式，且 \\[\\frac{V_2}{V_1}=\\frac1{A+B/Z_L}.\\] 若输入为戴维南源 \\(V_s\\) 和串联阻抗 \\(Z_s\\)，则 \\(V_s=V_1+Z_sI_1\\)：\\[\\frac{V_2}{V_s}=\\frac1{A+B/Z_L+Z_s(C+D/Z_L)}.\\] 开路需将 \\(1/Z_L\\) 取零的极限，短路直接设 \\(V_2=0\\) 而非代入零后除法。"
+            },
+            {
+              "number": "06.04.03",
+              "title": "两级电阻分压的比较",
+              "body": "图中的两级各由同值电阻 \\(R\\) 串联、\\(R\\) 接地构成，第二级输出未连接额外负载。单级开路输出电压是输入的一半，但第二级输入阻抗为 \\(2R\\)，第一级输出阻抗为 \\(R/2\\)。接入后第一级真实增益为 \\((1/2)\\times2R/(2R+R/2)=2/5\\)，故最终增益为 \\((2/5)\\times(1/2)=1/5\\)。假设各段独立相乘得到的 \\(1/4\\) 明显偏大。"
+            }
+          ],
+          "example": "两级均采用 \\(1\\,\\mathrm{k\\Omega}\\) 串联电阻和 \\(1\\,\\mathrm{k\\Omega}\\) 接地电阻，输入为理想电压源 \\(10\\,\\mathrm V\\)，末端无额外负载。分别求中点和末端电压。",
+          "examples": [
+            {
+              "prompt": "两级均采用 \\(1\\,\\mathrm{k\\Omega}\\) 串联电阻和 \\(1\\,\\mathrm{k\\Omega}\\) 接地电阻，输入为理想电压源 \\(10\\,\\mathrm V\\)，末端无额外负载。分别求中点和末端电压。",
+              "solution": "中点向右看见 \\(2\\,\\mathrm{k\\Omega}\\)，与第一级接地 \\(1\\,\\mathrm{k\\Omega}\\) 并联得 \\(2/3\\,\\mathrm{k\\Omega}\\)。因此中点为 \\(10(2/3)/(1+2/3)=4\\,\\mathrm V\\)。第二级等值分压得 \\(2\\,\\mathrm V\\)。若误认为两级互不加载会得到 \\(2.5\\,\\mathrm V\\)；实际少了 \\(0.5\\,\\mathrm V\\)。"
+            },
+            {
+              "prompt": "仍用该两级网络，但末端接 \\(2\\,\\mathrm{k\\Omega}\\)，源内阻为 \\(100\\,\\Omega\\)，源开路电压 \\(10\\,\\mathrm V\\)。试用 ABCD 求末端电压。",
+              "solution": "单段和两段的数值矩阵（V、A 的 SI 单位）分别为 \\[\\mathbf T_1=\\begin{bmatrix}2&1000\\\\0.001&1\\end{bmatrix}\\]\\[\\mathbf T_1^2=\\begin{bmatrix}5&3000\\\\0.003&2\\end{bmatrix}.\\] 源到负载增益分母为 \\(5+3000/2000+100(0.003+2/2000)=6.9\\)，故末端电压 \\(10/6.9\\approx1.4493\\,\\mathrm V\\)。注意矩阵中的 \\(C\\) 是导纳参数，不是电容。"
+            }
+          ],
+          "mistake": "不要把两级开路增益直接相乘；有有限源内阻时要区分模块输入电压 \\(V_1\\) 和源开路电压 \\(V_s\\)。",
+          "diagram": "network-response-cascade"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -12042,6 +12496,50 @@ window.ATLAS_FOCUS = {
     "pipeline-ooo-execution-new": {
       "caption": "理想两单元的执行时序。A在1–3拍，B第4拍，C第1拍，D第2拍；每一拍最多两个任务同时执行。C、D可提前完成，但按序提交仍须遵循原程序顺序。图不表示实际提交时刻。",
       "body": "<text x=\"25\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">拍</text><text x=\"98.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"159.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"220.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"281.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"29\" y=\"47\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A</text><rect x=\"68\" y=\"28\" width=\"183\" height=\"23\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 28L68 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 28L129 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 28L190 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 28L251 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 28L312 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"75\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B</text><rect x=\"251\" y=\"56\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 56L68 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 56L129 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 56L190 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 56L251 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 56L312 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">C</text><rect x=\"68\" y=\"84\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 84L68 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 84L129 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 84L190 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 84L251 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 84L312 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"131\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">D</text><rect x=\"129\" y=\"112\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 112L68 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 112L129 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 112L190 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 112L251 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 112L312 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"165\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">提交顺序：A B C D</text>"
+    },
+    "isa-abstraction-new": {
+      "caption": "共同ISA定义软件可依赖的指令语义，两种硬件实现方法可以不同。箭头表示接口关系而非具体数据通路。",
+      "body": "<rect x=\"95\" y=\"5\" width=\"140\" height=\"36\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"165\" y=\"29\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">软件指令</text><path d=\"M165 41L165 57 M161.64402122977057 50.85692206676739L165 57L168.35597877022943 50.85692206676739\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"95\" y=\"57\" width=\"140\" height=\"38\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"165\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">共同ISA</text><path d=\"M165 95L80 118 M85.05326236431945 113.15597899701574L80 118L86.80639243140979 119.63493794061047\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M165 95L250 118 M243.1936075685902 119.63493794061047L250 118L244.94673763568056 113.15597899701574\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"10\" y=\"118\" width=\"140\" height=\"44\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"80\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">顺序实现</text><rect x=\"180\" y=\"118\" width=\"140\" height=\"44\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"250\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">乱序实现</text>"
+    },
+    "isa-i-format-new": {
+      "caption": "RV32I ADDI的I型字段，从高位到低位分别为12位立即数imm、5位rs1、3位funct3（f3）、5位rd和7位opcode（op）；各宽度按真实位数比例绘制。",
+      "body": "<text x=\"165\" y=\"25\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I型：ADDI</text><rect x=\"13\" y=\"49\" width=\"114.0\" height=\"51\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"70.0\" y=\"80\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">imm</text><text x=\"70.0\" y=\"121\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">12位</text><rect x=\"127.0\" y=\"49\" width=\"47.5\" height=\"51\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"150.75\" y=\"80\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">rs1</text><text x=\"150.75\" y=\"121\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5位</text><rect x=\"174.5\" y=\"49\" width=\"28.5\" height=\"51\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"188.75\" y=\"80\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">f3</text><text x=\"188.75\" y=\"121\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><rect x=\"203.0\" y=\"49\" width=\"47.5\" height=\"51\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"226.75\" y=\"80\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">rd</text><text x=\"226.75\" y=\"121\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5位</text><rect x=\"250.5\" y=\"49\" width=\"66.5\" height=\"51\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"283.75\" y=\"80\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">op</text><text x=\"283.75\" y=\"121\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">7位</text><text x=\"13\" y=\"42\" text-anchor=\"start\" fill=\"\" style=\"font-size:18px\">31</text><text x=\"317\" y=\"42\" text-anchor=\"end\" fill=\"\" style=\"font-size:18px\">0</text><text x=\"165\" y=\"163\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">高位 → 低位（共32位）</text>"
+    },
+    "isa-cpi-components-new": {
+      "caption": "例题1的动态指令比例60%、30%、10%与按可加代价计算的周期贡献37.5%、37.5%、25%。前条橙段“10”表示10%，三类顺序和颜色一致。",
+      "body": "<text x=\"165\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">指令比例</text><rect x=\"13\" y=\"27\" width=\"182.4\" height=\"37\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"104.2\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">60%</text><rect x=\"195.4\" y=\"27\" width=\"91.2\" height=\"37\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"241.0\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">30%</text><rect x=\"286.6\" y=\"27\" width=\"30.400000000000002\" height=\"37\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"301.8\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"165\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">周期贡献比例</text><rect x=\"13\" y=\"100\" width=\"114.0\" height=\"37\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"70.0\" y=\"124\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">37.5%</text><rect x=\"127.0\" y=\"100\" width=\"114.0\" height=\"37\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"184.0\" y=\"124\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">37.5%</text><rect x=\"241.0\" y=\"100\" width=\"76.0\" height=\"37\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"279.0\" y=\"124\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">25%</text><text x=\"165\" y=\"162\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">三类CPI：1、2、4</text>"
+    },
+    "mr-decimation": {
+      "caption": "输入频率分别为原速率的六分之一和三分之一。青色为二倍抽取保留的偶数点；对应振幅一致，灰色点被移除。",
+      "body": "<text x=\"10\" y=\"17\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">二倍抽取：两个余弦</text><line x1=\"20\" y1=\"49\" x2=\"310\" y2=\"49\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"24\" y1=\"49\" x2=\"24\" y2=\"29.0\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"29.0\" r=\"3\" fill=\"#087e76\"/><line x1=\"59\" y1=\"49\" x2=\"59\" y2=\"39.0\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"59\" cy=\"39.0\" r=\"3\" fill=\"#718aa5\"/><line x1=\"94\" y1=\"49\" x2=\"94\" y2=\"59.0\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"59.0\" r=\"3\" fill=\"#087e76\"/><line x1=\"129\" y1=\"49\" x2=\"129\" y2=\"69.0\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"129\" cy=\"69.0\" r=\"3\" fill=\"#718aa5\"/><line x1=\"164\" y1=\"49\" x2=\"164\" y2=\"59.00000000000001\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"164\" cy=\"59.00000000000001\" r=\"3\" fill=\"#087e76\"/><line x1=\"199\" y1=\"49\" x2=\"199\" y2=\"39.000000000000014\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"199\" cy=\"39.000000000000014\" r=\"3\" fill=\"#718aa5\"/><line x1=\"234\" y1=\"49\" x2=\"234\" y2=\"29.0\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"234\" cy=\"29.0\" r=\"3\" fill=\"#087e76\"/><line x1=\"269\" y1=\"49\" x2=\"269\" y2=\"38.999999999999986\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"269\" cy=\"38.999999999999986\" r=\"3\" fill=\"#718aa5\"/><line x1=\"304\" y1=\"49\" x2=\"304\" y2=\"58.999999999999986\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"304\" cy=\"58.999999999999986\" r=\"3\" fill=\"#087e76\"/><text x=\"309\" y=\"26\" text-anchor=\"end\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">低频</text><line x1=\"20\" y1=\"112\" x2=\"310\" y2=\"112\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"24\" y1=\"112\" x2=\"24\" y2=\"92.0\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"92.0\" r=\"3\" fill=\"#087e76\"/><line x1=\"59\" y1=\"112\" x2=\"59\" y2=\"122.0\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"59\" cy=\"122.0\" r=\"3\" fill=\"#718aa5\"/><line x1=\"94\" y1=\"112\" x2=\"94\" y2=\"122.00000000000001\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"122.00000000000001\" r=\"3\" fill=\"#087e76\"/><line x1=\"129\" y1=\"112\" x2=\"129\" y2=\"92.0\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"129\" cy=\"92.0\" r=\"3\" fill=\"#718aa5\"/><line x1=\"164\" y1=\"112\" x2=\"164\" y2=\"121.99999999999999\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"164\" cy=\"121.99999999999999\" r=\"3\" fill=\"#087e76\"/><line x1=\"199\" y1=\"112\" x2=\"199\" y2=\"122.00000000000003\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"199\" cy=\"122.00000000000003\" r=\"3\" fill=\"#718aa5\"/><line x1=\"234\" y1=\"112\" x2=\"234\" y2=\"92.0\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"234\" cy=\"92.0\" r=\"3\" fill=\"#087e76\"/><line x1=\"269\" y1=\"112\" x2=\"269\" y2=\"121.99999999999999\" stroke=\"#718aa5\" stroke-width=\"2\"/><circle cx=\"269\" cy=\"121.99999999999999\" r=\"3\" fill=\"#718aa5\"/><line x1=\"304\" y1=\"112\" x2=\"304\" y2=\"122.00000000000003\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"304\" cy=\"122.00000000000003\" r=\"3\" fill=\"#087e76\"/><text x=\"309\" y=\"89\" text-anchor=\"end\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">高频</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" fill=\"#087e76\" style=\"font-size:18px;fill:#087e76\">偶数点重合，抽取后无法区分</text>"
+    },
+    "mr-interpolation": {
+      "caption": "上：插零；下：有限三抽头线性插值。青色新增点为相邻原样本平均，非理想 sinc 重建。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">插零后的五个位置</text><line x1=\"30\" y1=\"75\" x2=\"300\" y2=\"75\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"45\" y1=\"75\" x2=\"45\" y2=\"61\" stroke=\"#657d97\" stroke-width=\"2\"/><circle cx=\"45\" cy=\"61\" r=\"3\" fill=\"#657d97\"/><line x1=\"105\" y1=\"75\" x2=\"105\" y2=\"75\" stroke=\"#657d97\" stroke-width=\"2\"/><circle cx=\"105\" cy=\"75\" r=\"3\" fill=\"#657d97\"/><line x1=\"165\" y1=\"75\" x2=\"165\" y2=\"33\" stroke=\"#657d97\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"33\" r=\"3\" fill=\"#657d97\"/><line x1=\"225\" y1=\"75\" x2=\"225\" y2=\"75\" stroke=\"#657d97\" stroke-width=\"2\"/><circle cx=\"225\" cy=\"75\" r=\"3\" fill=\"#657d97\"/><line x1=\"285\" y1=\"75\" x2=\"285\" y2=\"47\" stroke=\"#657d97\" stroke-width=\"2\"/><circle cx=\"285\" cy=\"47\" r=\"3\" fill=\"#657d97\"/><text x=\"10\" y=\"99\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">线性插值</text><line x1=\"30\" y1=\"159\" x2=\"300\" y2=\"159\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"45\" y1=\"159\" x2=\"45\" y2=\"145\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"45\" cy=\"145\" r=\"3\" fill=\"#087e76\"/><text x=\"45\" y=\"140\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"105\" y1=\"159\" x2=\"105\" y2=\"131\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"105\" cy=\"131\" r=\"3\" fill=\"#087e76\"/><text x=\"105\" y=\"126\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">4</text><line x1=\"165\" y1=\"159\" x2=\"165\" y2=\"117\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"117\" r=\"3\" fill=\"#087e76\"/><text x=\"165\" y=\"112\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">6</text><line x1=\"225\" y1=\"159\" x2=\"225\" y2=\"124\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"225\" cy=\"124\" r=\"3\" fill=\"#087e76\"/><text x=\"225\" y=\"119\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">5</text><line x1=\"285\" y1=\"159\" x2=\"285\" y2=\"131\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"285\" cy=\"131\" r=\"3\" fill=\"#087e76\"/><text x=\"285\" y=\"126\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">4</text>"
+    },
+    "mr-rational": {
+      "caption": "8 kHz 输入的 3/2 转换；下方上排是实际保留的高率下标，下排方框内是对3取余得到的滤波相位。",
+      "body": "<text x=\"16\" y=\"18\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">中间速率统一滤波</text><rect x=\"12\" y=\"36\" width=\"82\" height=\"38\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"53.0\" y=\"60.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">升 3 倍</text><line x1=\"95\" y1=\"55\" x2=\"121\" y2=\"55\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M114 51L121 55L114 59\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"122\" y=\"36\" width=\"86\" height=\"38\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"165.0\" y=\"60.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">低通</text><line x1=\"208\" y1=\"55\" x2=\"234\" y2=\"55\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M227 51L234 55L227 59\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"235\" y=\"36\" width=\"82\" height=\"38\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"276.0\" y=\"60.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">降 2 倍</text><text x=\"53\" y=\"91\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">24 kHz</text><text x=\"165\" y=\"91\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">24 kHz</text><text x=\"276\" y=\"91\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">12 kHz</text><text x=\"10\" y=\"112\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">多相索引</text><text x=\"33\" y=\"133\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"11\" y=\"140\" width=\"44\" height=\"28\" rx=\"7\" fill=\"#D2F1EE\" stroke=\"#718aa5\"/><text x=\"33.0\" y=\"159.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"99\" y=\"133\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"77\" y=\"140\" width=\"44\" height=\"28\" rx=\"7\" fill=\"#D2F1EE\" stroke=\"#718aa5\"/><text x=\"99.0\" y=\"159.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"165\" y=\"133\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"143\" y=\"140\" width=\"44\" height=\"28\" rx=\"7\" fill=\"#D2F1EE\" stroke=\"#718aa5\"/><text x=\"165.0\" y=\"159.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"231\" y=\"133\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">6</text><rect x=\"209\" y=\"140\" width=\"44\" height=\"28\" rx=\"7\" fill=\"#D2F1EE\" stroke=\"#718aa5\"/><text x=\"231.0\" y=\"159.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"297\" y=\"133\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">8</text><rect x=\"275\" y=\"140\" width=\"44\" height=\"28\" rx=\"7\" fill=\"#D2F1EE\" stroke=\"#718aa5\"/><text x=\"297.0\" y=\"159.0\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">2</text>"
+    },
+    "mr-filterbanks": {
+      "caption": "成对样本分解为均值与差值，综合端加减两路后得到原样本，不修改子带时完全重建。连线只表示数据依赖。",
+      "body": "<text x=\"16\" y=\"18\" text-anchor=\"start\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">成对样本：均值 / 差值</text><rect x=\"15\" y=\"35\" width=\"70\" height=\"37\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"50.0\" y=\"58.5\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">4, 2</text><line x1=\"85\" y1=\"53\" x2=\"115\" y2=\"53\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M108 49L115 53L108 57\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"116\" y=\"34\" width=\"88\" height=\"39\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"160.0\" y=\"58.5\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">均值 3</text><line x1=\"204\" y1=\"53\" x2=\"241\" y2=\"53\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M234 49L241 53L234 57\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"242\" y=\"35\" width=\"73\" height=\"37\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"278.5\" y=\"58.5\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">3+1=4</text><line x1=\"84\" y1=\"53\" x2=\"100\" y2=\"107\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"100\" y1=\"107\" x2=\"115\" y2=\"107\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M108 103L115 107L108 111\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"116\" y=\"88\" width=\"88\" height=\"39\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"160.0\" y=\"112.5\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">差值 1</text><line x1=\"204\" y1=\"107\" x2=\"241\" y2=\"107\" stroke=\"#627d97\" stroke-width=\"2\"/><path d=\"M234 103L241 107L234 111\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><rect x=\"242\" y=\"89\" width=\"73\" height=\"37\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"278.5\" y=\"112.5\" text-anchor=\"middle\" fill=\"#17334F\" style=\"font-size:18px;fill:#17334F\">3−1=2</text><line x1=\"202\" y1=\"53\" x2=\"234\" y2=\"107\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><line x1=\"202\" y1=\"107\" x2=\"234\" y2=\"53\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"165\" y=\"151\" text-anchor=\"middle\" fill=\"#087e76\" style=\"font-size:18px;fill:#087e76\">保留两路，精确恢复</text>"
+    },
+    "network-response-poles": {
+      "caption": "以串联RLC电阻电压为输出的例题：一个原点零点（圆）和一个二重实极点（叉），位置由分子与分母的根确定。",
+      "body": "<path d=\"M25 92L308 92\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M220 20L220 150\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M220 20L216 29\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M220 20L224 29\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M308 92L299 88\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M308 92L299 96\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M102 85L116 99\" stroke=\"#e2a85c\" stroke-width=\"2.7\" fill=\"none\"/><path d=\"M102 99L116 85\" stroke=\"#e2a85c\" stroke-width=\"2.7\" fill=\"none\"/><circle cx=\"220\" cy=\"92\" r=\"7\" stroke=\"#4ca9b1\" stroke-width=\"2.4\" fill=\"none\"/><text x=\"108\" y=\"70\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">二重极点</text><text x=\"108\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−100</text><text x=\"220\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"278\" y=\"70\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">零点</text><text x=\"294\" y=\"128\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Re(s)</text><text x=\"253\" y=\"24\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Im(s)</text><text x=\"165\" y=\"162\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">实轴单位：s⁻¹</text>"
+    },
+    "network-response-bode": {
+      "caption": "对同一理想串联RC，输出跨电容为低通、输出跨电阻为高通；准确幅频曲线在归一化角频率 ωRC=1 相交，约为−3.01 dB。相位由正文另两条公式计算。",
+      "body": "<path d=\"M42 33L306 33\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M42 33L42 135\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M42 135L306 135\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M38 33.0L42 33.0\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"34\" y=\"38.0\" text-anchor=\"end\" fill=\"#d7e5f4\" style=\"font-size:17px\">0</text><path d=\"M38 83.0L42 83.0\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"34\" y=\"88.0\" text-anchor=\"end\" fill=\"#d7e5f4\" style=\"font-size:17px\">-20</text><path d=\"M38 133.0L42 133.0\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"34\" y=\"138.0\" text-anchor=\"end\" fill=\"#d7e5f4\" style=\"font-size:17px\">-40</text><path d=\"M42 135L42 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"42\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">.01</text><path d=\"M106 135L106 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"106\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">.1</text><path d=\"M170 135L170 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"170\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">1</text><path d=\"M234 135L234 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"234\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">10</text><path d=\"M298 135L298 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><text x=\"298\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">100</text><polyline points=\"42.000,33.001 43.600,33.001 45.200,33.001 46.800,33.002 48.400,33.002 50.000,33.002 51.600,33.002 53.200,33.002 54.800,33.003 56.400,33.003 58.000,33.003 59.600,33.004 61.200,33.004 62.800,33.005 64.400,33.005 66.000,33.006 67.600,33.007 69.200,33.008 70.800,33.009 72.400,33.010 74.000,33.011 75.600,33.012 77.200,33.014 78.800,33.015 80.400,33.017 82.000,33.019 83.600,33.022 85.200,33.024 86.800,33.027 88.400,33.031 90.000,33.034 91.600,33.038 93.200,33.043 94.800,33.048 96.400,33.054 98.000,33.061 99.600,33.068 101.200,33.077 102.800,33.086 104.400,33.096 106.000,33.108 107.600,33.121 109.200,33.136 110.800,33.152 112.400,33.171 114.000,33.191 115.600,33.214 117.200,33.240 118.800,33.269 120.400,33.302 122.000,33.338 123.600,33.379 125.200,33.424 126.800,33.474 128.400,33.531 130.000,33.594 131.600,33.664 133.200,33.743 134.800,33.830 136.400,33.927 138.000,34.035 139.600,34.155 141.200,34.287 142.800,34.435 144.400,34.597 146.000,34.777 147.600,34.975 149.200,35.193 150.800,35.433 152.400,35.696 154.000,35.983 155.600,36.297 157.200,36.639 158.800,37.009 160.400,37.411 162.000,37.844 163.600,38.311 165.200,38.812 166.800,39.348 168.400,39.919 170.000,40.526 171.600,41.169 173.200,41.848 174.800,42.562 176.400,43.311 178.000,44.094 179.600,44.911 181.200,45.759 182.800,46.639 184.400,47.547 186.000,48.483 187.600,49.446 189.200,50.433 190.800,51.443 192.400,52.475 194.000,53.527 195.600,54.597 197.200,55.685 198.800,56.787 200.400,57.905 202.000,59.035 203.600,60.177 205.200,61.330 206.800,62.493 208.400,63.664 210.000,64.844 211.600,66.031 213.200,67.224 214.800,68.424 216.400,69.629 218.000,70.838 219.600,72.052 221.200,73.269 222.800,74.490 224.400,75.714 226.000,76.941 227.600,78.171 229.200,79.402 230.800,80.636 232.400,81.871 234.000,83.108 235.600,84.346 237.200,85.586 238.800,86.827 240.400,88.068 242.000,89.311 243.600,90.554 245.200,91.798 246.800,93.043 248.400,94.288 250.000,95.534 251.600,96.781 253.200,98.027 254.800,99.274 256.400,100.522 258.000,101.769 259.600,103.017 261.200,104.265 262.800,105.514 264.400,106.762 266.000,108.011 267.600,109.260 269.200,110.509 270.800,111.758 272.400,113.007 274.000,114.256 275.600,115.505 277.200,116.755 278.800,118.004 280.400,119.254 282.000,120.503 283.600,121.753 285.200,123.003 286.800,124.252 288.400,125.502 290.000,126.752 291.600,128.002 293.200,129.252 294.800,130.501 296.400,131.751 298.000,133.001\" stroke=\"#4ca9b1\" stroke-width=\"2.4\" fill=\"none\"/><polyline points=\"42.000,133.001 43.600,131.751 45.200,130.501 46.800,129.252 48.400,128.002 50.000,126.752 51.600,125.502 53.200,124.252 54.800,123.003 56.400,121.753 58.000,120.503 59.600,119.254 61.200,118.004 62.800,116.755 64.400,115.505 66.000,114.256 67.600,113.007 69.200,111.758 70.800,110.509 72.400,109.260 74.000,108.011 75.600,106.762 77.200,105.514 78.800,104.265 80.400,103.017 82.000,101.769 83.600,100.522 85.200,99.274 86.800,98.027 88.400,96.781 90.000,95.534 91.600,94.288 93.200,93.043 94.800,91.798 96.400,90.554 98.000,89.311 99.600,88.068 101.200,86.827 102.800,85.586 104.400,84.346 106.000,83.108 107.600,81.871 109.200,80.636 110.800,79.402 112.400,78.171 114.000,76.941 115.600,75.714 117.200,74.490 118.800,73.269 120.400,72.052 122.000,70.838 123.600,69.629 125.200,68.424 126.800,67.224 128.400,66.031 130.000,64.844 131.600,63.664 133.200,62.493 134.800,61.330 136.400,60.177 138.000,59.035 139.600,57.905 141.200,56.787 142.800,55.685 144.400,54.597 146.000,53.527 147.600,52.475 149.200,51.443 150.800,50.433 152.400,49.446 154.000,48.483 155.600,47.547 157.200,46.639 158.800,45.759 160.400,44.911 162.000,44.094 163.600,43.311 165.200,42.562 166.800,41.848 168.400,41.169 170.000,40.526 171.600,39.919 173.200,39.348 174.800,38.812 176.400,38.311 178.000,37.844 179.600,37.411 181.200,37.009 182.800,36.639 184.400,36.297 186.000,35.983 187.600,35.696 189.200,35.433 190.800,35.193 192.400,34.975 194.000,34.777 195.600,34.597 197.200,34.435 198.800,34.287 200.400,34.155 202.000,34.035 203.600,33.927 205.200,33.830 206.800,33.743 208.400,33.664 210.000,33.594 211.600,33.531 213.200,33.474 214.800,33.424 216.400,33.379 218.000,33.338 219.600,33.302 221.200,33.269 222.800,33.240 224.400,33.214 226.000,33.191 227.600,33.171 229.200,33.152 230.800,33.136 232.400,33.121 234.000,33.108 235.600,33.096 237.200,33.086 238.800,33.077 240.400,33.068 242.000,33.061 243.600,33.054 245.200,33.048 246.800,33.043 248.400,33.038 250.000,33.034 251.600,33.031 253.200,33.027 254.800,33.024 256.400,33.022 258.000,33.019 259.600,33.017 261.200,33.015 262.800,33.014 264.400,33.012 266.000,33.011 267.600,33.010 269.200,33.009 270.800,33.008 272.400,33.007 274.000,33.006 275.600,33.005 277.200,33.005 278.800,33.004 280.400,33.004 282.000,33.003 283.600,33.003 285.200,33.003 286.800,33.002 288.400,33.002 290.000,33.002 291.600,33.002 293.200,33.002 294.800,33.001 296.400,33.001 298.000,33.001\" stroke=\"#e2a85c\" stroke-width=\"2.4\" fill=\"none\"/><circle cx=\"170\" cy=\"40.52574989159953\" r=\"3\" fill=\"#d7e5f4\"/><text x=\"22\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">dB</text><text x=\"102\" y=\"19\" text-anchor=\"middle\" fill=\"#4ca9b1\" style=\"font-size:18px\">低通</text><text x=\"240\" y=\"19\" text-anchor=\"middle\" fill=\"#e2a85c\" style=\"font-size:18px\">高通</text><text x=\"168\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:17px\">ωRC</text>"
+    },
+    "network-response-twoport": {
+      "caption": "T型电阻网络，左右端电流均流入正端（Z/Y 约定）；改写成ABCD时右端向外电流为 −I₂。电阻 Rg 接共同参考端。",
+      "body": "<path d=\"M27 65L58 65\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"58\" y=\"55\" width=\"50\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M108 65L165 65\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M165 65L222 65\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"222\" y=\"55\" width=\"50\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M272 65L303 65\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M165 65L165 90\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"155\" y=\"90\" width=\"20\" height=\"37\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M165 127L165 145\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M27 145L303 145\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><circle cx=\"165\" cy=\"65\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"165\" cy=\"145\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"27\" cy=\"65\" r=\"4\" fill=\"#d7e5f4\"/><circle cx=\"27\" cy=\"145\" r=\"4\" fill=\"#d7e5f4\"/><circle cx=\"303\" cy=\"65\" r=\"4\" fill=\"#d7e5f4\"/><circle cx=\"303\" cy=\"145\" r=\"4\" fill=\"#d7e5f4\"/><path d=\"M26 42L60 42\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M60 42L53 38\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M60 42L53 46\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M304 42L270 42\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M270 42L277 38\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M270 42L277 46\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"43\" y=\"27\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I₁</text><text x=\"287\" y=\"27\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I₂</text><text x=\"83\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Rₐ</text><text x=\"247\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Rᵦ</text><text x=\"190\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R_g</text><text x=\"51\" y=\"109\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">V₁</text><text x=\"279\" y=\"109\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">V₂</text><text x=\"165\" y=\"167\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">共同参考端</text>"
+    },
+    "network-response-cascade": {
+      "caption": "两级相同的电阻分压直接级联，输入10 V、末端无额外负载：中点4 V、输出2 V；并非独立相乘得到2.5 V。",
+      "body": "<path d=\"M25 60L45 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"45\" y=\"50\" width=\"48\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M93 60L150 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"150\" y=\"50\" width=\"48\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M198 60L266 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M120 60L120 88\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"110\" y=\"88\" width=\"20\" height=\"33\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M120 121L120 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M266 60L266 88\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"256\" y=\"88\" width=\"20\" height=\"33\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M266 121L266 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M25 140L266 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><circle cx=\"120\" cy=\"60\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"266\" cy=\"60\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"120\" cy=\"140\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"266\" cy=\"140\" r=\"3\" fill=\"#d7e5f4\"/><text x=\"69\" y=\"45\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"174\" y=\"45\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"143\" y=\"111\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"288\" y=\"111\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"28\" y=\"85\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10 V</text><text x=\"120\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 V</text><text x=\"266\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2 V</text><text x=\"153\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R = 1 kΩ</text>"
     }
   }
 };
