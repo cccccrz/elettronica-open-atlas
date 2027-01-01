@@ -729,6 +729,22 @@ window.ATLAS_FOCUS = {
           "mistake": "流套接字不是按 send 调用次数分消息；数据报边界与可靠性应区分。mmap 共享区域并不等于任意进程可以安全并发写，也不保证共享地址相同。不能用仅适用于线程共享的默认同步设置保护跨进程共享区。",
           "diagram": "os-ipc-socket-shm"
         }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：父子进程通过管道传递字节",
+          "language": "c",
+          "intro": "这个 POSIX C 程序只有一条单向管道。父进程写入一行短消息，子进程每次最多读取 5 字节，按实际读到的长度输出；当数据读完且所有写端引用关闭时退出。最后父进程回收子进程。以下代码在 Linux 的 GCC/C11 环境可直接编译运行。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <stdio.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\n// 循环处理短写；被信号中断时重试。\nstatic int write_all(int fd, const char *p, size_t n) {\n    while (n > 0) {\n        ssize_t k = write(fd, p, n);\n        if (k < 0 && errno == EINTR) continue;\n        if (k <= 0) {\n            if (k == 0) errno = EIO;\n            return -1;\n        }\n        p += k;\n        n -= (size_t)k;\n    }\n    return 0;\n}\n\nint main(void) {\n    int fd[2];\n    // 先创建同一条管道，再 fork，让子进程继承两端。\n    if (pipe(fd) == -1) { perror(\"pipe\"); return 1; }\n    pid_t pid = fork();\n    if (pid == -1) {\n        perror(\"fork\");\n        close(fd[0]); close(fd[1]);\n        return 1;\n    }\n\n    if (pid == 0) { // 子进程：只读取。\n        close(fd[1]); // 否则自己持有写端，排空后也等不到 EOF。\n        char buf[5];\n        for (;;) {\n            ssize_t n = read(fd[0], buf, sizeof buf);\n            if (n == 0) break; // 无剩余数据，且所有写端都已关闭。\n            if (n < 0) {\n                if (errno == EINTR) continue;\n                perror(\"read\"); _exit(1);\n            }\n            // read 返回实际字节数；不要把 buf 当成 C 字符串。\n            if (write_all(STDOUT_FILENO, buf, (size_t)n) == -1) {\n                perror(\"stdout\"); _exit(1);\n            }\n        }\n        close(fd[0]);\n        _exit(0);\n    }\n\n    // 父进程：只写入，不依赖父子之间的执行先后顺序。\n    close(fd[0]);\n    const char msg[] = \"hello, pipe\\n\";\n    int failed = write_all(fd[1], msg, sizeof msg - 1);\n    if (failed == -1) perror(\"write\");\n    close(fd[1]); // 在 waitpid 之前关闭父进程自己的写端。\n\n    int status;\n    pid_t done;\n    do { done = waitpid(pid, &status, 0); }\n    while (done == -1 && errno == EINTR);\n    if (done == -1) { perror(\"waitpid\"); return 1; }\n    return failed == 0 && WIFEXITED(status)\n           && WEXITSTATUS(status) == 0 ? 0 : 1;\n}\n",
+          "explanation": [
+            "先 pipe 再 fork：创建的两个描述符由子进程继承，父子引用的是同一条内核管道，并非两个独立管道。",
+            "关闭未使用的端：父进程保留写端，子进程保留读端。子进程若忘记关闭自己继承的写端，则父进程即使关闭写端，它仍可能在读完后永远等待 EOF。",
+            "字节流与短读：一次 write 不对应一次 read；缓冲区只有 5 字节，read 返回正数时按该长度输出，不依赖字符串终止符。当返回 0 时才表示 EOF。write_all 循环处理成功的短写及 EINTR，错误时返回。",
+            "先关闭父进程写端再等待子进程：子进程才能在缓冲排空后退出，父进程用 waitpid 回收并检查正常退出状态。父子执行先后由调度器决定；本例只有子进程输出，所以正常终端结果固定。",
+            "编译：cc -std=c11 -Wall -Wextra -Wpedantic pipe_demo.c -o pipe_demo，运行：./pipe_demo。程序演示常规阻塞管道的短消息传输；若所有读端关闭，写入还可能触发 SIGPIPE，生产程序需根据错误恢复策略处理此信号。"
+          ],
+          "output": "hello, pipe\n"
+        }
       ]
     },
     {
