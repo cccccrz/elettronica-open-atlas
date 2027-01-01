@@ -340,6 +340,20 @@ function focusChapterSection(section,keepTreeFocus=false,part=null){
  else{window.scrollTo(0,0);if(!keepTreeFocus)reader.focus({preventScroll:true});}
  focusMain=false;
 }
+function appendChapterCodeExamples(body,examples){
+ if(!Array.isArray(examples)||!examples.length)return;
+ const section=el("section","chapter-code-examples");section.append(el("h2","","章末编程示例"));
+ for(const demo of examples){
+  const article=el("article","chapter-code-example");article.append(el("h3","",demo.title));
+  if(demo.intro)article.append(el("p","",demo.intro));
+  const pre=el("pre","chapter-code-source"),code=el("code","",demo.code);pre.tabIndex=0;pre.setAttribute("aria-label",demo.title+" · "+demo.language);pre.append(code);article.append(pre);
+  if(Array.isArray(demo.explanation)){const list=el("ol","chapter-code-explanation");for(const item of demo.explanation)list.append(el("li","",item));article.append(list);}
+  else if(demo.explanation)article.append(el("p","chapter-code-explanation",demo.explanation));
+  if(demo.output){const output=el("pre","chapter-code-output",demo.output);output.tabIndex=0;output.setAttribute("aria-label","示例输出");article.append(el("h4","","示例输出"),output);}
+  section.append(article);
+ }
+ body.append(section);
+}
 function showChapter(ch,section=null,part=null){
  const keepTreeFocus=!!pendingTreeFocus;
  currentChapter=ch.id;currentTopic=section?.id||null;currentSubtopic=part;
@@ -364,6 +378,7 @@ function showChapter(ch,section=null,part=null){
   else{ if(!pilotById.has(t.id))sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true);if(ch.id===pilotContent.chapterId&&!labMounted&&window.ATLAS_PILOT_DEMOS?.["probability-distribution-lab"]){sub.append(window.ATLAS_PILOT_DEMOS["probability-distribution-lab"]());labMounted=true;} }
   body.append(sub);
  }
+ appendChapterCodeExamples(body,authoredChapter?.codingExamples);
  if(ch.children.some(n=>n.alias)){
   const links=el("section","related");links.append(el("h2","","跨学科关联入口"),el("p","relation-note","以下已有基础讲义从其他学科引用，不计作本章新正文。"));
   for(const t of ch.children.filter(n=>n.alias)){const a=wireLink(navLink(t),t);a.append(el("small","","↗ 基础正文"));links.append(a);}body.append(links);
