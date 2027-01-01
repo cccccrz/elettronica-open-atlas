@@ -29,7 +29,7 @@
 
 ## 本地阅读
 
-权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`release-focus-r31`](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r31)，已验证发布提交 [`680fa49af589d4e4d2d12da6bbf19d4308087d05`](https://github.com/cccccrz/elettronica-open-atlas/commit/680fa49af589d4e4d2d12da6bbf19d4308087d05)。R31 已验证包含 318 个可读知识点、69 个完整章节、764 个待建知识点。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`release-focus-r32`](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32)，已验证发布提交 [`85127ab7a6c27550e536b26052831a47cb95558a`](https://github.com/cccccrz/elettronica-open-atlas/commit/85127ab7a6c27550e536b26052831a47cb95558a)。R32 已验证包含 328 个可读知识点、72 个完整章节、754 个待建知识点。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
 
 ## 参与贡献
 
