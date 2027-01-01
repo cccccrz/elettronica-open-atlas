@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7fa">
 <meta name="description" content="电子工程与计算机科学基础知识图谱。由概念、公式、算例和图解组成的离线学习图书馆。">
 <title>电子工程知识图谱 · Elettronica</title>
-<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=pilot03-r4-1">
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=pilot03-r5-1">
 <meta property="og:type" content="website">
 <meta property="og:title" content="电子工程知识图谱 · Elettronica">
 <meta property="og:description" content="从基础概念到工程应用：清晰定义、核心公式、图解与跨学科知识关联。">
@@ -17,14 +17,14 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Elettronica 电子工程知识图谱，七个学科节点连接中心知识点。">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="./assets/style.css?v=pilot03-r4-1">
-<script defer src="./assets/catalog.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/taxonomy.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/demos.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/pilot-content.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/pilot-demo.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/katex.min.js?v=pilot03-r4-1"></script>
-<script defer src="./assets/app.js?v=pilot03-r4-1"></script>
+<link rel="stylesheet" href="./assets/style.css?v=pilot03-r5-1">
+<script defer src="./assets/catalog.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/taxonomy.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/demos.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/pilot-content.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/pilot-demo.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/katex.min.js?v=pilot03-r5-1"></script>
+<script defer src="./assets/app.js?v=pilot03-r5-1"></script>
 </head>
 <body>
 <a href="#content" class="skip">跳至内容</a>
@@ -42,13 +42,17 @@
   <aside class="sidebar" id="sidebar" aria-label="知识领域">
     <div class="sidebar-rail"><button id="show-sidebar" type="button" class="icon-button" aria-label="展开左侧目录" aria-controls="sidebar-body" aria-expanded="false" title="展开左侧目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m4-10 3 3-3 3"/></svg></button></div>
     <div id="sidebar-body" class="sidebar-body">
+    <div class="sidebar-controls">
     <div class="eyebrow">KNOWLEDGE ATLAS</div>
     <div class="sidebar-heading"><h2>学科目录</h2><button id="hide-sidebar" type="button" class="icon-button desktop-sidebar-control" aria-label="折叠左侧目录" aria-controls="sidebar-body" aria-expanded="true" title="折叠左侧目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m7-10-3 3 3 3"/></svg></button></div>
     <label class="sr-only" for="tree-query">搜索全站知识点与学科方向</label>
     <input id="tree-query" type="search" class="tree-search" autocomplete="off" placeholder="查找知识点或学科…">
     <div class="tree-help"><span>正文 / 规划　+关联</span><div class="tree-tools"><button type="button" id="expand-tree" class="icon-button" aria-label="展开全部章节" title="展开全部章节" aria-controls="categories"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 5 6 6 6-6M6 13l6 6 6-6"/></svg></button><button type="button" id="collapse-tree" class="icon-button" aria-label="折叠全部章节" title="折叠全部章节" aria-controls="categories"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 19l6-6 6 6"/></svg></button></div></div>
+    </div>
+    <div id="tree-scroll" class="tree-scroll">
     <nav id="categories" aria-label="按学科浏览"></nav>
     <div class="side-note"><b>学习方式</b><p>正文 / 规划　+关联分开显示；待建方向可能已有相关知识入口。↗ 是跨学科入口，同一知识点只保存一份正文。</p></div>
+    </div>
     </div>
   </aside>
   <main id="content" class="main" tabindex="-1">
