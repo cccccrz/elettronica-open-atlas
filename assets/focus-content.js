@@ -6366,6 +6366,262 @@ window.ATLAS_FOCUS = {
           "output": "omega=0: gain=1.0000, phase=0.0 deg\nomega=pi/2: gain=0.7071, phase=-45.0 deg\nomega=pi: gain=0.0000, phase=undefined"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "power-electronics-magnetics-thermal-emc",
+      "chapterTitle": "磁性器件、损耗与热设计",
+      "intro": "给一只电感加上正负面积相等的电压，磁通每周期回到起点。起点离饱和还有多远？即使每周期归还了储能，绕组为何还在发热？沿着一只低压模型电感，先算磁通摆幅，再把每周期没有归还的能量换成温升。最后把时间尺度缩短到一次边沿，追踪杂散储能如何形成尖峰，又怎样经两根导线和周围环境传出去。",
+      "lessons": [
+        {
+          "id": "power-electronics-magnetics-thermal-emc-inductor-transformer",
+          "title": "磁芯、气隙、匝数与饱和设计",
+          "english": "Core, air gap, turns and saturation",
+          "number": "06.01",
+          "definition": "把一小段高磁导率材料换成空气，同样的电流会产生更少的磁通。沿闭合磁路，绕组的匝数 \\(N\\) 与电流 \\(i\\) 的乘积叫作**磁动势**（magnetomotive force），它要分给磁芯和**气隙**（air gap）两段。图中两段通过相同的磁通 \\(\\Phi\\)，短短的气隙却用掉了大部分磁动势。",
+          "diagram": "pe06-gap",
+          "formula": "设磁芯平均路径长 \\(\\ell_c\\)，相对磁导率 \\(\\mu_r\\) 为常量，总隙长 \\(g\\)，两段有效截面积均为 \\(A\\)。取真空磁导率 \\(\\mu_0\\)，忽略漏磁与隙边磁通扩展。把单位磁通所需的磁动势称为**磁阻**（reluctance），则\\[\\mathcal R_c=\\frac{\\ell_c}{\\mu_0\\mu_r A},\\qquad \\mathcal R_g=\\frac{g}{\\mu_0 A}.\\]\\[\\Phi=\\frac{Ni}{\\mathcal R_c+\\mathcal R_g},\\qquad B=\\frac{\\Phi}{A}.\\]这里 \\(B\\) 是截面平均磁通密度。每匝都链过这份磁通时，**磁链**（flux linkage）为 \\(\\lambda=N\\Phi\\)，故线性电感量为\\[L=\\frac{\\lambda}{i}=\\frac{N^2}{\\mathcal R_c+\\mathcal R_g}.\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "短气隙为什么能存下大部分能量",
+              "body": "沿磁路取正向，安培环路定律给出 \\(Ni=H_c\\ell_c+H_g g\\)，其中 \\(H_c,H_g\\) 是两段的磁场强度。用 \\(H_c=B/(\\mu_0\\mu_r)\\) 和 \\(H_g=B/\\mu_0\\) 代入，便得到上式。线性无损时，电端注入的能量为 \\(\\int_0^\\lambda i\\,\\mathrm d\\lambda=Li^2/2\\)。换成磁通来写，\\[W=\\tfrac12\\Phi^2(\\mathcal R_c+\\mathcal R_g).\\]两段各自的储能正比于磁阻。主例取 \\(\\ell_c=50\\,\\mathrm{mm}\\)、\\(\\mu_r=2000\\)、\\(g=0.225\\,\\mathrm{mm}\\)。磁芯折合成空气只有 \\(0.025\\,\\mathrm{mm}\\)，故气隙占总储能的 \\(90\\%\\)。固定电流加大气隙，储能占比增大，总电感和总储能反而减小。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "把电压面积放在直流偏置之上",
+              "body": "规定电流流入电压正端，扣除绕组压降和漏感压降后，主磁通对应的电压为 \\(v_m=\\mathrm d\\lambda/\\mathrm dt\\)。于是\\[B(t)-B(0)=\\frac{1}{NA}\\int_0^t v_m(u)\\,\\mathrm du.\\]设 \\(N=20\\)、\\(A=25\\,\\mathrm{mm^2}\\)，主例每半周期依次加 \\(+2\\,\\mathrm V\\) 和 \\(-2\\,\\mathrm V\\)，各持续 \\(5\\,\\mu\\mathrm s\\)。正半周的面积给出峰峰摆幅 \\(\\Delta B=20\\,\\mathrm{mT}\\)。两段斜率对称，若平均电流 \\(I_0=1\\,\\mathrm A\\)，线性模型给出\\[B_0=\\frac{\\mu_0 NI_0}{g+\\ell_c/\\mu_r}\\approx100.53\\,\\mathrm{mT}.\\]最高点为 \\(B_0+\\Delta B/2\\)，约 \\(110.53\\,\\mathrm{mT}\\)。伏秒相抵只保证波形闭合，不能确定偏置。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "增加匝数时，两个约束朝相反方向走",
+              "body": "材料接近**磁饱和**（magnetic saturation）时，继续增加场强所能换来的磁通增量变小。沿给定偏置支路定义**增量电感**（incremental inductance） \\(L_{\\rm inc}=\\mathrm d\\lambda/\\mathrm di\\)。忽略磁滞时，\\(v_m=L_{\\rm inc}\\,\\mathrm di/\\mathrm dt\\)，故同一电压下电流斜率可能陡增。给定正伏秒面积 \\(S\\) 和允许摆幅 \\(\\Delta B_{\\max}\\)，需 \\(N\\ge S/(A\\Delta B_{\\max})\\)。但固定气隙和平均电流时，偏置随匝数上升。对本例的正偏置对称波形，还要检查\\[B_0+\\frac{S}{2NA}\\le B_{\\rm lim}.\\]设计限值 \\(B_{\\rm lim}\\) 应考虑温度、材料曲线和局部截面。开隙改变达到同一磁密所需的电流，材料本身的饱和特性没有随之提高。"
+            },
+            {
+              "number": "06.01.04",
+              "title": "由目标电感反推隙长",
+              "body": "如果固定的是电感量 \\(L_*\\) 和峰值电流 \\(I_{\\rm pk}\\)，问题就变了。由 \\(NAB_{\\rm pk}=L_*I_{\\rm pk}\\) 可先求正偏置下所需的最小整数匝数，再用磁阻式求隙长，\\[N\\ge\\frac{L_*I_{\\rm pk}}{A B_{\\rm lim}},\\qquad g=\\frac{\\mu_0N^2 A}{L_*}-\\frac{\\ell_c}{\\mu_r}.\\]此时增加匝数并相应调整气隙，峰值磁密随匝数下降。若算出负隙长，说明这组匝数下无隙磁芯的电感也不够。匝数还受绕组窗口、绝缘占用和导体截面积限制。隙长较大时，边缘磁场会改变有效面积，需重新核对近似。"
+            },
+            {
+              "number": "06.01.05",
+              "title": "两组绕组怎样共用一条磁路",
+              "body": "对双绕组器件，设匝数为 \\(N_1,N_2\\)，电流均以流入同名端为正。主磁动势为 \\(N_1i_1+N_2i_2\\)，负载回送的安匝可抵消原边的一部分安匝。用理想变压器表示共同磁通产生的电压比 \\(v_{m1}/v_{m2}=N_1/N_2\\)。原边并联的**励磁电感**（magnetizing inductance） \\(L_m=N_1^2/(\\mathcal R_c+\\mathcal R_g)\\) 解释空载电流。只链过本侧绕组的磁通用串联**漏感**（leakage inductance）表示，绕组电阻也串在各侧。损耗可在指定频率与幅度下折合成励磁支路的并联电阻。绕组间电容在快边沿下会另开电流通道，低频变比无法描述它。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "主例的电感量、电流峰峰值和平均电流对应的储能各是多少？取 \\(\\mu_0\\approx4\\pi\\times10^{-7}\\,\\mathrm{H/m}\\)。",
+              "solution": "总等效隙长为 \\(0.25\\,\\mathrm{mm}\\)，代入 \\(L=\\mu_0N^2 A/(g+\\ell_c/\\mu_r)\\) 得 \\(50.27\\,\\mu\\mathrm H\\)。半周期变化量 \\(S/L\\approx0.199\\,\\mathrm A\\)。故峰值电流约 \\(1.0995\\,\\mathrm A\\)，与磁密峰值按相同比例增大。在 \\(1\\,\\mathrm A\\) 处储能约 \\(25.13\\,\\mu\\mathrm J\\)，其中气隙约占 \\(22.62\\,\\mu\\mathrm J\\)。"
+            },
+            {
+              "prompt": "若只把匝数加倍，给定教学限值 \\(0.18\\,\\mathrm T\\)，摆幅减半能保证满足限值吗？",
+              "solution": "平均电流仍为 \\(1\\,\\mathrm A\\)，故偏置加倍到约 \\(201.06\\,\\mathrm{mT}\\)。再加半个新摆幅 \\(5\\,\\mathrm{mT}\\)，线性外推已达 \\(206.06\\,\\mathrm{mT}\\)，超过给定限值。这个结果用于否决假设，越过材料线性区后不能据此预言实际峰值。"
+            }
+          ],
+          "example": "主例的电感量、电流峰峰值和平均电流对应的储能各是多少？取 \\(\\mu_0\\approx4\\pi\\times10^{-7}\\,\\mathrm{H/m}\\)。",
+          "mistake": "漏感中的能量不经共同磁通传给另一侧。关断后若把它也算入理想变压器传出的能量，就会漏掉后面要解释的振铃。"
+        },
+        {
+          "id": "power-electronics-magnetics-thermal-emc-passive-loss",
+          "title": "铜损、磁芯损耗、电容 ESR 与热负荷",
+          "english": "Winding loss, core loss and capacitor ESR",
+          "number": "06.02",
+          "definition": "在主例中，绕组承受接近恒定的电流，磁芯却每秒走完十万次小回线。前者的**铜损**（copper loss）来自导体电阻，后者的**磁芯损耗**（core loss）来自材料在反复磁化中消耗的能量。两者都变成热，计算时要分开找激励。图中阴影是磁性材料单位体积每周期吸收的净能量。",
+          "diagram": "pe06-loop",
+          "formula": "设电流平均值为 \\(I_0\\)，第 \\(n\\) 次电流谐波的**有效值**（root mean square, RMS）为 \\(I_n\\)，基频为 \\(f\\)。导体在线性、定温条件下的直流电阻为 \\(R_0\\)，交流电阻为 \\(R_{\\rm ac}\\)，则\\[P_{\\rm cu}=I_0^2R_0+\\sum_{n\\ge1}I_n^2R_{\\rm ac}(nf).\\]材料在该波形下的动态回线面积记为 \\(w_v\\)，单位为 \\(\\mathrm{J/m^3}\\)。磁芯体积 \\(V_c\\) 内场近似均匀时，\\[w_v=\\left|\\oint H\\,\\mathrm dB\\right|,\\qquad P_{\\rm fe}=f V_c w_v.\\]绕组与磁芯的功率相加才是这只电感的热负荷。",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "同一根导线要给不同频率分账",
+              "body": "把电流分解为直流和互相正交的正弦分量。平均 \\(vi\\) 时，异频交叉项为零，同频项留下阻抗实部乘电流有效值的平方。对关于零对称、峰峰值为 \\(\\Delta i\\) 的三角纹波，每条斜坡上电流随时间线性变化，在任意等宽电流区间内停留的时间相同，所以\\[I_{\\rm rip}^2=\\frac{1}{\\Delta i}\\int_{-\\Delta i/2}^{\\Delta i/2}x^2\\,\\mathrm dx\\]\\[=\\frac{\\Delta i^2}{12}.\\]若频带内电阻近似不变，交流项才能合写成 \\(I_{\\rm rip}^2 R_{\\rm ac}\\)。随频率升高，**集肤效应**（skin effect）使电流集中在导体表层。良导体平面近似下，电阻率为 \\(\\rho\\)、磁导率为 \\(\\mu\\) 时，穿透深度为 \\(\\delta=\\sqrt{\\rho/(\\pi f\\mu)}\\)。邻近导体磁场还会造成**邻近效应**（proximity effect），气隙边缘场也会改变局部发热。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "为什么要沿回线积分",
+              "body": "在均匀闭合磁芯上，磁化电流 \\(i_m\\) 满足 \\(Ni_m=H\\ell_c\\)。用 \\(v_m=NA\\,\\mathrm dB/\\mathrm dt\\) 乘以 \\(i_m\\)，再除以 \\(A\\ell_c\\)，便得到单位体积瞬时功率 \\(H\\,\\mathrm dB/\\mathrm dt\\)。理想气隙在整周期内归还储能，对闭合积分没有贡献。磁化与退磁走不同路径形成**磁滞**（hysteresis），交变磁通还会在导电材料内激发**涡流**（eddy current）。高电阻率的**铁氧体**（ferrite）有助于限制涡流，实际损耗仍随材料、温度和波形改变。若动态回线已包含这些效应，再加一遍涡流损耗会重复计数。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "把材料曲线用在对应的波形上",
+              "body": "材料资料常在固定温度、无直流偏置的正弦磁密下给出**斯坦米茨经验式**（Steinmetz equation）。用参考频率 \\(f_*\\)、参考峰值 \\(B_*\\) 和参考体积损耗 \\(p_*\\) 归一化，可写成\\[p_v=p_*\\left(\\frac f{f_*}\\right)^\\alpha\\left(\\frac{\\hat B}{B_*}\\right)^\\beta.\\]指数 \\(\\alpha,\\beta\\) 是局部拟合参数。对零均值正弦波，\\(\\hat B=\\Delta B/2\\)。主例是带偏置的三角磁密，即使摆幅相同，也要另取相符的波形数据或动态回线。用并联电阻表示这一个工作点时，令 \\(R_{\\rm fe}=V_{m,\\rm rms}^2/P_{\\rm fe}\\)，其中电压取励磁支路有效值。"
+            },
+            {
+              "number": "06.02.04",
+              "title": "电容电流平均为零，损耗仍为正",
+              "body": "把电容的损耗折算成**等效串联电阻**（equivalent series resistance, ESR）。若电容端口各谐波电流有效值为 \\(I_{C,n}\\)，忽略直流漏电，则\\[P_C=\\sum_{n\\ge1}I_{C,n}^2 R_{\\rm ESR}(nf).\\]理想容抗只往返交换能量。若等效电阻已由端口总损耗拟合，就包含相应的介质耗散。额外串联电感会改变高频电流分布，不能把低频电阻值和未改变的纹波电流同时外推到任意频率。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取主例 \\(R_0=80\\,\\mathrm{m\\Omega}\\)，纹波频带有效电阻 \\(120\\,\\mathrm{m\\Omega}\\)。假设对应动态回线面积为 \\(0.32\\,\\mathrm{J/m^3}\\)。另有电容支路承受 \\(0.50\\,\\mathrm A\\) 有效值，ESR 为 \\(40\\,\\mathrm{m\\Omega}\\)。合计发热多少？",
+              "solution": "用 \\(\\Delta i\\approx0.199\\,\\mathrm A\\)，铜损为 \\(80\\,\\mathrm{mW}\\) 加约 \\(0.396\\,\\mathrm{mW}\\)。磁芯体积 \\(A\\ell_c=1.25\\,\\mathrm{cm^3}\\)，每周期损失 \\(0.40\\,\\mu\\mathrm J\\)，乘 \\(100\\,\\mathrm{kHz}\\) 得 \\(40\\,\\mathrm{mW}\\)。对应 \\(R_{\\rm fe}=2^2/0.04=100\\,\\Omega\\)。电容另耗 \\(0.50^2\\times0.04=0.010\\,\\mathrm W\\)。总计约 \\(130.40\\,\\mathrm{mW}\\)。电流与磁密均按无损解估算，适合损耗对波形影响较小时的一阶预算。"
+            },
+            {
+              "prompt": "另一份正弦拟合给出 \\(\\beta=2.5\\)。在同频下误将峰峰值当峰值会高估多少倍？",
+              "solution": "输入的磁密被放大为两倍，估值与正确值之比为 \\(2^{2.5}\\approx5.66\\)。即使修正了这个倍数，仍需检查正弦拟合能否用于目标波形。"
+            }
+          ],
+          "example": "取主例 \\(R_0=80\\,\\mathrm{m\\Omega}\\)，纹波频带有效电阻 \\(120\\,\\mathrm{m\\Omega}\\)。假设对应动态回线面积为 \\(0.32\\,\\mathrm{J/m^3}\\)。另有电容支路承受 \\(0.50\\,\\mathrm A\\) 有效值，ESR 为 \\(40\\,\\mathrm{m\\Omega}\\)。合计发热多少？",
+          "mistake": "一周期内储能的最大值、净变化量和耗散量是三件事。损耗需要对输入与归还的能量取差，不能把峰值储能直接乘以频率。"
+        },
+        {
+          "id": "power-electronics-magnetics-thermal-emc-thermal-efficiency",
+          "title": "功率预算、损耗、热阻与温升",
+          "english": "Power balance, thermal resistance and temperature rise",
+          "number": "06.03",
+          "definition": "把前一节的电感和电容看成一个温度近似均匀的无源组件。旁边还有另一个发热体。即使组件自身的损耗不变，只要两者共用一段散热路径，邻近热源就会抬高组件温度。图中先在公共节点合并热流，再分别求两个热点到公共节点的温差。",
+          "diagram": "pe06-heat",
+          "formula": "周期稳态下，储能的周期净变化为零。设总输入、输出平均功率分别为 \\(P_{\\rm in},P_o\\)，各项损耗之和为 \\(P_\\Sigma\\)。**效率**（efficiency）满足\\[\\eta=\\frac{P_o}{P_{\\rm in}}=\\frac{P_o}{P_o+P_\\Sigma}.\\]在给定边界条件下，**热阻**（thermal resistance）是稳态温差与通过该段的热流率之比。热流率 \\(\\dot Q\\) 取从热端到冷端为正，\\[R_\\theta=\\frac{T_h-T_c}{\\dot Q},\\qquad [R_\\theta]=\\mathrm{K/W}.\\]只有穿过该段的那部分功率，才能用来乘该段热阻。",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "从材料温度梯度到一段热阻",
+              "body": "沿厚度方向取坐标 \\(x\\)，均匀平板厚度为 \\(d\\)，导热面积为 \\(A_t\\)，热导率 \\(k\\) 视为常数。**傅里叶导热定律**（Fourier’s law of heat conduction）给出\\[\\dot Q=-kA_t\\frac{\\mathrm dT}{\\mathrm dx}.\\]负号表示热量沿温度降低的方向流动。若侧面绝热、板内无热源且已稳态，热流率沿途不变，积分得 \\(R_{\\rm cond}=d/(kA_t)\\)。表面与流体间若满足 \\(\\dot Q=hA_t(T_s-T_a)\\)，则对流热阻为 \\(1/(hA_t)\\)，其中 \\(h\\) 是换热系数。实际接触界面还有附加温差，小热源向大板扩散时，一维模型也会漏掉扩展热阻。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "先在公共节点列热流守恒",
+              "body": "用 \\(P_1,P_2\\) 表示两处发热功率，\\(T_1,T_2\\) 为对应温度。它们分别经 \\(R_1,R_2\\) 到达公共节点 \\(T_b\\)，再经 \\(R_b\\) 到达温度固定的环境 \\(T_a\\)。忽略旁路，有\\[T_b-T_a=(P_1+P_2)R_b,\\]\\[T_j-T_b=P_jR_j,\\quad j=1,2.\\]所以 \\(T_1\\) 对 \\(P_2\\) 的变化率正好是 \\(R_b\\)。若另有从公共节点直达同一环境的热阻 \\(R_p\\)，两段温差相同，热流相加，公共等效热阻就变成 \\((1/R_b+1/R_p)^{-1}\\)。环境不同的两条路径不能直接这样并联。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "把短时发热和最终温度分开",
+              "body": "若组件内部温差建立得很快，可把它的**热容**（thermal capacitance） \\(C_\\theta\\) 集中到一个节点，单位为 \\(\\mathrm{J/K}\\)。记温升 \\(\\theta=T-T_a\\)，恒定热源为 \\(P\\)，到环境的热阻为 \\(R\\)。由输入减去流出的热量得到\\[C_\\theta\\frac{\\mathrm d\\theta}{\\mathrm dt}=P-\\frac{\\theta}{R}.\\]将 \\(\\theta-PR\\) 分离变量，令 \\(\\tau=RC_\\theta\\)，得\\[\\theta(t)=PR+[\\theta(0)-PR]e^{-t/\\tau}.\\]刚从环境温度起步时，斜率为 \\(P/C_\\theta\\)，很久后温升趋于 \\(PR\\)。若只给图中公共节点配热容，应取 \\(P=P_1+P_2\\)、\\(R=R_b\\)。计入各热点自己的热容后，通常会有多个时间常数。"
+            },
+            {
+              "number": "06.03.04",
+              "title": "温度反过来改变功率预算",
+              "body": "若电流不变而导体电阻随温度增大，可在小范围内写成 \\(P=P_a+b\\theta\\)，其中 \\(P_a\\) 是环境温度下的损耗，\\(b\\) 的单位是 \\(\\mathrm{W/K}\\)。代回单节点方程，恢复项系数变为 \\(1/R-b\\)。只有 \\(bR<1\\) 时此线性模型才有稳定的有限温升 \\(\\theta_\\infty=P_aR/(1-bR)\\)。越过这个边界，应重新检查非线性损耗和散热条件，不能把代数式给出的负温升当作冷却。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "无源组件损耗近似取为 \\(0.130\\,\\mathrm W\\)，另一热源为 \\(0.370\\,\\mathrm W\\)，输出 \\(4.50\\,\\mathrm W\\)。取 \\(R_1,R_2,R_b\\) 依次为 \\(20,10,12\\,\\mathrm{K/W}\\)，环境 \\(25\\,^\\circ\\mathrm C\\)。求效率与两个热点温度。",
+              "solution": "输入为 \\(5.00\\,\\mathrm W\\)，效率为 \\(90\\%\\)。公共段传递 \\(0.500\\,\\mathrm W\\)，温升为 \\(6.00\\,\\mathrm K\\)，故公共节点为 \\(31.00\\,^\\circ\\mathrm C\\)。两个局部温差分别为 \\(2.60\\,\\mathrm K\\) 和 \\(3.70\\,\\mathrm K\\)，热点分别为 \\(33.60\\,^\\circ\\mathrm C\\) 和 \\(34.70\\,^\\circ\\mathrm C\\)。忽略另一热源会低估第一处温度 \\(0.370\\times12=4.44\\,\\mathrm K\\)。"
+            },
+            {
+              "prompt": "若公共节点热容为 \\(5\\,\\mathrm{J/K}\\)，从环境温度开始加上上述恒定热负荷，一分钟后公共节点升温多少？",
+              "solution": "时间常数为 \\(12\\times5=60\\,\\mathrm s\\)。一分钟后温升为 \\(6(1-e^{-1})\\approx3.79\\,\\mathrm K\\)，约为最终温升的 \\(63.2\\%\\)。此时仍有 \\(0.500e^{-1}\\,\\mathrm W\\) 用于增加节点内能。"
+            },
+            {
+              "prompt": "另有厚 \\(1\\,\\mathrm{mm}\\)、面积 \\(100\\,\\mathrm{mm^2}\\)、热导率 \\(2\\,\\mathrm{W/(m\\,K)}\\) 的均匀平板。若它是公共路径中新增的一段，两个热点各升高多少？",
+              "solution": "沿厚度方向导热，先把面积换成 \\(10^{-4}\\,\\mathrm{m^2}\\)。平板热阻为 \\(10^{-3}/(2\\times10^{-4})=5\\,\\mathrm{K/W}\\)。若各损耗和其余热阻不变，两个热点都再升高 \\(0.500\\times5=2.50\\,\\mathrm K\\)。若该板只在组件自身的局部路径上，只有第一处升高 \\(0.130\\times5=0.65\\,\\mathrm K\\)。"
+            }
+          ],
+          "example": "无源组件损耗近似取为 \\(0.130\\,\\mathrm W\\)，另一热源为 \\(0.370\\,\\mathrm W\\)，输出 \\(4.50\\,\\mathrm W\\)。取 \\(R_1,R_2,R_b\\) 依次为 \\(20,10,12\\,\\mathrm{K/W}\\)，环境 \\(25\\,^\\circ\\mathrm C\\)。求效率与两个热点温度。",
+          "mistake": "设备效率相同并不能确定各处温度。要比较热点，需知道每笔损耗发生在哪里，哪些热阻共用，以及环境和时间尺度是否一致。"
+        },
+        {
+          "id": "power-electronics-magnetics-thermal-emc-snubber",
+          "title": "吸收网络与开关应力抑制",
+          "english": "Snubbers and switching stress",
+          "number": "06.04",
+          "definition": "一次电流转移结束后，节点电压可能围绕新平台反复摆动。这种**振铃**（ringing）来自寄生电感和寄生电容之间的能量交换。**吸收网络**（snubber）给这部分能量提供暂存或耗散路径。先用自然响应认出振荡的尺度，再看附加支路改变了什么。",
+          "diagram": "pe06-ring",
+          "formula": "记节点电压与恒定平台电压之差为 \\(u\\)，用上方圆点表示对时间求导。取寄生电感 \\(L_p\\)、串联电阻 \\(R_p\\) 和节点电容 \\(C_p\\) 构成的单回路，电流 \\(i\\) 以流入电容正端为正。没有进一步的增量激励时，\\[L_p\\dot i+R_pi+u=0,\\quad i=C_p\\dot u.\\]消去电流，得到\\[\\ddot u+2\\alpha\\dot u+\\omega_0^2 u=0,\\]\\[\\alpha=\\frac{R_p}{2L_p},\\qquad\\omega_0=\\frac1{\\sqrt{L_p C_p}}.\\]两者的量纲均为时间的倒数。图中横轴以无损周期 \\(T_0=2\\pi/\\omega_0\\) 为单位。",
+          "sections": [
+            {
+              "number": "06.04.01",
+              "title": "从初始电流算出第一次过冲",
+              "body": "设 \\(u(0)=0\\)，\\(i(0)=I_p>0\\)。将回路方程乘以 \\(i\\) 可得\\[\\frac{\\mathrm d}{\\mathrm dt}\\left(\\frac{L_pi^2}{2}+\\frac{C_pu^2}{2}\\right)=-R_pi^2.\\]无损时，第一次电流降到零，增量储能全部转到电容。于是偏差峰值为 \\(I_p Z_0\\)，其中**特征阻抗**（characteristic impedance） \\(Z_0=\\sqrt{L_p/C_p}\\)。加大电容会减小这个峰值，同时延长振荡周期。若初始电压偏差不为零，也要计入它的能量。平台持续变化或有其他源注入能量时，这个上界就失去了依据。"
+            },
+            {
+              "number": "06.04.02",
+              "title": "从根的位置判断是否还会振荡",
+              "body": "代入 \\(u\\propto e^{st}\\) 得特征根 \\(s=-\\alpha\\pm\\sqrt{\\alpha^2-\\omega_0^2}\\)。在**欠阻尼**（underdamping）情形 \\(\\alpha<\\omega_0\\) 下，令 \\(\\omega_d=\\sqrt{\\omega_0^2-\\alpha^2}\\)。利用初始斜率 \\(\\dot u(0)=I_p/C_p\\)，得到\\[u(t)=\\frac{I_p}{C_p\\omega_d}e^{-\\alpha t}\\sin(\\omega_dt).\\]当 \\(\\alpha=\\omega_0\\) 时两根合并，**临界阻尼**（critical damping）对应 \\(R_p=2Z_0\\)。再加大串联电阻会出现两个不同的实根，慢的一项可能拖长恢复时间。"
+            },
+            {
+              "number": "06.04.03",
+              "title": "为什么并接的串联支路另有一套方程",
+              "body": "把电阻 \\(R_s\\) 和电容 \\(C_s\\) 串联后，作为一个支路并在节点电容两端。令 \\(j^2=-1\\)，在角频率 \\(\\omega\\) 下支路导纳为\\[Y_s=\\frac{j\\omega C_s}{1+j\\omega R_sC_s}.\\]\\[\\Re Y_s=\\frac{\\omega^2 C_s^2 R_s}{1+(\\omega R_sC_s)^2}.\\]低频时支路几乎开路，高频时实部趋向 \\(1/R_s\\)，能从振荡中吸收功率。但支路还有虚部，且有独立的电容电压 \\(u_s\\)。此时 \\(i=C_p\\dot u+C_s\\dot u_s\\)，并有 \\(u-u_s=R_s C_s\\dot u_s\\)。新增了一个状态，前面的串联临界电阻不能直接当作这里的最优值。"
+            },
+            {
+              "number": "06.04.04",
+              "title": "把缓冲电容的充放电计入发热",
+              "body": "对独立的理想阶跃模型，电压跳变量为 \\(V\\)，串联支路起初已经稳态。电流为 \\((V/R_s)e^{-t/(R_sC_s)}\\)。从零到无穷积分 \\(i^2R_s\\)，每次充分过渡消耗 \\(C_sV^2/2\\)。一周期完整升降各一次，重复频率 \\(f_s\\) 下有 \\(P_s=C_s V^2 f_s\\)。有限边沿、未充满、能量回送或支路寄生都会改变它。若总损耗已由同一支路实际波形积分得到，就不再叠加这项估计。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "一次低压扰动中，平台为 \\(3\\,\\mathrm V\\)，取 \\(L_p=100\\,\\mathrm{nH}\\)、\\(C_p=1\\,\\mathrm{nF}\\)、\\(I_p=0.20\\,\\mathrm A\\)。无损时峰值和频率如何？若原回路 \\(R_p=4\\,\\Omega\\) 呢？",
+              "solution": "有 \\(Z_0=10\\,\\Omega\\)，无损偏差峰值为 \\(2\\,\\mathrm V\\)，故总峰值为 \\(5\\,\\mathrm V\\)。\\(\\omega_0=10^8\\,\\mathrm{rad/s}\\)，对应 \\(15.92\\,\\mathrm{MHz}\\)。加入电阻后 \\(\\alpha/\\omega_0=0.2\\)，仍欠阻尼。首次极大值满足 \\(\\tan(\\omega_dt)=\\omega_d/\\alpha\\)，取第一象限得 \\(t\\approx13.98\\,\\mathrm{ns}\\)。代回得偏差约 \\(1.51\\,\\mathrm V\\)，总峰值约 \\(4.51\\,\\mathrm V\\)。"
+            },
+            {
+              "prompt": "另算一条 \\(5\\,\\Omega\\) 与 \\(2\\,\\mathrm{nF}\\) 串联的并接支路。在上述 \\(\\omega_0\\) 处导纳实部多大？若独立承受 \\(3\\,\\mathrm V\\)、\\(100\\,\\mathrm{kHz}\\) 的完整升降阶跃，发热多少？",
+              "solution": "此时 \\(\\omega_0 R_s C_s=1\\)，故实部为 \\(1/(2R_s)=0.10\\,\\mathrm S\\)。充放电时间常数为 \\(10\\,\\mathrm{ns}\\)，在半周期 \\(5\\,\\mu\\mathrm s\\) 内可近似充分过渡。每周期耗散 \\(18\\,\\mathrm{nJ}\\)，平均 \\(1.8\\,\\mathrm{mW}\\)。这笔热来自规定的端口阶跃，不能用来断言三阶网络的实际峰值。"
+            }
+          ],
+          "example": "一次低压扰动中，平台为 \\(3\\,\\mathrm V\\)，取 \\(L_p=100\\,\\mathrm{nH}\\)、\\(C_p=1\\,\\mathrm{nF}\\)、\\(I_p=0.20\\,\\mathrm A\\)。无损时峰值和频率如何？若原回路 \\(R_p=4\\,\\Omega\\) 呢？",
+          "mistake": "振铃频率主要揭示电感与电容的乘积，峰值还取决于它们的比值、初始状态和阻尼。只知道频率，无法唯一反推两个寄生量。"
+        },
+        {
+          "id": "power-electronics-magnetics-thermal-emc-power-emc",
+          "title": "功率回路寄生、共模/差模噪声及 EMI 滤波",
+          "english": "Parasitics, common-mode and differential-mode noise, and EMI filtering",
+          "number": "06.05",
+          "definition": "两根线之间的电压很平静，两根线相对环境的电位却可能同时跳动。**电磁干扰**（electromagnetic interference, EMI）指电磁骚扰造成的性能下降。**电磁兼容性**（electromagnetic compatibility, EMC）要求设备在所处电磁环境中正常工作，同时不对周围造成不可接受的骚扰。要判断干扰，须沿着源、耦合路径和受扰端逐一追踪。",
+          "diagram": "pe06-modes",
+          "formula": "两线电压 \\(v_1,v_2\\) 都相对同一参考体，线电流 \\(i_1,i_2\\) 的参考方向均指向受扰端。选取下列功率守恒的端口约定。**差模**（differential mode, DM）描述线间激励与往返电流，\\[v_d=v_1-v_2,\\qquad i_d=\\frac{i_1-i_2}{2}.\\]**共模**（common mode, CM）描述共同电位和经其他路径返回的总电流，\\[v_c=\\frac{v_1+v_2}{2},\\qquad i_c=i_1+i_2.\\]图中箭头表示各纯模式在某一时刻的实际流向。另有文献把每线的 \\(i_c/2\\) 称为共模电流，比较数值前应先统一定义。",
+          "sections": [
+            {
+              "number": "06.05.01",
+              "title": "为什么两条线要一起看",
+              "body": "由定义反解，\\(v_{1,2}=v_c\\pm v_d/2\\)，\\(i_{1,2}=i_c/2\\pm i_d\\)，上号属于第一根线。把它们代回瞬时功率，两项交叉乘积正好抵消，\\[v_1i_1+v_2i_2=v_di_d+v_ci_c.\\]差模电流沿另一根线返回，环路寄生电感 \\(L_\\ell\\) 产生 \\(L_\\ell\\,\\mathrm di_d/\\mathrm dt\\) 的压降。若两根线各自对参考体有电容 \\(C_1,C_2\\)，流向参考体的总位移电流为\\[i_r=(C_1+C_2)\\dot v_c\\]\\[{}+\\tfrac12(C_1-C_2)\\dot v_d.\\]即使共同电位不动，不对称的电容也能把差模边沿转换为参考体电流。这个电流还要经环境耦合回源。例如 \\(C_1=14\\,\\mathrm{pF}\\)、\\(C_2=6\\,\\mathrm{pF}\\)，若 \\(v_c\\) 恒定，\\(v_d\\) 在 \\(40\\,\\mathrm{ns}\\) 内线性增加 \\(3\\,\\mathrm V\\)，则 \\(i_r=0.30\\,\\mathrm{mA}\\)。让两电容相等，这一项就消失。"
+            },
+            {
+              "number": "06.05.02",
+              "title": "从边沿斜率换算到回路激励",
+              "body": "一个节点相对周围导体变化 \\(3\\,\\mathrm V\\)，若在 \\(40\\,\\mathrm{ns}\\) 内线性过渡，跨越两者的 \\(20\\,\\mathrm{pF}\\) 寄生电容传递 \\(C\\Delta v=60\\,\\mathrm{pC}\\)，过渡期间电流为 \\(1.5\\,\\mathrm{mA}\\)。边沿时间加倍，峰值减半，转移电荷不变。大电流回路还可经互感 \\(M\\) 在相邻回路产生幅值为 \\(|M\\,\\mathrm di/\\mathrm dt|\\) 的电动势。回路面积和返回路径改变磁通耦合。导线相对波长不能视为短时，集总模型也难以预测辐射。"
+            },
+            {
+              "number": "06.05.03",
+              "title": "从周期脉冲读出谱线和包络",
+              "body": "设周期为 \\(T\\)，基频 \\(f_s=1/T\\)，幅度为 \\(V\\) 的矩形脉冲占据每周期的前 \\(DT\\)。第 \\(n\\) 次复傅里叶系数是\\[a_n=\\frac{V}{T}\\int_0^{DT}e^{-j2\\pi nt/T}\\,\\mathrm dt.\\]令 \\(\\operatorname{sinc}(x)=\\sin(\\pi x)/(\\pi x)\\)，在 \\(x=0\\) 处按极限取一。积分得到\\[a_n=VD\\,e^{-j\\pi nD}\\operatorname{sinc}(nD).\\]将波形在过去 \\(t_r\\) 内作滑动平均，相当于和宽 \\(t_r\\)、单位面积的矩形窗卷积。只要 \\(t_r\\) 不超过高、低电平各自的持续时间，就得到线性升降的梯形波。每个复指数被乘以该窗的频率响应，新系数为\\[b_n=a_ne^{-j\\pi x_n}\\operatorname{sinc}(x_n),\\]\\[x_n=n f_s t_r.\\]谱线间距仍为 \\(f_s\\)，完整的线性上升时间决定附加包络的第一个零点 \\(1/t_r\\)。正频率单边正弦峰值为 \\(2|b_n|\\)，直流仍为 \\(VD\\)。一次振铃若周期性重复，会增强其固有频率附近的若干谱线。"
+            },
+            {
+              "number": "06.05.04",
+              "title": "滤波效果取决于噪声走哪条路",
+              "body": "跨线电容承受 \\(v_d\\)，纯共模时两端电压差为零。**共模扼流圈**（common-mode choke）让同向电流的磁通相加。若两绕组自感均为 \\(L_w\\)，同向互感 \\(M>0\\)，由 \\(v_{L1}=L_w\\dot i_1+M\\dot i_2\\) 可见，纯共模和纯差模下每线分别呈现 \\(L_w+M\\) 与 \\(L_w-M\\) 的电感。漏感、绕组间电容和不对称会限制分离效果。共模电流需要考虑参考体的返回阻抗，单靠跨线电容无法为它提供回路。"
+            },
+            {
+              "number": "06.05.05",
+              "title": "用相同端接比较插入前后",
+              "body": "在一个已分离的模式下，设等效电压源的串联电阻为 \\(R_g\\)，负载为 \\(R_L\\)，插入的总串联电感为 \\(L_f\\)。两次分压的负载分子相同，相除得\\[\\frac{V_{\\rm after}}{V_{\\rm before}}=\\frac{R_g+R_L}{R_g+R_L+j\\omega L_f}.\\]**插入损耗**（insertion loss）以分贝表示为\\[A=20\\log_{10}\\left|\\frac{V_{\\rm before}}{V_{\\rm after}}\\right|.\\]加入并联电容后，负载要换成相应并联阻抗，弱阻尼时某些频率反而可能被放大。真实端口阻抗随频率变化，频谱幅值还受检测带宽和检波方式影响。这里的比值不能直接换算成合规结论。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在同一时刻，\\(v_1=3\\,\\mathrm V\\)、\\(v_2=1\\,\\mathrm V\\)，\\(i_1=12\\,\\mathrm{mA}\\)、\\(i_2=-8\\,\\mathrm{mA}\\)。求两种模式并核对功率。",
+              "solution": "差模电压 \\(2\\,\\mathrm V\\)、差模电流 \\(10\\,\\mathrm{mA}\\)，共模电压 \\(2\\,\\mathrm V\\)、共模总电流 \\(4\\,\\mathrm{mA}\\)。每线同向分量为 \\(2\\,\\mathrm{mA}\\)。模态功率之和为 \\(20+8=28\\,\\mathrm{mW}\\)，与两线直接相加的 \\(36-8=28\\,\\mathrm{mW}\\) 一致。"
+            },
+            {
+              "prompt": "取 \\(V=3\\,\\mathrm V\\)、\\(D=1/2\\)、\\(f_s=100\\,\\mathrm{kHz}\\)。第 \\(125\\) 次谐波在 \\(40\\,\\mathrm{ns}\\) 和 \\(80\\,\\mathrm{ns}\\) 边沿下各有多大？",
+              "solution": "频率为 \\(12.5\\,\\mathrm{MHz}\\)，此奇次谱线的矩形波单边峰值为 \\(6/(125\\pi)\\,\\mathrm V\\)。两个窗的 \\(x_n\\) 分别为 \\(0.5\\) 和 \\(1\\)。前者乘 \\(2/\\pi\\) 得 \\(9.73\\,\\mathrm{mV}\\)，后者恰落在理想零点。边沿不完全线性或重复时间抖动时，不能依赖这个零点。"
+            },
+            {
+              "prompt": "在同一频率下，若 \\(R_g=R_L=10\\,\\Omega\\)，\\(L_f=0.40\\,\\mu\\mathrm H\\)，该模式的插入损耗是多少？",
+              "solution": "感抗约 \\(31.42\\,\\Omega\\)，故幅值比为 \\(20/\\sqrt{20^2+31.42^2}\\approx0.537\\)，插入损耗约 \\(5.40\\,\\mathrm{dB}\\)。这是相对未插入时负载电压的比值。若给的是开路源电压，还要先算原来的电阻分压。"
+            }
+          ],
+          "example": "在同一时刻，\\(v_1=3\\,\\mathrm V\\)、\\(v_2=1\\,\\mathrm V\\)，\\(i_1=12\\,\\mathrm{mA}\\)、\\(i_2=-8\\,\\mathrm{mA}\\)。求两种模式并核对功率。",
+          "mistake": "两线电流的有效值不能直接相加减来分离模式。应对同步瞬时值或保留相位的同频复数先作和差，再求幅值。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从纹波算到公共节点温升，再比较两种边沿",
+          "language": "Python",
+          "intro": "将代码保存为 budget.py，用 Python 3.10 或更高版本执行 python budget.py，只需标准库。程序分别计算主例的功率预算和低压梯形波的谱线，所有参数均为教学假设。",
+          "code": "from math import pi, expm1, sin\n\n# 按国际单位制输入。半周期的伏秒面积决定纹波。\nf = 100_000\narea, length = 25e-6, 50e-3\ngap, turns, mu_r = 0.225e-3, 20, 2000\nmu0 = 4*pi*1e-7\nL = mu0*turns**2*area/(gap + length/mu_r)\nripple = 2/(2*f*L)\n\n# 直流为 1 A。回线面积含磁芯全部动态损耗。\ncopper = 1**2*0.080 + ripple**2/12*0.120\ncore = 0.32*area*length*f\np1 = copper + core + 0.50**2*0.040\np2 = 0.370\nprint(f\"L {L*1e6:.3f} uH, ripple {ripple:.5f} A\")\nprint(f\"passive {p1*1e3:.3f} mW\")\nprint(f\"efficiency {100*4.5/(4.5+p1+p2):.4f} %\")\n\n# 公共节点从环境温度开始升温。保留未取整的损耗。\ndef rise(t, power, r, c):\n    if t < 0 or r <= 0 or c <= 0:\n        raise ValueError(\"invalid thermal parameters\")\n    return power*r*(-expm1(-float(t)/(r*c)))\n\nfor t in (0, 60, 300):\n    delta = rise(t, p1+p2, 12, 5)\n    print(f\"{t} s: base rise {delta:.4f} K\")\n\n# 半占空比梯形波。返回直流或单边峰值，单位 V。\ndef line(n, tr):\n    if not isinstance(n, int) or n < 0 or not 0 <= tr <= 0.5/f:\n        raise ValueError(\"invalid harmonic or edge\")\n    if n == 0:\n        return 1.5\n    if n % 2 == 0:\n        return 0.0\n    x = pi*n*f*tr\n    window = 1.0 if x == 0 else sin(x)/x\n    return 6/(pi*n)*abs(window)\n\nfor ns in (0, 40, 80):\n    mv = 1e3*line(125, ns*1e-9)\n    print(f\"{ns} ns: harmonic 125 = {mv:.4f} mV\")",
+          "output": "L 50.265 uH, ripple 0.19894 A\npassive 130.396 mW\nefficiency 89.9929 %\n0 s: base rise 0.0000 K\n60 s: base rise 3.7957 K\n300 s: base rise 5.9643 K\n0 ns: harmonic 125 = 15.2789 mV\n40 ns: harmonic 125 = 9.7268 mV\n80 ns: harmonic 125 = 0.0000 mV",
+          "explanation": [
+            "先用半周期电压面积求三角纹波，再分别求绕组、磁芯和电容的损耗。效率一行的分子是输出功率 4.5 瓦乘以 100。",
+            "热模型沿用未取整的无源损耗，因此一分钟后的结果与正文的取整预算略有差异。expm1 用于避免在时间很短时把两个接近一的数直接相减。",
+            "谱线函数对直流、偶次谐波和零边沿时间分别处理。最后一行的零是理想窗函数的零点，浮点计算可能残留极小值。",
+            "可以改变取样时刻或谐波序号比较结果。两个计算共享重复频率，但没有把梯形波当作主例磁芯的激励。程序没有求解硬件电路，也没有模拟接收机。"
+          ]
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -6808,6 +7064,26 @@ window.ATLAS_FOCUS = {
     "dsp-moving-average-response": {
       "caption": "两点平均滤波器正频率主区间的幅值（上）和相位（下），相位线性到 Nyquist 前，π 处幅值为零，故该点相位用空心端点表示未定义。",
       "body": "<path d=\"M54 63L306 63\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M54 63L54 12\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"22\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"22\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"157\" y=\"19\" text-anchor=\"middle\" fill=\"#61c9d2\" style=\"font-size:18px\">幅值</text><path d=\"M54.000 18.000 L55.050 18.001 L56.100 18.004 L57.150 18.009 L58.200 18.015 L59.250 18.024 L60.300 18.035 L61.350 18.047 L62.400 18.062 L63.450 18.078 L64.500 18.096 L65.550 18.117 L66.600 18.139 L67.650 18.163 L68.700 18.189 L69.750 18.217 L70.800 18.247 L71.850 18.278 L72.900 18.312 L73.950 18.347 L75.000 18.385 L76.050 18.424 L77.100 18.466 L78.150 18.509 L79.200 18.554 L80.250 18.601 L81.300 18.650 L82.350 18.701 L83.400 18.754 L84.450 18.808 L85.500 18.865 L86.550 18.923 L87.600 18.983 L88.650 19.046 L89.700 19.110 L90.750 19.176 L91.800 19.243 L92.850 19.313 L93.900 19.385 L94.950 19.458 L96.000 19.533 L97.050 19.610 L98.100 19.690 L99.150 19.770 L100.200 19.853 L101.250 19.938 L102.300 20.024 L103.350 20.112 L104.400 20.202 L105.450 20.294 L106.500 20.388 L107.550 20.484 L108.600 20.581 L109.650 20.680 L110.700 20.781 L111.750 20.884 L112.800 20.989 L113.850 21.095 L114.900 21.204 L115.950 21.314 L117.000 21.425 L118.050 21.539 L119.100 21.654 L120.150 21.772 L121.200 21.890 L122.250 22.011 L123.300 22.134 L124.350 22.258 L125.400 22.384 L126.450 22.511 L127.500 22.641 L128.550 22.772 L129.600 22.905 L130.650 23.039 L131.700 23.176 L132.750 23.314 L133.800 23.453 L134.850 23.595 L135.900 23.738 L136.950 23.882 L138.000 24.029 L139.050 24.177 L140.100 24.327 L141.150 24.478 L142.200 24.631 L143.250 24.786 L144.300 24.942 L145.350 25.100 L146.400 25.260 L147.450 25.421 L148.500 25.584 L149.550 25.748 L150.600 25.914 L151.650 26.082 L152.700 26.251 L153.750 26.422 L154.800 26.594 L155.850 26.768 L156.900 26.944 L157.950 27.121 L159.000 27.299 L160.050 27.479 L161.100 27.661 L162.150 27.844 L163.200 28.028 L164.250 28.215 L165.300 28.402 L166.350 28.591 L167.400 28.782 L168.450 28.974 L169.500 29.167 L170.550 29.362 L171.600 29.558 L172.650 29.756 L173.700 29.955 L174.750 30.156 L175.800 30.358 L176.850 30.562 L177.900 30.766 L178.950 30.973 L180.000 31.180 L181.050 31.389 L182.100 31.599 L183.150 31.811 L184.200 32.024 L185.250 32.238 L186.300 32.454 L187.350 32.671 L188.400 32.889 L189.450 33.109 L190.500 33.329 L191.550 33.552 L192.600 33.775 L193.650 33.999 L194.700 34.225 L195.750 34.452 L196.800 34.681 L197.850 34.910 L198.900 35.141 L199.950 35.373 L201.000 35.606 L202.050 35.840 L203.100 36.075 L204.150 36.312 L205.200 36.550 L206.250 36.789 L207.300 37.028 L208.350 37.270 L209.400 37.512 L210.450 37.755 L211.500 37.999 L212.550 38.245 L213.600 38.491 L214.650 38.739 L215.700 38.987 L216.750 39.237 L217.800 39.488 L218.850 39.739 L219.900 39.992 L220.950 40.245 L222.000 40.500 L223.050 40.756 L224.100 41.012 L225.150 41.269 L226.200 41.528 L227.250 41.787 L228.300 42.047 L229.350 42.308 L230.400 42.570 L231.450 42.833 L232.500 43.097 L233.550 43.362 L234.600 43.627 L235.650 43.893 L236.700 44.160 L237.750 44.428 L238.800 44.697 L239.850 44.966 L240.900 45.237 L241.950 45.508 L243.000 45.779 L244.050 46.052 L245.100 46.325 L246.150 46.599 L247.200 46.873 L248.250 47.149 L249.300 47.425 L250.350 47.701 L251.400 47.979 L252.450 48.257 L253.500 48.535 L254.550 48.814 L255.600 49.094 L256.650 49.375 L257.700 49.656 L258.750 49.937 L259.800 50.219 L260.850 50.502 L261.900 50.785 L262.950 51.069 L264.000 51.353 L265.050 51.638 L266.100 51.923 L267.150 52.209 L268.200 52.495 L269.250 52.782 L270.300 53.069 L271.350 53.356 L272.400 53.644 L273.450 53.932 L274.500 54.221 L275.550 54.510 L276.600 54.799 L277.650 55.089 L278.700 55.379 L279.750 55.670 L280.800 55.960 L281.850 56.251 L282.900 56.543 L283.950 56.834 L285.000 57.126 L286.050 57.418 L287.100 57.711 L288.150 58.003 L289.200 58.296 L290.250 58.589 L291.300 58.882 L292.350 59.176 L293.400 59.469 L294.450 59.763 L295.500 60.057 L296.550 60.351 L297.600 60.645 L298.650 60.939 L299.700 61.233 L300.750 61.528 L301.800 61.822 L302.850 62.116 L303.900 62.411 L304.950 62.705 L306.000 63.000\" stroke=\"#61c9d2\" fill=\"none\" stroke-width=\"2.5\"/><path d=\"M54 90L306 90\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M54 90L54 143\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M54 90L302 141\" stroke=\"#e9b55e\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"306\" cy=\"142\" r=\"4\" fill=\"none\" stroke=\"#e9b55e\" stroke-width=\"2\"/><text x=\"23\" y=\"93\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"24\" y=\"143\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−π/2</text><text x=\"104\" y=\"138\" text-anchor=\"middle\" fill=\"#e9b55e\" style=\"font-size:18px\">相位</text><path d=\"M54 143L54 147\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"54\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><path d=\"M180 143L180 147\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"180\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">π/2</text><path d=\"M306 143L306 147\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"306\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">π</text>"
+    },
+    "pe06-gap": {
+      "caption": "左图的虚线表示磁通跨越气隙后回到磁芯，隙长已夸大。右图按主例的储能比例分段，磁芯和气隙分别占一成与九成。",
+      "body": "<path d=\"M144 57V24H34V148H144V94\" stroke=\"#627b93\" stroke-width=\"25\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M144 57V24H34V148H144V94\" stroke=\"#dbe7f3\" stroke-width=\"21\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M144 94V57\" stroke=\"#a33d12\" stroke-width=\"21\" fill=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M144 94V57\" stroke=\"#ffebcc\" stroke-width=\"18\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M144 24V148H34V24H144\" stroke=\"#1659a2\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M93 18L102 24L93 30M138 72L144 81L150 72\" stroke=\"#1659a2\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 54L55 60V68L14 62V70L55 77V85L14 78V86L55 93V101L14 94V102L55 109V119\" stroke=\"#06695b\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"86\" y=\"65\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">磁通</text><text x=\"84\" y=\"106\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#06695b\">绕组</text><path d=\"M157 74L180 54\" stroke=\"#a33d12\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"205\" y=\"51\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">气隙</text><path d=\"M258 23H305V143H258Z\" stroke=\"#a33d12\" stroke-width=\"1\" fill=\"#ffebcc\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M258 23H305V35H258Z\" stroke=\"#1659a2\" stroke-width=\"1\" fill=\"#c6def9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"208\" y=\"26\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">磁芯</text><path d=\"M233 26L258 29\" stroke=\"#1659a2\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"282\" y=\"94\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">90%</text><text x=\"281\" y=\"167\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">储能占比</text>"
+    },
+    "pe06-loop": {
+      "caption": "示意一条局部动态磁滞回线。沿下支向右上方磁化，沿上支返回。横纵坐标以回线中心为原点，平移不改变阴影面积。图形不代表具体材料数据。",
+      "body": "<path d=\"M24 89H305M297 84L305 89L297 94M158 154V12M152 20L158 12L164 20\" stroke=\"#627b93\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M46 143C145 143 132 35 270 35C164 35 191 143 46 143Z\" stroke=\"#1659a2\" stroke-width=\"2.5\" fill=\"#cbe8f5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M177 73L187 72L185 82M138 107L128 108L130 98\" stroke=\"#1659a2\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"77\" y=\"23\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">磁密增量</text><text x=\"78\" y=\"45\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">(T)</text><text x=\"254\" y=\"141\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">场强增量</text><text x=\"254\" y=\"163\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">(A/m)</text><text x=\"246\" y=\"67\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">磁化</text><text x=\"77\" y=\"118\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">退磁</text>"
+    },
+    "pe06-heat": {
+      "caption": "蓝色和橙色热流分别流经各自的局部热阻，在公共节点合流。绿色路径承担两处发热的总和，图中热阻单位均为 K/W。",
+      "body": "<text x=\"79\" y=\"20\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">组件 0.13 W</text><text x=\"250\" y=\"20\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">邻源 0.37 W</text><path d=\"M79 29V40H66V70H92V40H79M79 70V85H165\" stroke=\"#1659a2\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M250 29V40H237V70H263V40H250M250 70V85H165\" stroke=\"#a33d12\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M112 79L121 85L112 91\" stroke=\"#1659a2\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M217 79L208 85L217 91\" stroke=\"#a33d12\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"42\" y=\"61\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">20</text><text x=\"287\" y=\"61\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">10</text><path d=\"M165 85V103H153V132H177V103H165M165 132V149M159 142L165 149L171 142\" stroke=\"#06695b\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M165 85h0.1\" stroke=\"#06695b\" stroke-width=\"8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"95\" y=\"114\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#06695b\">公共节点</text><path d=\"M131 100L158 89\" stroke=\"#06695b\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"199\" y=\"124\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#06695b\">12</text><text x=\"165\" y=\"170\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">环境 25 °C</text>"
+    },
+    "pe06-ring": {
+      "caption": "以 3 V 平台为零偏差。蓝虚线表示无损回路，橙实线表示原串联回路含 4 Ω 电阻。两条曲线初始电流相同，尚未并接吸收支路。",
+      "body": "<path d=\"M49 41H313M49 149H313M181 41V149M313 41V149\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M49 34V151M49 95H316\" stroke=\"#627b93\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M49.0 95.00L50.1 92.17L51.2 89.36L52.3 86.55L53.4 83.77L54.5 81.02L55.6 78.31L56.7 75.65L57.8 73.04L58.9 70.48L60.0 68.00L61.1 65.59L62.2 63.26L63.3 61.02L64.4 58.87L65.5 56.82L66.6 54.87L67.7 53.03L68.8 51.31L69.9 49.71L71.0 48.23L72.1 46.89L73.2 45.67L74.3 44.59L75.4 43.64L76.5 42.84L77.6 42.18L78.7 41.66L79.8 41.30L80.9 41.07L82.0 41.00L83.1 41.07L84.2 41.30L85.3 41.66L86.4 42.18L87.5 42.84L88.6 43.64L89.7 44.59L90.8 45.67L91.9 46.89L93.0 48.23L94.1 49.71L95.2 51.31L96.3 53.03L97.4 54.87L98.5 56.82L99.6 58.87L100.7 61.02L101.8 63.26L102.9 65.59L104.0 68.00L105.1 70.48L106.2 73.04L107.3 75.65L108.4 78.31L109.5 81.02L110.6 83.77L111.7 86.55L112.8 89.36L113.9 92.17L115.0 95.00L116.1 97.83L117.2 100.64L118.3 103.45L119.4 106.23L120.5 108.98L121.6 111.69L122.7 114.35L123.8 116.96L124.9 119.52L126.0 122.00L127.1 124.41L128.2 126.74L129.3 128.98L130.4 131.13L131.5 133.18L132.6 135.13L133.7 136.97L134.8 138.69L135.9 140.29L137.0 141.77L138.1 143.11L139.2 144.33L140.3 145.41L141.4 146.36L142.5 147.16L143.6 147.82L144.7 148.34L145.8 148.70L146.9 148.93L148.0 149.00L149.1 148.93L150.2 148.70L151.3 148.34L152.4 147.82L153.5 147.16L154.6 146.36L155.7 145.41L156.8 144.33L157.9 143.11L159.0 141.77L160.1 140.29L161.2 138.69L162.3 136.97L163.4 135.13L164.5 133.18L165.6 131.13L166.7 128.98L167.8 126.74L168.9 124.41L170.0 122.00L171.1 119.52L172.2 116.96L173.3 114.35L174.4 111.69L175.5 108.98L176.6 106.23L177.7 103.45L178.8 100.64L179.9 97.83L181.0 95.00L182.1 92.17L183.2 89.36L184.3 86.55L185.4 83.77L186.5 81.02L187.6 78.31L188.7 75.65L189.8 73.04L190.9 70.48L192.0 68.00L193.1 65.59L194.2 63.26L195.3 61.02L196.4 58.87L197.5 56.82L198.6 54.87L199.7 53.03L200.8 51.31L201.9 49.71L203.0 48.23L204.1 46.89L205.2 45.67L206.3 44.59L207.4 43.64L208.5 42.84L209.6 42.18L210.7 41.66L211.8 41.30L212.9 41.07L214.0 41.00L215.1 41.07L216.2 41.30L217.3 41.66L218.4 42.18L219.5 42.84L220.6 43.64L221.7 44.59L222.8 45.67L223.9 46.89L225.0 48.23L226.1 49.71L227.2 51.31L228.3 53.03L229.4 54.87L230.5 56.82L231.6 58.87L232.7 61.02L233.8 63.26L234.9 65.59L236.0 68.00L237.1 70.48L238.2 73.04L239.3 75.65L240.4 78.31L241.5 81.02L242.6 83.77L243.7 86.55L244.8 89.36L245.9 92.17L247.0 95.00L248.1 97.83L249.2 100.64L250.3 103.45L251.4 106.23L252.5 108.98L253.6 111.69L254.7 114.35L255.8 116.96L256.9 119.52L258.0 122.00L259.1 124.41L260.2 126.74L261.3 128.98L262.4 131.13L263.5 133.18L264.6 135.13L265.7 136.97L266.8 138.69L267.9 140.29L269.0 141.77L270.1 143.11L271.2 144.33L272.3 145.41L273.4 146.36L274.5 147.16L275.6 147.82L276.7 148.34L277.8 148.70L278.9 148.93L280.0 149.00L281.1 148.93L282.2 148.70L283.3 148.34L284.4 147.82L285.5 147.16L286.6 146.36L287.7 145.41L288.8 144.33L289.9 143.11L291.0 141.77L292.1 140.29L293.2 138.69L294.3 136.97L295.4 135.13L296.5 133.18L297.6 131.13L298.7 128.98L299.8 126.74L300.9 124.41L302.0 122.00L303.1 119.52L304.2 116.96L305.3 114.35L306.4 111.69L307.5 108.98L308.6 106.23L309.7 103.45L310.8 100.64L311.9 97.83L313.0 95.00\" stroke=\"#1659a2\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M49.0 95.00L50.1 92.20L51.2 89.47L52.3 86.81L53.4 84.23L54.5 81.73L55.6 79.32L56.7 77.00L57.8 74.78L58.9 72.66L60.0 70.64L61.1 68.73L62.2 66.93L63.3 65.25L64.4 63.68L65.5 62.23L66.6 60.89L67.7 59.68L68.8 58.59L69.9 57.62L71.0 56.77L72.1 56.04L73.2 55.44L74.3 54.95L75.4 54.58L76.5 54.33L77.6 54.20L78.7 54.17L79.8 54.26L80.9 54.46L82.0 54.77L83.1 55.17L84.2 55.68L85.3 56.28L86.4 56.98L87.5 57.76L88.6 58.63L89.7 59.58L90.8 60.60L91.9 61.70L93.0 62.87L94.1 64.09L95.2 65.38L96.3 66.72L97.4 68.11L98.5 69.54L99.6 71.02L100.7 72.52L101.8 74.06L102.9 75.62L104.0 77.20L105.1 78.80L106.2 80.41L107.3 82.02L108.4 83.64L109.5 85.25L110.6 86.86L111.7 88.46L112.8 90.04L113.9 91.60L115.0 93.13L116.1 94.65L117.2 96.13L118.3 97.57L119.4 98.98L120.5 100.35L121.6 101.68L122.7 102.96L123.8 104.19L124.9 105.38L126.0 106.51L127.1 107.58L128.2 108.60L129.3 109.56L130.4 110.46L131.5 111.30L132.6 112.08L133.7 112.80L134.8 113.45L135.9 114.04L137.0 114.57L138.1 115.03L139.2 115.43L140.3 115.76L141.4 116.04L142.5 116.24L143.6 116.39L144.7 116.48L145.8 116.50L146.9 116.47L148.0 116.38L149.1 116.23L150.2 116.03L151.3 115.78L152.4 115.47L153.5 115.12L154.6 114.71L155.7 114.27L156.8 113.78L157.9 113.25L159.0 112.68L160.1 112.07L161.2 111.43L162.3 110.76L163.4 110.06L164.5 109.34L165.6 108.59L166.7 107.82L167.8 107.03L168.9 106.22L170.0 105.40L171.1 104.57L172.2 103.73L173.3 102.88L174.4 102.04L175.5 101.18L176.6 100.33L177.7 99.49L178.8 98.64L179.9 97.81L181.0 96.99L182.1 96.17L183.2 95.37L184.3 94.59L185.4 93.82L186.5 93.08L187.6 92.35L188.7 91.65L189.8 90.97L190.9 90.31L192.0 89.68L193.1 89.08L194.2 88.51L195.3 87.96L196.4 87.45L197.5 86.97L198.6 86.52L199.7 86.10L200.8 85.71L201.9 85.36L203.0 85.04L204.1 84.76L205.2 84.51L206.3 84.29L207.4 84.10L208.5 83.95L209.6 83.84L210.7 83.75L211.8 83.70L212.9 83.68L214.0 83.69L215.1 83.73L216.2 83.80L217.3 83.90L218.4 84.02L219.5 84.18L220.6 84.36L221.7 84.57L222.8 84.80L223.9 85.05L225.0 85.32L226.1 85.62L227.2 85.93L228.3 86.27L229.4 86.61L230.5 86.98L231.6 87.36L232.7 87.75L233.8 88.15L234.9 88.57L236.0 88.99L237.1 89.42L238.2 89.86L239.3 90.30L240.4 90.74L241.5 91.19L242.6 91.64L243.7 92.09L244.8 92.53L245.9 92.98L247.0 93.42L248.1 93.85L249.2 94.28L250.3 94.70L251.4 95.12L252.5 95.52L253.6 95.92L254.7 96.31L255.8 96.68L256.9 97.04L258.0 97.39L259.1 97.72L260.2 98.04L261.3 98.35L262.4 98.64L263.5 98.91L264.6 99.17L265.7 99.41L266.8 99.64L267.9 99.84L269.0 100.03L270.1 100.21L271.2 100.36L272.3 100.50L273.4 100.62L274.5 100.72L275.6 100.80L276.7 100.87L277.8 100.92L278.9 100.95L280.0 100.96L281.1 100.96L282.2 100.94L283.3 100.91L284.4 100.86L285.5 100.80L286.6 100.72L287.7 100.63L288.8 100.52L289.9 100.40L291.0 100.27L292.1 100.13L293.2 99.98L294.3 99.82L295.4 99.64L296.5 99.46L297.6 99.27L298.7 99.07L299.8 98.87L300.9 98.66L302.0 98.44L303.1 98.22L304.2 97.99L305.3 97.76L306.4 97.53L307.5 97.30L308.6 97.06L309.7 96.83L310.8 96.59L311.9 96.36L313.0 96.12\" stroke=\"#a33d12\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"20\" y=\"47\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">+2</text><text x=\"26\" y=\"101\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">0</text><text x=\"20\" y=\"155\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">−2</text><text x=\"49\" y=\"169\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">0</text><text x=\"181\" y=\"169\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">1</text><text x=\"313\" y=\"169\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">2</text><text x=\"68\" y=\"22\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">偏差 (V)</text><text x=\"232\" y=\"22\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#203c57\">时间 / 无损周期</text>"
+    },
+    "pe06-modes": {
+      "caption": "两根线的参考方向都向右。蓝色差模在两线间闭合，橙色共模的两股电流同向，虚线表示它们经参考体返回。箭头只表示方向。",
+      "body": "<text x=\"39\" y=\"44\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">差模</text><path d=\"M86 17H302V61H86ZM170 11L181 17L170 23M206 55L195 61L206 67\" stroke=\"#1659a2\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"194\" y=\"46\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">两线往返</text><path d=\"M12 80H318\" stroke=\"#c5d3e2\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"39\" y=\"118\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">共模</text><path d=\"M86 95H302V127H86ZM173 89L184 95L173 101M173 121L184 127L173 133\" stroke=\"#a33d12\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M302 127V159H86V127\" stroke=\"#a33d12\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"6 5\"/><path d=\"M207 153L196 159L207 165\" stroke=\"#a33d12\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"44\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">参考体</text>"
     }
   }
 };
