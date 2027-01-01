@@ -331,6 +331,48 @@ window.ATLAS_FOCUS = {
           "mistake": "白噪声理论上的“白”不要求均匀幅值分布。连续时间理想无限带宽白噪声不是普通有限点方差过程。"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-events",
+      "chapterTitle": "样本空间、事件与概率",
+      "intro": "从随机试验、样本空间与事件族出发，建立后续概率公理、条件概率与独立性的集合语言。",
+      "lessons": [
+        {
+          "id": "probability-events-sample-space",
+          "title": "样本空间与事件",
+          "english": "Sample space and events",
+          "number": "01.01",
+          "definition": "在相同条件下可重复进行、事先已知全部可能结果但无法确知单次具体结果的过程，称为**随机试验**（Random experiment）。试验的每一个不可再分的基本结果称为**样本点**（Sample point），通常记作 \\(\\omega\\)；所有可能样本点构成的集合称为**样本空间**（Sample space），记作 \\(\\Omega\\)。在幂集 \\(2^\\Omega\\) 中选定作为可测对象的子集族称为**事件族**（Event family）\\(\\mathcal{F}\\)，其中每一个成员 \\(A \\in \\mathcal{F}\\) 称为**事件**（Event）。当实际结果 \\(\\omega \\in A\\) 时，称事件 \\(A\\) 发生。",
+          "formula": "\\[\\omega \\in \\Omega,\\quad A \\in \\mathcal{F} \\subseteq 2^\\Omega\\]\\[A^c = \\Omega \\setminus A,\\quad A \\setminus B = A \\cap B^c\\]\\[(A \\cup B)^c = A^c \\cap B^c,\\quad (A \\cap B)^c = A^c \\cup B^c\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "模型构造与样本空间粒度",
+              "body": "工程建模中构造样本空间 \\(\\Omega\\) 须满足两项要求：完备性与互斥性（单次试验必有且仅有一个样本点发生），以及粒度适中（区分待分析状态，略去无关细节）。例如观测单路数字信号的一次判决，可取 \\(\\Omega = \\{0,1\\}\\)；若关注连续三拍的传输序列，则需取长度为 \\(3\\) 的比特序列集合 \\(\\{0,1\\}^3\\)。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "事件族、基本事件与集合运算",
+              "body": "一般情形下事件须满足 \\(A \\in \\mathcal{F}\\)，而非任意子集；在有限或可数无限模型中，通常可直接取全幂集 \\(\\mathcal{F} = 2^\\Omega\\)。当单点集 \\(\\{\\omega\\} \\in \\mathcal{F}\\)（即单点可测）时，称 \\(\\{\\omega\\}\\) 为**基本事件**（Elementary event），需注意区分元素 \\(\\omega\\) 与集合 \\(\\{\\omega\\}\\)。两个极端事件分别是**必然事件**（Certain event，即全集 \\(\\Omega\\)，每次试验必发生）与**不可能事件**（Impossible event，即空集 \\(\\emptyset\\)，永不发生）。对于 \\(A, B \\in \\mathcal{F}\\)，集合运算对应事件关系：**包含**（Inclusion）\\(A \\subseteq B\\) 表示 \\(A\\) 发生必导致 \\(B\\) 发生（\\(A = B\\) 当且仅当 \\(A \\subseteq B\\) 且 \\(B \\subseteq A\\)）；**并事件**（Union）\\(A \\cup B\\) 表示至少其一发生；**交事件**（Intersection）\\(A \\cap B\\) 表示同时发生；若 \\(A \\cap B = \\emptyset\\)，称二者**互斥**（Mutually exclusive，亦称不相交 disjoint）；**补事件**（Complement）\\(A^c\\) 表示 \\(A\\) 不发生；**差事件**（Difference）\\(A \\setminus B\\) 表示 \\(A\\) 发生而 \\(B\\) 不发生。上述并、交、补运算满足**德摩根律**（De Morgan's laws）。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "样本空间规模与事件可测性",
+              "body": "按元素数量，样本空间可分为三类：**有限样本空间**（Finite sample space，如固定位长帧的误码模式）、**可数无限样本空间**（Countably infinite sample space，如假设告警必现时，从第 \\(1\\) 拍起至首次告警的拍数 \\(\\mathbb{N}^+ = \\{1,2,3,\\dots\\}\\)），以及**不可数样本空间**（Uncountably infinite sample space，如连续区间 \\([0, V_{\\max}]\\) 上的节点电压测量值）。前两类统称离散样本空间，通常可令 \\(\\mathcal{F} = 2^\\Omega\\)。而在常见的连续模型中，并非所有子集都是所选事件族中的可测集合；通常在 \\(2^\\Omega\\) 中选取包含 \\(\\Omega\\) 且对补运算与可数并封闭的事件族，即 **σ-代数**（\\(\\sigma\\)-algebra），构成可测空间 \\((\\Omega, \\mathcal{F})\\) 以满足**可测性**（Measurability）要求。概率公理与具体概率赋值规则在后续小节（目录 01.02）中定义。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某电路板含主路 \\(V_1\\) 与辅路 \\(V_2\\) 两路稳压电源。单次上电自检中，两路均可能上报状态码 P（正常）、W（告警）或 F（故障），模型允许两路状态的全部 \\(9\\) 种有序对组合 \\((s_1, s_2)\\)，其中 \\(s_1, s_2 \\in \\{P, W, F\\}\\)，并取事件族 \\(\\mathcal{F} = 2^\\Omega\\)。定义三个事件：\\(A\\) 表示至少一路出现故障，\\(B\\) 表示主路处于非正常状态，\\(C\\) 表示两路均正常。试写出 \\(\\Omega\\)、\\(A\\)、\\(B\\) 与 \\(C\\)，求 \\(A \\cap B\\)、\\(A \\cup B\\)、\\((A \\cup B)^c\\) 与 \\(A \\setminus B\\)；验证德摩根律 \\((A \\cup B)^c = A^c \\cap B^c\\)；判断 \\(A\\) 与 \\(B\\)、\\(C\\) 与 \\(A\\) 是否互斥，并说明 \\(C\\) 与 \\((A \\cup B)^c\\) 的包含关系。",
+              "solution": "有序对共有 \\(3 \\times 3 = 9\\) 种（模型未对两路作任何概率独立假定，所有组合均保留在样本空间内）：\\[\\begin{aligned}\\Omega &= \\{(P,P),(P,W),(P,F),(W,P),(W,W),\\\\ &\\quad (W,F),(F,P),(F,W),(F,F)\\},\\end{aligned}\\] \\[A = \\{(P,F),(W,F),(F,P),(F,W),(F,F)\\},\\] \\[B = \\{(W,P),(W,W),(W,F),(F,P),(F,W),(F,F)\\},\\] \\[C = \\{(P,P)\\}.\\] 复合事件运算结果为：\\[A \\cap B = \\{(W,F),(F,P),(F,W),(F,F)\\},\\] \\[\\begin{aligned}A \\cup B &= \\{(P,F),(W,P),(W,W),(W,F),\\\\ &\\quad (F,P),(F,W),(F,F)\\},\\end{aligned}\\] \\[(A \\cup B)^c = \\{(P,P),(P,W)\\},\\qquad A \\setminus B = A \\cap B^c = \\{(P,F)\\}.\\] 德摩根律验证：因 \\(A^c = \\{(P,P),(P,W),(W,P),(W,W)\\}\\)、\\(B^c = \\{(P,P),(P,W),(P,F)\\}\\)，故 \\[A^c \\cap B^c = \\{(P,P),(P,W)\\} = (A \\cup B)^c,\\] 与上式一致。互斥性与包含关系：\\(A \\cap B \\neq \\emptyset\\)（含 \\(4\\) 个样本点），故 \\(A\\) 与 \\(B\\) 不互斥；\\(A \\cap C = \\emptyset\\)，故 \\(C\\) 与 \\(A\\) 互斥。此外 \\(C \\subseteq (A \\cup B)^c\\)，但 \\((P,W) \\in (A \\cup B)^c \\setminus C\\)，故二者不等（无故障且主路正常时，辅路仍可能处于告警态）。若仅需判定是否全正常，可归并为二点空间 {全正常, 非全正常}；若需区分主、辅路各自的正常、告警与故障三种状态，则保留上述 \\(9\\) 种组合。"
+            }
+          ],
+          "example": "某电路板含主路 \\(V_1\\) 与辅路 \\(V_2\\) 两路稳压电源。单次上电自检中，两路均可能上报状态码 P（正常）、W（告警）或 F（故障），模型允许两路状态的全部 \\(9\\) 种有序对组合 \\((s_1, s_2)\\)，其中 \\(s_1, s_2 \\in \\{P, W, F\\}\\)，并取事件族 \\(\\mathcal{F} = 2^\\Omega\\)。定义三个事件：\\(A\\) 表示至少一路出现故障，\\(B\\) 表示主路处于非正常状态，\\(C\\) 表示两路均正常。试写出 \\(\\Omega\\)、\\(A\\)、\\(B\\) 与 \\(C\\)，求 \\(A \\cap B\\)、\\(A \\cup B\\)、\\((A \\cup B)^c\\) 与 \\(A \\setminus B\\)；验证德摩根律 \\((A \\cup B)^c = A^c \\cap B^c\\)；判断 \\(A\\) 与 \\(B\\)、\\(C\\) 与 \\(A\\) 是否互斥，并说明 \\(C\\) 与 \\((A \\cup B)^c\\) 的包含关系。",
+          "mistake": "不要混淆样本点 \\(\\omega\\)（集合元素）与基本事件 \\(\\{\\omega\\}\\)（含单一元素的事件，且须满足 \\(\\{\\omega\\} \\in \\mathcal{F}\\)）；在一般可测空间中也不能默认 \\(\\Omega\\) 的每个子集都自动是事件。此外，集合上的“允许全部组合”仅描述样本空间的范围，不代表不同分量的状态相互独立——独立性须在后续定义概率后另行判定。",
+          "diagram": "probability-sample-space-grid"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -345,6 +387,10 @@ window.ATLAS_FOCUS = {
     "os-sched-queues": {
       "caption": "教学 MLFQ 的两级规则：入队至高层；高层用尽 CPU 配额后降级；周期提升是可选防饥饿设计。",
       "body": "<rect class=\"box\" x=\"48\" y=\"12\" width=\"236\" height=\"44\" rx=\"8\"/><text x=\"166\" y=\"30\" text-anchor=\"middle\">高层 · RR</text><text x=\"166\" y=\"47\" text-anchor=\"middle\">新任务优先进入</text><rect class=\"box\" x=\"48\" y=\"112\" width=\"236\" height=\"44\" rx=\"8\"/><text x=\"166\" y=\"129\" text-anchor=\"middle\">低层 · RR / FCFS</text><text x=\"166\" y=\"146\" text-anchor=\"middle\">等待高级队列空闲</text><path class=\"accent\" d=\"M88 56V112M82 106l6 6 6-6\"/><path class=\"plot\" d=\"M242 112V56M236 62l6-6 6 6\"/><text x=\"98\" y=\"83\">配额尽</text><text x=\"166\" y=\"101\">可选提升</text>"
+    },
+    "probability-sample-space-grid": {
+      "caption": "双路电源自检的 3×3 样本空间 Ω（P：正常，W：告警，F：故障）。红框 A：至少一路故障（5 点）；蓝框 B：主路非正常（6 点）；绿虚线 C：两路均正常（1 点）。紫色为 A∩B（4 点），黄色为 A∖B（1 点），浅蓝为 B∖A（2 点），浅灰为 (A∪B)ᶜ（2 点）。C 是最后一分区的真子集。",
+      "body": "<title>双路稳压电源上电自检：样本空间与事件划分</title><rect x=\"1\" y=\"1\" width=\"328\" height=\"174\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#dce5ef\"/><text x=\"185\" y=\"15\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#1e293b\" >主路 V₁</text><text x=\"16\" y=\"96\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#334155\" transform=\"rotate(-90 16 96)\">辅路 V₂</text><text x=\"43\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >Ω</text><text x=\"102\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"43\" y=\"62\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"186\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"43\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"270\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><text x=\"43\" y=\"148\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><g stroke=\"#94a3b8\" stroke-width=\"1\"><rect x=\"60\" y=\"36\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"36\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"36\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"79\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"79\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"79\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"122\" width=\"84\" height=\"43\" fill=\"#fef3c7\"/><rect x=\"144\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"228\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/></g><rect x=\"60\" y=\"36\" width=\"252\" height=\"129\" fill=\"none\" stroke=\"#334155\" stroke-width=\"1.5\"/><rect x=\"147\" y=\"39\" width=\"162\" height=\"123\" rx=\"3\" fill=\"none\" stroke=\"#1d4ed8\" stroke-width=\"2.8\"/><path d=\"M 232 44 H 303 V 157 H 66 V 128 H 232 Z\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"2.8\" stroke-linejoin=\"round\"/><rect x=\"65\" y=\"41\" width=\"74\" height=\"33\" rx=\"3\" fill=\"none\" stroke=\"#15803d\" stroke-width=\"2.6\" stroke-dasharray=\"5 3\"/><text x=\"102\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,P)</text><text x=\"186\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,P)</text><text x=\"270\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,P)</text><text x=\"102\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,W)</text><text x=\"186\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,W)</text><text x=\"270\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,W)</text><text x=\"102\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,F)</text><text x=\"186\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(W,F)</text><text x=\"270\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,F)</text>"
     }
   }
 };
