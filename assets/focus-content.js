@@ -4428,6 +4428,163 @@ window.ATLAS_FOCUS = {
           "mistake": "正交或酉矩阵必须为方阵才能据单侧正交关系推出双侧逆；矩形薄 QR 的 Q 不应直接称为酉矩阵。"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "linear-algebra-eigenstructure",
+      "chapterTitle": "特征值、特征方向与二次型",
+      "intro": "由特征向量基引出一般相似对角化，对称或 Hermitian 谱分解则增加了标准正交结构。随后通过特征值符号判定正定性，并用主轴坐标理解二次型和协方差椭圆。",
+      "lessons": [
+        {
+          "id": "linear-algebra-eigenstructure-diagonalization",
+          "title": "相似变换与对角化",
+          "english": "Similarity and diagonalization",
+          "number": "04.02",
+          "definition": "两个同阶方阵 A 与 B 若满足 \\(B=P^{-1}AP\\)，其中 P 可逆，则称为**相似矩阵**（Similar matrices）。这表示同一线性映射在不同基下的矩阵。若能选取一个由特征向量组成的基，使 B 成为对角矩阵，则称 A 在所指定数域上可**对角化**（Diagonalizable）。",
+          "formula": "\\[AP=P\\Lambda\\]\\[P^{-1}AP=\\Lambda,\\quad A=P\\Lambda P^{-1}.\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "选特征向量作为新坐标轴",
+              "body": "沿用第 02 章换基公式。若 n 阶矩阵存在 n 个线性无关的特征向量 \\(v_1,\\ldots,v_n\\)，将它们作为 P 的列，同时按同一顺序将特征值置于对角阵 \\(\\Lambda\\)，则 \\(AP=P\\Lambda\\)。P 可逆，故得到对角化公式。反过来，若 \\(P^{-1}AP=\\Lambda\\) 且 P 可逆，则每个 P 的列都是对应的特征向量，并组成一组基。一般相似变换中的 P 不需要是正交或酉矩阵；后续谱定理针对更特殊的矩阵。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "重根与特征空间维数",
+              "body": "特征值在特征多项式中的根重数称为**代数重数**（Algebraic multiplicity），其特征空间 \\(\\ker(A-\\lambda I)\\) 的维数称为**几何重数**（Geometric multiplicity）。对于某一已存在的特征值，几何重数至少为 1，且不超过代数重数。矩阵可对角化当且仅当特征多项式在所选数域完全分解为一次因子且每个特征值的两个重数相等（于是独立特征向量总数为 n）。n 个不同的特征值足以保证可对角化，但并非必要条件。矩阵 \\(\\operatorname{diag}(2,2,3)\\) 有重根，仍已有三条独立特征方向；\\(\\begin{bmatrix}2&1\\\\0&2\\end{bmatrix}\\) 的特征值 2 代数重数为 2，几何重数只有 1，不可对角化。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "矩阵幂与数域选择",
+              "body": "相似矩阵具有相同特征多项式，因为 \\(\\det(P^{-1}(A-\\lambda I)P)=\\det(A-\\lambda I)\\)。对已对角化的矩阵可快速求非负整数幂：\\[A^k=P\\Lambda^kP^{-1}.\\] 在新基下只需对各特征值取幂。不应假定任意实方阵都有实特征值。例如实平面旋转 90° 的矩阵特征值为 \\(\\pm\\mathrm j\\)，实数域中不可对角化，但复数域中有两个不同特征值，因而可对角化。所选数域必须在结论中明确。"
+            }
+          ],
+          "example": "求 \\(A=\\begin{bmatrix}2&2\\\\0&4\\end{bmatrix}\\) 的一个对角化，并写出非负整数 \\(k\\) 时的 \\(A^k\\)。",
+          "examples": [
+            {
+              "prompt": "求 \\(A=\\begin{bmatrix}2&2\\\\0&4\\end{bmatrix}\\) 的一个对角化，并写出非负整数 \\(k\\) 时的 \\(A^k\\)。",
+              "solution": "特征值为 2、4，对应特征向量可取 \\((1,0)^{\\mathsf T},(1,1)^{\\mathsf T}\\)。\\[P=\\begin{bmatrix}1&1\\\\0&1\\end{bmatrix},\\quad\\Lambda=\\begin{bmatrix}2&0\\\\0&4\\end{bmatrix}.\\] 于是 \\[A^k=\\begin{bmatrix}2^k&4^k-2^k\\\\0&4^k\\end{bmatrix}.\\] 例如 k=1 恢复原矩阵。"
+            },
+            {
+              "prompt": "对于 \\(B=\\begin{bmatrix}2&1\\\\0&2\\end{bmatrix}\\)，求唯一特征值的几何重数，判断是否可对角化。",
+              "solution": "特征多项式为 \\((2-\\lambda)^2\\)，代数重数为 2。求解 \\((B-2I)v=0\\) 得 v₂=0，特征空间由 \\((1,0)^{\\mathsf T}\\) 张成，几何重数为 1，因此不存在特征向量基。"
+            }
+          ],
+          "mistake": "可对角化需要足够多独立特征向量，不是只要特征值数值存在或重根可算出来即可。"
+        },
+        {
+          "id": "linear-algebra-eigenstructure-hermitian",
+          "title": "对称与 Hermitian 矩阵谱分解",
+          "english": "Spectral decomposition of symmetric and Hermitian matrices",
+          "number": "04.03",
+          "definition": "**谱定理**（Spectral theorem）给出一类重要方阵的精确对角化结构：任意实对称矩阵 \\(A=A^{\\mathsf T}\\) 均有实特征值和实标准正交特征向量基；任意复厄米矩阵 \\(A=A^{\\mathsf H}\\) 同样具有实特征值和复标准正交特征向量基。由这些特征向量构成正交或酉矩阵 Q，可写为谱分解。",
+          "formula": "\\[A=Q\\Lambda Q^{\\mathsf H}\\]\\[Q^{\\mathsf H}Q=QQ^{\\mathsf H}=I.\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "为什么特征值为实数",
+              "body": "若 \\(Av=\\lambda v\\)、\\(v\\ne0\\)，两边左乘 \\(v^{\\mathsf H}\\)，得到 \\(v^{\\mathsf H}Av=\\lambda\\|v\\|_2^2\\)。因为 A 为 Hermitian，标量 \\(v^{\\mathsf H}Av\\) 等于自身共轭，必为实数；而 \\(\\|v\\|_2^2>0\\)，所以 \\(\\lambda\\) 为实数。实对称情形为其特例。该性质不适用于任意方阵或仅具有实元素的矩阵。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "不同特征空间正交与重复特征值",
+              "body": "设 \\(Av_i=\\lambda_i v_i\\)、\\(Av_j=\\lambda_j v_j\\)。利用 Hermitian 性质及实特征值得 \\[\\begin{aligned}v_i^{\\mathsf H}Av_j&=\\lambda_jv_i^{\\mathsf H}v_j\\\\&=(Av_i)^{\\mathsf H}v_j\\\\&=\\lambda_iv_i^{\\mathsf H}v_j.\\end{aligned}\\] 当 \\(\\lambda_i\\ne\\lambda_j\\) 时必有 \\(v_i^{\\mathsf H}v_j=0\\)。相同特征值所属特征空间内可以有非正交特征向量，但在该空间内做正交化后仍是同一特征值的特征向量。谱定理进一步保证所有特征空间的正交直和覆盖整个空间；可从任选一个单位特征向量、证明其正交补在矩阵作用下不变，再在补空间递归得到。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "按正交方向展开线性映射",
+              "body": "谱分解亦可写成 \\[A=\\sum_{i=1}^{n}\\lambda_iq_iq_i^{\\mathsf H}.\\] 对任意输入 x，先以共轭转置 \\(Q^{\\mathsf H}x\\) 计算它在标准正交特征基下的坐标，再逐个乘实特征值后回到原坐标。重复特征值的特征向量选择可以不唯一；在同一特征空间内任取标准正交基都得到同一个 A。这里的逆矩阵是 \\(Q^{\\mathsf H}\\)，与一般对角化的 \\(P^{-1}\\) 区别在于 Q 的酉性。"
+            }
+          ],
+          "example": "判断 \\(H=\\begin{bmatrix}2&\\mathrm j\\\\-\\mathrm j&2\\end{bmatrix}\\) 是否 Hermitian，并求特征值和一组标准正交特征向量。",
+          "examples": [
+            {
+              "prompt": "判断 \\(H=\\begin{bmatrix}2&\\mathrm j\\\\-\\mathrm j&2\\end{bmatrix}\\) 是否 Hermitian，并求特征值和一组标准正交特征向量。",
+              "solution": "对角为实且非对角互为共轭，故为 Hermitian。\\(\\det(H-\\lambda I)=(2-\\lambda)^2-1\\)，特征值为 3、1。相应单位特征向量可取 \\((\\mathrm j,1)^{\\mathsf T}/\\sqrt2\\)、\\((-\\mathrm j,1)^{\\mathsf T}/\\sqrt2\\)。直接代入特征方程，并可验证两向量复内积为零。"
+            },
+            {
+              "prompt": "对矩阵 \\(A=2I_3\\)，能否选取任意标准正交基作为其一组特征向量？是否唯一？",
+              "solution": "所有非零向量均满足 Av=2v，所以任意标准正交基都可以作为特征向量基。谱分解的基不唯一，但对角矩阵的三个特征值均为 2，得到的 A 始终相同。"
+            }
+          ],
+          "mistake": "仅不同特征值的特征向量自动正交；重根特征空间可选择正交基，但并非任取的特征向量已彼此正交。"
+        },
+        {
+          "id": "linear-algebra-eigenstructure-positive",
+          "title": "正定性与半正定性",
+          "english": "Positive definiteness and semidefiniteness",
+          "number": "04.04",
+          "definition": "设 A 是实对称或复 Hermitian 方阵。若对任何非零 x，均有 \\(x^{\\mathsf H}Ax>0\\)，称 A **正定**（Positive definite, PD）；若对任意 x 均有 \\(x^{\\mathsf H}Ax\\geq0\\)，称 **半正定**（Positive semidefinite, PSD）。这里使用标准实或复内积，二次表达式为实数。",
+          "formula": "\\[A\\succ0\\Longleftrightarrow\\lambda_i>0\\ (\\forall i)\\]\\[A\\succeq0\\Longleftrightarrow\\lambda_i\\geq0\\ (\\forall i).\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "由谱分解判定方向上的正负性",
+              "body": "若 \\(A=Q\\Lambda Q^{\\mathsf H}\\)，换到标准正交特征基 \\(z=Q^{\\mathsf H}x\\)，则 \\[x^{\\mathsf H}Ax=\\sum_i\\lambda_i|z_i|^2.\\] 由于非零 x 必对应非零 z，如果全部特征值为正，该和严格大于零；若允许等号但特征值全部非负，则半正定。反过来，令 x 为某特征向量即可检查相应特征值的符号。若既有正也有负特征值，二次表达式可取正值或负值，称为不定（Indefinite）。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "从矩阵元素到主子式判据",
+              "body": "对于实对称或复 Hermitian 矩阵，Sylvester 判据说明正定等价于所有顺序主子式严格为正。顺序主子式是矩阵左上角连续 k 阶主子矩阵的行列式。半正定的对应一般判据则需要所有主子式均非负（任取相同的行、列索引，而非仅取左上角）。例如 \\(\\operatorname{diag}(0,-1)\\) 的顺序主子式均为 0，却不是半正定，因为沿第二个坐标轴得到负二次型。仅看对角元素为正或行列式为正，也不能代替完整正定判据。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "Gram 矩阵与协方差为何半正定",
+              "body": "任意复矩阵 B 的 \\(B^{\\mathsf H}B\\) 必为 Hermitian PSD，因为 \\(x^{\\mathsf H}B^{\\mathsf H}Bx=\\|Bx\\|_2^2\\geq0\\)。当 B 满列秩时，非零 x 不可能被 B 映为零，因此 Gram 矩阵进一步正定。同样，实随机向量的协方差矩阵 C 满足 \\(a^{\\mathsf T}Ca=\\operatorname{Var}(a^{\\mathsf T}X)\\geq0\\)（各分量二阶矩有限，详见概率论的协方差知识点）。PSD 允许存在零特征值，因此协方差矩阵可以奇异；正定矩阵则可逆。不能把每个 Gram 矩阵或协方差矩阵都默认可逆。"
+            }
+          ],
+          "example": "判断 \\(A=\\begin{bmatrix}1&2\\\\2&4\\end{bmatrix}\\) 的正定性，并找到非零的零二次型方向。",
+          "examples": [
+            {
+              "prompt": "判断 \\(A=\\begin{bmatrix}1&2\\\\2&4\\end{bmatrix}\\) 的正定性，并找到非零的零二次型方向。",
+              "solution": "对实向量 \\(x=(x_1,x_2)^{\\mathsf T}\\)，有 \\(x^{\\mathsf T}Ax=(x_1+2x_2)^2\\geq0\\)。取 \\(x=(-2,1)^{\\mathsf T}\\) 时该式为 0，故为 PSD 而非 PD。其特征值为 5 与 0。"
+            },
+            {
+              "prompt": "判断 \\(B=\\begin{bmatrix}1&2\\\\2&1\\end{bmatrix}\\) 是否正定或半正定。",
+              "solution": "特征值为 3、−1。沿 \\((1,-1)^{\\mathsf T}\\) 的二次型为 −2，沿 \\((1,1)^{\\mathsf T}\\) 的二次型为 6。因此 B 不定；尽管对角元素均为正，也不能推出 PSD 或 PD。"
+            }
+          ],
+          "mistake": "PSD 不等于每个元素非负，也不等于任意矩阵的所有特征值形式上非负；这里采用 Hermitian 矩阵的定义。"
+        },
+        {
+          "id": "linear-algebra-eigenstructure-quadratic",
+          "title": "二次型与主轴",
+          "english": "Quadratic forms and principal axes",
+          "number": "04.05",
+          "definition": "实向量的**二次型**（Quadratic form）是 \\(q(x)=x^{\\mathsf T}Ax\\) 这样的二次函数。在实数情形，任意方阵 A 的二次型只由其对称部分决定，因为反对称部分的二次型为零。以下采用对称 A；用其正交特征基可以消除交叉项，得到**主轴**（Principal axes）。复 Hermitian 情形相应为 \\(x^{\\mathsf H}Ax\\)。",
+          "formula": "\\[A_s=\\frac{A+A^{\\mathsf T}}2,\\quad q(x)=x^{\\mathsf T}A_sx\\]\\[z=Q^{\\mathsf T}x,\\quad q(x)=\\sum_i\\lambda_i z_i^2.\\]",
+          "sections": [
+            {
+              "number": "04.05.01",
+              "title": "将交叉项旋转到主轴坐标",
+              "body": "若 \\(A=Q\\Lambda Q^{\\mathsf T}\\)，令 \\(z=Q^{\\mathsf T}x\\)，二次型即各主轴坐标平方的加权和。在二维 PD 情形，等值线 \\(x^{\\mathsf T}Ax=c\\)（\\(c>0\\)）成为 \\(\\lambda_1z_1^2+\\lambda_2z_2^2=c\\) 的椭圆。沿第 i 条单位特征轴的半轴长为 \\(\\sqrt{c/\\lambda_i}\\)：特征值越大，沿该方向增长越快，所以固定等值线上的半轴越短。若存在零特征值，则对应方向可能不受约束；若特征值异号，等值线可能出现双曲线，不能一律画成椭圆。"
+            },
+            {
+              "number": "04.05.02",
+              "title": "协方差主轴与 Mahalanobis 椭圆",
+              "body": "概率论中的实协方差矩阵 C 若正定，均值为 \\(\\mu\\)，传统协方差椭圆可由**马氏距离**（Mahalanobis distance）的等值条件给出：\\[(x-\\mu)^{\\mathsf T}C^{-1}(x-\\mu)=c.\\] 设 \\(C=Q\\Lambda Q^{\\mathsf T}\\)，则 \\(C^{-1}=Q\\Lambda^{-1}Q^{\\mathsf T}\\)。因此在同一特征基中，半轴长度为 \\(\\sqrt{c\\lambda_i}\\)，较大的方差对应较长的轴。图示用同一矩阵作二次型系数与作协方差矩阵，比较这两种不同的椭圆。均值只改变椭圆中心，协方差确定其方向与相对伸长；当 C 奇异时不可直接写普通逆矩阵，需考虑有概率质量的低维子空间与相应距离定义。"
+            },
+            {
+              "number": "04.05.03",
+              "title": "几何等值线与概率区域的区别",
+              "body": "若随机向量为非退化联合高斯，联合密度的等值线由上述马氏距离平方确定，故其椭圆方向由 C 的特征向量决定（见概率论联合高斯章节）。但一般具有相同协方差的分布可以拥有不同的形状，协方差椭圆只刻画二阶结构，并不是通用的等概率密度线。即便在联合高斯模型中，某一给定 c 所包围的概率也取决于维数和 c；不可直接将单变量的一个标准差覆盖概率套到二维椭圆。此外，向量经矩阵 A 映射单位圆后产生的椭圆与二次型等值线不同：对 PD A，其半轴因子是特征值自身，而等值线半轴涉及平方根或其倒数。"
+            }
+          ],
+          "example": "令 \\(H=\\begin{bmatrix}4&2\\\\2&4\\end{bmatrix}\\)。求等值线 \\(x^{\\mathsf T}Hx=6\\) 的主轴方向与半轴长。",
+          "examples": [
+            {
+              "prompt": "令 \\(H=\\begin{bmatrix}4&2\\\\2&4\\end{bmatrix}\\)。求等值线 \\(x^{\\mathsf T}Hx=6\\) 的主轴方向与半轴长。",
+              "solution": "特征值为 6 与 2，相应单位特征向量 \\(q_1=(1,1)^{\\mathsf T}/\\sqrt2\\)、\\(q_2=(1,-1)^{\\mathsf T}/\\sqrt2\\)。新坐标下为 \\(6z_1^2+2z_2^2=6\\)。半轴在 \\(q_1\\) 方向为 1，在 \\(q_2\\) 方向为 \\(\\sqrt3\\)，较大特征值对应较短的二次型等值线半轴。"
+            },
+            {
+              "prompt": "若同一个矩阵 H 作为零均值随机向量的协方差矩阵 C，求马氏距离平方等于 1 的椭圆半轴。",
+              "solution": "协方差正定且特征值为 6、2。由于 \\(C^{-1}\\) 特征值为 1/6、1/2，等值式成为 \\(z_1^2/6+z_2^2/2=1\\)。半轴在 \\(q_1\\) 方向为 \\(\\sqrt6\\)，在 \\(q_2\\) 方向为 \\(\\sqrt2\\)。较大协方差特征值对应较长半轴，与上题直接使用 H 作二次型系数的方向关系相反。"
+            }
+          ],
+          "mistake": "单位圆的线性变换、二次型等值线与协方差椭圆的半轴缩放规则不同；正定性是椭圆公式成立的重要条件。",
+          "diagram": "eigen-quadratic-covariance-ellipses"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -4738,6 +4895,10 @@ window.ATLAS_FOCUS = {
     "orthogonality-qr-shapes": {
       "caption": "4×2 满列秩矩阵的薄 QR（上）使用 4×2 标准正交列矩阵 Q 和 2×2 三角 R；全 QR（下）扩展为 4×4 的 Qf，右因子 Rf 为 4×2，包含上部 R 与下部 2×2 零块。块的高度按行数、宽度按列数成比例。",
       "body": "<text x=\"37\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">A</text><text x=\"143\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">Q</text><text x=\"252\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">R</text><text x=\"82\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px\">=</text><text x=\"198\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px\">×</text><text x=\"37\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">A</text><text x=\"143\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">Qf</text><text x=\"252\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">Rf</text><text x=\"82\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">=</text><text x=\"198\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">×</text><rect x=\"16\" y=\"29\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#e1edf7\" stroke=\"#7195b4\"/><rect x=\"122\" y=\"29\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#d9eae8\" stroke=\"#729b91\"/><rect x=\"230\" y=\"29\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#edcc9c\" stroke=\"#b58c54\"/><rect x=\"16\" y=\"113\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#e1edf7\" stroke=\"#7195b4\"/><rect x=\"101\" y=\"113\" width=\"84\" height=\"48\" rx=\"3\" fill=\"#d9eae8\" stroke=\"#729b91\"/><rect x=\"230\" y=\"113\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#edcc9c\" stroke=\"#b58c54\"/><rect x=\"230\" y=\"137\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><text x=\"37\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"143\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"252\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">2×2</text><text x=\"37\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"143\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">4×4</text><text x=\"290\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px\">R</text><text x=\"290\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">0</text>"
+    },
+    "eigen-quadratic-covariance-ellipses": {
+      "caption": "同一矩阵 H 的特征值 6、2，蓝色主轴 q₁=(1,1)/√2，橙色 q₂=(1,−1)/√2。两图比例尺相同。左：xᵀHx=6，半轴长 1、√3，q₁ 较短。右：xᵀH⁻¹x=1，半轴长 √6、√2，q₁ 较长。二者是不同数学等值线；右图本身不声明某固定覆盖概率。",
+      "body": "<rect x=\"4\" y=\"6\" width=\"157\" height=\"164\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><rect x=\"169\" y=\"6\" width=\"157\" height=\"164\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><text x=\"82\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">直接二次型</text><text x=\"247\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">协方差椭圆</text><path d=\"M22 96H142M82 36V156\" fill=\"none\" stroke=\"#c3cdd5\" stroke-width=\"1\"/><path d=\"M37 141L127 51\" stroke=\"#367ca8\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><path d=\"M37 51L127 141\" stroke=\"#d88f45\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><text x=\"135\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">q₁</text><text x=\"135\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">q₂</text><path d=\"M187 96H307M247 36V156\" fill=\"none\" stroke=\"#c3cdd5\" stroke-width=\"1\"/><path d=\"M202 141L292 51\" stroke=\"#367ca8\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><path d=\"M202 51L292 141\" stroke=\"#d88f45\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><text x=\"300\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">q₁</text><text x=\"300\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">q₂</text><ellipse cx=\"82\" cy=\"96\" rx=\"24\" ry=\"41.56922\" transform=\"rotate(-45 82 96)\" fill=\"#a8cee4\" fill-opacity=\".26\" stroke=\"#386e97\" stroke-width=\"2.2\"/><ellipse cx=\"247\" cy=\"96\" rx=\"58.78775\" ry=\"33.94113\" transform=\"rotate(-45 247 96)\" fill=\"#a8cee4\" fill-opacity=\".26\" stroke=\"#386e97\" stroke-width=\"2.2\"/>"
     }
   }
 };
