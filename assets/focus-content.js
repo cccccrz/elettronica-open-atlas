@@ -9810,6 +9810,466 @@ window.ATLAS_FOCUS = {
           "output": "front A B C\nA 1/2 .. 1\nB empty\nC 0 .. 1/2\nD empty\nnominal B\nrobust 5 None\nrobust 11/2 D\nrobust 6 B\nrobust 9 C\nslope 3/5 1/2"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-representation",
+      "chapterTitle": "特征构造与尺度处理",
+      "intro": "本章围绕合成传感记录说明怎样选取有物理意义的特征，再通过严格的训练集尺度拟合和冗余分析建立可靠的工程学习表示。重点是特征的定义、可获得性与独立评价，而不是单纯增加特征数量。",
+      "lessons": [
+        {
+          "id": "feature-engineering-representation-features",
+          "title": "时域、频域和统计特征的工程选择",
+          "english": "Time-domain, frequency-domain and statistical features",
+          "number": "01.01",
+          "definition": "**特征构造**（Feature engineering）根据分析或预测目标，将原始信号、图像或结构化记录变换为具有工程含义的数值表示。特征不是原始信号的完整替代；压缩时保留哪些信息，取决于任务所关注的变化。",
+          "formula": "\\[\\boldsymbol z=\\Phi(\\boldsymbol x)\\]\\[\\mu=\\frac1N\\sum_{n=0}^{N-1}x[n]\\]\\[\\mathrm{RMS}=\\sqrt{\\frac1N\\sum_n x[n]^2}.\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "窗口、均值与波动幅度",
+              "body": "对于实值传感记录，先确定可用时间窗口、采样率与步长，通常将一个窗口映射为特征向量。在各窗口计算均值衡量直流或位置偏移；以分母N计算方差 \\(v=\\frac1N\\sum_n(x[n]-\\mu)^2\\) 衡量相对于均值的波动；**均方根**（Root mean square，RMS）衡量平方平均后的幅度。利用中心化后样本和为0，展开平方得到 \\[\\mathrm{RMS}^2=v+\\mu^2.\\] 该恒等式用的是分母N的窗口方差，不是分母N−1的无偏样本方差。峰峰值、峰均比等可用于分析突变或冲击，但对噪声和异常测量更敏感。RMS与均值保留同信号量纲，方差为量纲平方。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "频率信息与能量归一化",
+              "body": "相同的RMS并不保证相同的振荡规律。频谱特征包括峰值所在频点、频带均方贡献与频带功率比例等。对长度N实值记录、采样率 \\(f_s\\)，未经加窗的DFT频点间距为 \\(f_s/N\\)。若DFT采用前向无系数、反变换除以N的约定，则单侧每个频点的均方贡献为 \\[P_k=\\frac{a_k|X[k]|^2}{N^2}.\\] 其中DC与偶数长度的Nyquist点取 \\(a_k=1\\)，其他保留正频率格点取 \\(a_k=2\\) 以合并镜像贡献；这些 \\(P_k\\) 的和等于RMS²。该量是每个频点的均方贡献，不是按Hz计的PSD。采用其他窗、归一化或PSD估计应按相应方法处理增益、窗能量及频带积分，不能直接比较定义不同的数值。频谱泄漏、噪声、混叠或有限分辨率可使最大频点不等于真实物理频率，相关变换和采样理论见信号章节。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "按设备和任务选择特征",
+              "body": "状态监测中缓慢温漂可能更适合均值或低频特征，短暂机械冲击可能需要峰值或频带能量，异常振荡模式可能需要峰值频率。将不同采样率、记录长度、传感器增益产生的特征用于同一模型之前，须检查物理单位、频段以及窗口长度是否可比。预测未来状态时不能从未来数据计算当前特征，跨训练与测试分割的重叠窗口也可能伪造独立样本。特征越多不等于信息越充分；采集成本、计算预算、鲁棒性与可解释性同样重要。"
+            }
+          ],
+          "example": "两段四点实值记录 A=(2,−2,2,−2)，B=(2,2,−2,−2)，采样率12 Hz。比较均值、RMS和主要非DC频点。",
+          "examples": [
+            {
+              "prompt": "两段四点实值记录 A=(2,−2,2,−2)，B=(2,2,−2,−2)，采样率12 Hz。比较均值、RMS和主要非DC频点。",
+              "solution": "两段均值均为0、RMS均为2。DFT格点间距3 Hz；A的正负交替能量集中在Nyquist频点6 Hz，B的能量在正负3 Hz频点，合并后为单侧3 Hz。说明幅值特征相同但频率特征可区分。"
+            },
+            {
+              "prompt": "窗口 x=(1,3,5,7)，计算均值、分母N方差与RMS，说明RMS是否仅反映波动。",
+              "solution": "均值4，中心化后(−3,−1,1,3)，方差(9+1+1+9)/4=5。RMS²=(1+9+25+49)/4=21，RMS=\\(\\sqrt{21}\\)。其中均值平方为16，波动部分为5，因此RMS同时含偏移和波动。"
+            }
+          ],
+          "mistake": "比较频谱特征前明确采样率、窗、FFT约定和单/双侧定义；不能把均方贡献直接称为PSD。",
+          "diagram": "feature-window-comparison-new"
+        },
+        {
+          "id": "feature-engineering-representation-normalization",
+          "title": "中心化、标准化与数据泄漏",
+          "english": "Centering, standardization and data leakage",
+          "number": "01.02",
+          "definition": "**中心化**（Centering）减去特征的参考均值；**标准化**（Standardization）进一步按参考标准差缩放，使非恒定训练特征在本节约定下均值为0、方差为1。**数据泄漏**（Data leakage）是在建模过程中使用了实际预测时不可获得或不应参与模型选择的信息。",
+          "formula": "\\[\\mu_j=\\frac1{N_{\\rm tr}}\\sum_{i\\in\\mathrm{tr}}x_{ij}\\]\\[s_j^2=\\frac1{N_{\\rm tr}}\\sum_{i\\in\\mathrm{tr}}(x_{ij}-\\mu_j)^2\\]\\[z_{ij}=\\frac{x_{ij}-\\mu_j}{s_j}\\quad(s_j>0).\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "尺度差异与学习目标",
+              "body": "传感数据可能分别以伏特、赫兹、摄氏度表示，绝对数值尺度会影响欧氏距离、梯度变化和部分参数惩罚。标准化后用同一标准差尺度比较，能减轻某些模型被大尺度变量支配的情况，却不保证变量同等重要，也不消除变量之间的相关性、更不意味着分布变成高斯。Min-max缩放不同于标准化：根据训练极值 a、b 计算 \\((x-a)/(b-a)\\)，训练值落在[0,1]，新值可能超出。对于常量训练列，标准差为0，可选择删除或明确设尺度1，不能直接做除零操作；不能因此假定将来的数据仍然恒定。基于排序的常规树分裂对严格单调变换通常不敏感，但并非所有模型都适合忽略标度。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "划分数据后才能拟合尺度",
+              "body": "在训练数据上计算每列均值和标准差，将这两个参数作为训练产物保存到预处理流程；对验证、最终测试和生产样本统一应用冻结的参数。若先对全数据计算均值，再划分训练测试，则测试分布信息已经进入训练；无标签预处理依然可能泄漏数据。对交叉验证，每一折的均值、标准差、缺失填补统计、学得的特征选择和其他可学习变换都应由本折训练部分拟合，验证部分只变换和评价。部署前若按既定方案用训练与验证数据重拟合，应将整个流程重新拟合，并继续隔离最终测试集。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "冻结变换、分布变化与边界",
+              "body": "只要测试特征分布与训练不同，标准化后的测试均值可能不是0、方差也可能不是1；这不意味着变换错误，而可能是分布变化。若线上更新标准化参考，需要限制为预测时确实可获得的数据，并将更新策略纳入独立时间验证，不得回溯使用未来样本。对于物理阈值有意义的特征，应保留单位和换算参数，保证告警逻辑可追溯。对于稀疏特征，减去非零均值可能把隐含的零元素全部变成非零，造成存储开销，需结合模型选择处理方案。"
+            }
+          ],
+          "example": "训练值(1,3,5)，测试值9。按训练均值和分母N标准差求测试z值。",
+          "examples": [
+            {
+              "prompt": "训练值(1,3,5)，测试值9。按训练均值和分母N标准差求测试z值。",
+              "solution": "训练均值3，方差 \\((4+0+4)/3=8/3\\)，标准差 \\(\\sqrt{8/3}\\approx1.6330\\)，测试值 \\(z=6/\\sqrt{8/3}\\approx3.6742\\)。若把测试值用于重新估计均值，就是泄漏。"
+            },
+            {
+              "prompt": "训练特征一列恒为7，验证样本含9。采用尺度1的约定时，训练变换结果是多少，验证值是多少？",
+              "solution": "训练均值7、标准差0，明确用尺度1代替零；训练全部为0，验证值(9−7)/1=2。训练恒定并不证明新数据恒定，也不能宣称变换后的训练方差为1。"
+            }
+          ],
+          "mistake": "标准化只在训练数据拟合，测试数据不能参与；标准化不保证正态、独立或新数据均值0。",
+          "diagram": "feature-train-scaling-new"
+        },
+        {
+          "id": "feature-engineering-representation-selection",
+          "title": "特征选择与冗余评估",
+          "english": "Feature selection and redundancy assessment",
+          "number": "01.03",
+          "definition": "**特征选择**（Feature selection）从现有特征中选出子集，目标是在保持有效预测信息的同时减少冗余、噪声、测量与计算开销。它区别于生成新坐标的特征变换，例如PCA的主成分方向。",
+          "formula": "\\[r_{XY}=\\frac{\\mathrm{Cov}(X,Y)}{\\sigma_X\\sigma_Y}\\quad(\\sigma_X\\sigma_Y>0)\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "冗余特征与零相关的含义",
+              "body": "Pearson相关系数衡量线性关联，绝对值接近1可能提示两特征携带相似的线性变化，但相关并不自动证实它们在所有工况完全可替代，也不能推出因果。若一个特征是另一个的确定性线性变换且没有额外测量信息，从信息角度是冗余的。反过来，零相关只表明协方差为0，在一般分布下不蕴含独立或无法预测。图中 x 的对称采样使 x 与 x² 的线性相关为0，目标却完全由 x 决定。对于常量特征相关系数分母为0，不能直接报告为零相关。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "过滤、包装和嵌入方法",
+              "body": "过滤法依据单特征统计量或特征间关系预先选择，计算成本低，但可能遗漏非线性与组合关系。包装法比较不同特征子集训练后的验证表现，可能较昂贵且需防止反复选择造成过拟合；嵌入法在模型训练时形成选择，例如某些L1惩罚模型产生稀疏系数，具体结果取决于数据与模型。置换重要性在已训练模型上扰动指定特征并观察评价分数变化，可判断该模型在评价数据上的利用方式。相关特征相互替代时单列置换可能低估整体贡献；随机打乱也可能生成不自然组合，因此不能把数值当成普遍重要性或因果效应。若用于选择，应在独立测试之前的训练和验证流程中完成。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "组合效应与选择的验证",
+              "body": "有些目标依赖多个变量的组合，即使任何一个变量单独看与目标无关联也不能随意删除。例如两个独立等可能的二值输入为 \\(X_1,X_2\\)，目标Y为异或；只看任一输入不提供目标信息，而两个输入联合确定目标。实际选择先明确任务、成本与模型能力，再在各训练折内执行选择并根据验证表现比较；可报告不同划分下的稳定性以及减少特征后是否节省实际测量成本。最终用未参与选择的测试数据评价，分布变化或更换模型后需重新验证。"
+            }
+          ],
+          "example": "x=(−3,−2,−1,1,2,3)，u=−2x，y=x²。比较Pearson相关 r(x,u)、r(x,y)，零相关是否应删除x？",
+          "examples": [
+            {
+              "prompt": "x=(−3,−2,−1,1,2,3)，u=−2x，y=x²。比较Pearson相关 r(x,u)、r(x,y)，零相关是否应删除x？",
+              "solution": "x均值0，u=−2x且方差非零，故相关系数−1。x与y的中心交叉乘积和为0（相反x的三次项抵消），故相关为0。但y由x完全决定，不能仅凭线性相关为0认定x无用。"
+            },
+            {
+              "prompt": "四组等可能输入(0,0)、(0,1)、(1,0)、(1,1)，对应异或目标0、1、1、0。分别观察X₁=0与X₁=1，求Y=1的条件概率。",
+              "solution": "两种条件下Y=1均为1/2，单独观察X₁不提供目标信息；X₂也同样。联合给出两个输入则Y唯一确定，说明单变量筛选可能遗漏组合信息。"
+            }
+          ],
+          "mistake": "相关性、单列置换重要性与真实预测贡献不等价，更不能解释因果；选择步骤必须纳入无泄漏评价。",
+          "diagram": "feature-nonlinear-redundancy-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：窗口特征与冻结尺度",
+          "language": "python",
+          "intro": "用Python标准库处理两组合成实值窗口，比较均值、RMS与单侧主要非DC频点，再对独立合成测试值使用训练集拟合的尺度。",
+          "code": "from cmath import exp\nfrom math import pi, sqrt\n\ndef features(x, fs):\n    if len(x) < 2 or fs <= 0:\n        raise ValueError(\"need at least two samples and positive fs\")\n    n = len(x)\n    mean = sum(x)/n\n    rms = sqrt(sum(v*v for v in x)/n)\n    # 实数记录、矩形窗；单侧每个DFT频点的均方贡献。\n    power = []\n    for k in range(n//2+1):\n        z = sum(v*exp(-2j*pi*k*i/n) for i, v in enumerate(x))\n        factor = 1 if k == 0 or (n % 2 == 0 and k == n//2) else 2\n        power.append(factor*abs(z)**2/n**2)\n    # 常量记录没有有意义的非DC峰值；相对阈值只用于浮点近零。\n    dominant = max(range(1, len(power)), key=power.__getitem__)\n    peak = dominant*fs/n if power[dominant] > 1e-12*sum(power) else None\n    return mean, rms, peak\n\nfor name, x in [(\"A\", [2,-2,2,-2]), (\"B\", [2,2,-2,-2])]:\n    mean, rms, peak = features(x, 12)\n    print(f\"{name}: mean={mean:.1f}, RMS={rms:.1f}, peak={peak:g} Hz\")\n\n# 只拟合训练数据；验证/测试使用同一个冻结变换。\ntrain = [1.0, 3.0, 5.0]\ntest = [9.0]\nmu = sum(train)/len(train)\nscale = sqrt(sum((x-mu)**2 for x in train)/len(train))\nif scale == 0:\n    scale = 1.0  # 明确约定常数列不除以0\ntransform = lambda x: (x-mu)/scale\nprint(f\"mean={mu:.4f}, scale={scale:.4f}\")\nprint(\"train z:\", [round(transform(x), 4) for x in train])\nprint(\"test z:\", [round(transform(x), 4) for x in test])",
+          "explanation": [
+            "实值DFT单侧能量中DC和偶数长度Nyquist不重复计数，其他正频率合并负频率镜像；窗口使用矩形窗且频率只报告主要格点。",
+            "两窗口均值为0、RMS为2，但分别在6 Hz和3 Hz具有主要非DC频点。",
+            "训练均值为3、分母N标准差约1.633，测试9得到约3.6742，测试样本不会修改尺度。零标准差约定尺度1；峰值近零时按未定义处理。"
+          ],
+          "output": "A: mean=0.0, RMS=2.0, peak=6 Hz\nB: mean=0.0, RMS=2.0, peak=3 Hz\nmean=3.0000, scale=1.6330\ntrain z: [-1.2247, 0.0, 1.2247]\ntest z: [3.6742]"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "parallel-models",
+      "chapterTitle": "并行计算模型",
+      "intro": "本章从任务与数据分解的实际组织方式入手，区分共享内存与消息传递，再用带权任务依赖图、工作量和跨度解释理想并行性的计算边界。",
+      "lessons": [
+        {
+          "id": "parallel-models-decomposition",
+          "title": "任务分解与数据分解",
+          "english": "Task and data decomposition",
+          "number": "01.01",
+          "definition": "**并行计算**（Parallel computing）将可以同时执行的工作分配给多个执行单元，以提高吞吐量或缩短完成时间。分解首先明确哪些工作可以独立进行、哪些必须等待结果，以及单元之间需要怎样交换数据。",
+          "formula": "\\[n=pq+r,\\quad 0\\le r<p\\]\\[n_i=q+\\mathbf{1}_{i<r},\\quad 0\\le i<p.\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "按操作还是按数据划分",
+              "body": "**任务分解**（Task decomposition）将不同操作或功能组织成可调度任务，例如读取、滤波、提取特征、写出结果；哪些任务可并行取决于输入输出依赖。**数据分解**（Data decomposition）让多个执行单元对不同数据块执行相同或类似操作，如分别统计不同传感器数据片段。二者可以组合，不能简单把任务分解对应单独进程、数据分解对应线程。一段数据独立也不意味着算法独立：例如相邻样本差分跨分块边界时，仍需获得相邻块边界样本。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "等成本任务与余数分配",
+              "body": "假设 n 个等成本任务分配到 p 个相同执行单元，p为正整数。用整数除法得到商q和余数r；前r个单元得到q+1个任务，其余得到q个，总量恰好为n。连续数据块的起点可写成 \\(a_i=iq+\\min(i,r)\\)，对应半开区间 \\([a_i,a_i+n_i)\\)，因此各块不重叠并覆盖整个索引空间。若 n 小于 p，部分单元为空是正常的。真实任务耗时可能因输入内容或缓存而不同，均衡任务数不总能均衡运行时间；过细分块又增加调度开销。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "流水线与可同时执行的工作",
+              "body": "流水线把不同处理阶段串接，不同数据项可同时位于不同阶段。对固定阶段用时、无额外开销、每阶段有独立单元的理想模型，首项仍须依次完成各阶段；填充后最慢阶段决定稳定产出速率。数据并行则可让多个单元同时执行相同处理阶段，两种方式可组合，但可能需要额外缓冲和同步。流水线的延迟与吞吐量详细关系参见本章已有的跨学科入口；扩展效率与实测诊断参见并行性能章。"
+            }
+          ],
+          "example": "将17个等成本、连续编号的任务分给4个执行单元。用0开始的半开区间写出每份负责的编号。",
+          "examples": [
+            {
+              "prompt": "将17个等成本、连续编号的任务分给4个执行单元。用0开始的半开区间写出每份负责的编号。",
+              "solution": "整数商4、余数1，份额分别5、4、4、4。依次为[0,5)、[5,9)、[9,13)、[13,17)，互不重叠且完全覆盖。"
+            },
+            {
+              "prompt": "两个独立处理阶段耗时2 ms和5 ms，各占一个专用单元。连续输入四项、忽略缓冲与切换开销。首项完成时间及全部完成时间分别是多少？",
+              "solution": "首项经过两阶段需7 ms。后续受第二阶段限制，每5 ms完成一项；第四项完成时间为 \\(7+3\\times5=22\\) ms。首项延迟为7 ms（不计排队等待），不等于稳态产出间隔5 ms。"
+            }
+          ],
+          "mistake": "并非只要任务数均衡就能均衡运行时间；数据分块需要检查边界依赖，流水线吞吐和单项延迟不同。",
+          "diagram": "parallel-partition-new"
+        },
+        {
+          "id": "parallel-models-shared-distributed",
+          "title": "共享内存与分布式内存",
+          "english": "Shared-memory and distributed-memory models",
+          "number": "01.02",
+          "definition": "**共享内存模型**（Shared-memory model）允许执行单元通过共同的逻辑地址空间访问数据；**分布式内存模型**（Distributed-memory model）中，各执行单元主要使用自己的本地内存，通过通信协调结果。它们是程序组织和数据访问的模型，不是对所有硬件的唯一二分法。",
+          "formula": "\\[T_{\\rm msg}=\\alpha+\\beta m\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "共享对象与同步的边界",
+              "body": "典型多线程程序可以通过共享变量交换数据。若两个线程同时修改同一个计数器，普通读取、加一、写回不是一个不可分割操作，可能丢失更新；按算法需求使用锁、原子操作或归约等同步方式。对只读数据并行读取通常不需要为每次读取加锁，但要确保对象已经正确发布且没有并发写入。共享地址空间也不保证每次内存访问的代价相同；缓存、内存位置和一致性流量会影响实际性能。操作系统同步和体系结构一致性分别见已有章节。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "局部数据、消息与通信代价",
+              "body": "分布式内存模型常由不同进程持有各自数据块，需要发送、接收或集合通信来交换边界与局部结果。MPI（Message Passing Interface）提供常用消息传递接口；在同一节点上也能使用MPI，不能由MPI就断定一定跨网络。简化通信代价模型令 \\(m\\) 为一次消息的字节数、\\(\\alpha\\) 为固定启动时间、\\(\\beta\\) 为每字节时间；忽略竞争、协议切换与重叠时有上式。多个小消息合并可能减少启动开销，但也可能增加等待时间和存储需求，实际测量必须明确网络、运行时和消息大小。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "归约与混合组织",
+              "body": "例如计算大数组总和，先在各执行单元本地计算局部和，再将其归约为总和；避免每处理一个元素就写同一共享计数器或发送一条消息。在共享内存可由各线程写各自槽位后有序汇总，在分布式内存可使用集合归约。数学加法可结合，而有限精度浮点加法不严格满足结合律，改变归约树可能产生小数值差异。实际集群常使用节点间消息传递和节点内线程并行的混合模式，数据所有权、同步、通信边界与正确性要明确。"
+            }
+          ],
+          "example": "三个独立数据块的本地和分别12、−3、8。与每见一个元素就更新共享变量相比，先本地归约有什么结果及好处？",
+          "examples": [
+            {
+              "prompt": "三个独立数据块的本地和分别12、−3、8。与每见一个元素就更新共享变量相比，先本地归约有什么结果及好处？",
+              "solution": "全局和为12−3+8=17。先本地累加再汇总只需交换或同步三个局部结果，减少共享写入冲突和通信次数；整数精确加法结果不变。浮点数仍需考虑归约顺序。"
+            },
+            {
+              "prompt": "简化消息代价α=6 μs、β=0.01 μs/B。两条100 B消息依次发送，或合成一条200 B发送，忽略其他开销时分别耗时多少？",
+              "solution": "分别为 \\(2(6+0.01\\times100)=14\\) μs，合并为 \\(6+0.01\\times200=8\\) μs，减少一次启动成本6 μs。若消息需等待较晚数据，实际合并收益可能降低。"
+            }
+          ],
+          "mistake": "共享内存并不天然消除同步；分布式消息启动成本不等同于每字节成本，简模不是实机性能保证。"
+        },
+        {
+          "id": "parallel-models-dependency",
+          "title": "任务依赖图与关键路径",
+          "english": "Task dependency graph and critical path",
+          "number": "01.03",
+          "definition": "**任务依赖图**（Task dependency graph）以节点表示任务，以有向边表示必须满足的先后依赖。对于有限无环任务图，**关键路径**（Critical path）是累计任务代价最大的有向路径；它限制了即使执行单元无限多时仍需等待的最短理想时间。",
+          "formula": "\\[F_v=t_v+\\max_{u\\in\\mathrm{Pred}(v)}F_u\\]\\[W=\\sum_v t_v,\\quad S=\\max_v F_v\\]\\[T_p\\ge\\max(W/p,S).\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "有向无环图中的任务就绪",
+              "body": "**有向无环图**（Directed acyclic graph，DAG）是没有有向环的有限有向图。在这里任务只有当其所有前驱任务完成后才就绪。拓扑序将每个前驱放在其后继之前，通常不唯一。图中A之后 B 与 C 可同时开始，而 D 必须等待 B、C 两个结果，再执行 E。若存在有向环，就无法得到满足所有边的拓扑序：在固定的一次性任务模型中至少有环上任务永远不能就绪。迭代计算需按轮次展开依赖或另行定义其执行规则。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "工作量、跨度和最短完成时间下界",
+              "body": "令每个任务代价 \\(t_v>0\\)，假设每个执行单元同速、一次执行一个任务、边不含通信延迟、任务之间无额外资源竞争。**工作量**（Work）为全部任务代价之和W；**跨度**（Span）S为关键路径累计代价。按拓扑序计算最早完成时刻 \\(F_v\\) 时，无前驱节点的最大值约定为0。P个单元在时间T内总执行容量至多PT，故 \\(T_p\\ge W/p\\)；依赖路径上的任务必须依次完成，故 \\(T_p\\ge S\\)。两约束同时成立，得到前述下界；无限个单元的理想模型可在任务就绪时立即执行，达到S。W/S描述平均可用并行度，并非每一时刻都存在W/S个就绪任务，也不等同于实际加速比。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "从下界到合法调度",
+              "body": "下界不保证有限单元和不可分割任务时可达到。即使没有依赖，若三个任务均需2个时间单位而只有两个单元，W/p=3、S=2，所以理论下界3；但不可抢占执行下必须有单元承担两个任务，实际最短4。合法调度要同时满足任务的先后约束、执行单元容量及任务可否被拆分、迁移或抢占的规则。系统实现还可能存在通信等待、内存共享和调度成本；本模型不计这些因素，因此不能当作实测预测。诊断实际扩展效率参见并行效率与性能诊断章节。"
+            }
+          ],
+          "example": "任务A、B、C、D、E用时分别3、4、2、3、2。A之后B与C；B、C均完成后D；D之后E。计算W、S及2单元时间下界，并给出一个合法达到该下界的调度。",
+          "examples": [
+            {
+              "prompt": "任务A、B、C、D、E用时分别3、4、2、3、2。A之后B与C；B、C均完成后D；D之后E。计算W、S及2单元时间下界，并给出一个合法达到该下界的调度。",
+              "solution": "W=14；最早完成A=3、B=7、C=5、D=10、E=12，因此S=12。2单元下界 \\(\\max(14/2,12)=12\\)。单元1：A[0,3)、B[3,7)、D[7,10)、E[10,12)；单元2：C[3,5)。其他时间可空闲，依赖均满足且总时间12。"
+            },
+            {
+              "prompt": "四个相互独立且不可抢占任务均耗时3，只有3个单元。求W/p与S下界及最短完成时间。",
+              "solution": "W=12，S=3，W/p=4，故下界4。至少一个单元须做两个任务，耗时6；安排三个任务在[0,3)，剩余一个在[3,6)即可达到6。下界4并非可直接实现的调度。"
+            }
+          ],
+          "mistake": "关键路径以节点权重累计而非节点数量为准；W/p与S是下界并非通用等式，不可忽略任务粒度和依赖。",
+          "diagram": "parallel-dependency-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：拓扑排序与带权任务关键路径",
+          "language": "python",
+          "intro": "使用Python 3.9以上标准库graphlib，用原创五节点DAG计算每个任务的最早完成时刻、总工作量与跨度，并演示遇到有向环时拒绝。",
+          "code": "from graphlib import TopologicalSorter, CycleError\nfrom math import isfinite\n\ndef work_span(cost, preds):\n    # 所有任务必须有显式正的有限代价，依赖必须指向已定义任务。\n    if set(cost) != set(preds) or not cost:\n        raise ValueError(\"nonempty tasks must match predecessor keys\")\n    if any(not isfinite(t) or t <= 0 for t in cost.values()):\n        raise ValueError(\"task costs must be positive finite\")\n    if any(p not in cost for parents in preds.values() for p in parents):\n        raise ValueError(\"unknown predecessor\")\n    # static_order会检查环；每个前驱排在任务之前。\n    order = list(TopologicalSorter(preds).static_order())\n    finish = {}\n    for task in order:\n        earliest = max((finish[p] for p in preds[task]), default=0)\n        finish[task] = earliest + cost[task]\n    return sum(cost.values()), max(finish.values()), finish\n\ncost = {\"A\": 3, \"B\": 4, \"C\": 2, \"D\": 3, \"E\": 2}\npreds = {\"A\": [], \"B\": [\"A\"], \"C\": [\"A\"],\n         \"D\": [\"B\", \"C\"], \"E\": [\"D\"]}\nw, span, finish = work_span(cost, preds)\nprint(f\"work={w}, span={span}\")\nprint(\"earliest finish:\", {v: finish[v] for v in cost})\nprint(f\"2 processors lower bound={max(w/2, span):g}\")\ntry:\n    work_span({\"A\": 1, \"B\": 1}, {\"A\": [\"B\"], \"B\": [\"A\"]})\nexcept CycleError:\n    print(\"cycle rejected\")",
+          "explanation": [
+            "字典键为任务，preds中的值是前驱任务；先检查正有限代价、未知前驱及任务集合一致，再由TopologicalSorter生成拓扑序。",
+            "沿拓扑序计算最早完成时刻，A=3、B=7、C=5、D=10、E=12。总工作量14，跨度12，两个单元最短时间下界12。",
+            "有向环导致CycleError。本例只分析依赖，不执行实际并行任务；数值是理想模型计算结果而非运行时间测量。"
+          ],
+          "output": "work=14, span=12\nearliest finish: {'A': 3, 'B': 7, 'C': 5, 'D': 10, 'E': 12}\n2 processors lower bound=12\ncycle rejected"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "optimization-constrained",
+      "chapterTitle": "约束优化、KKT 与对偶",
+      "intro": "两个数据通道按各自的需求分配额度，总量却超出了预算。先固定总量，再给第一路加上限，最优分配会怎样变？本章用同一组归一化数据，从允许移动的方向推到乘子，用上下界证明结果，再从可行起点逐步算到它。所有额度都按连续量处理。",
+      "lessons": [
+        {
+          "id": "optimization-constrained-lagrange",
+          "title": "等式约束和 Lagrange 乘子",
+          "english": "Equality constraints and Lagrange multipliers",
+          "number": "03.01",
+          "definition": "记两路额度为 \\(u,v\\)，写成列向量 \\(x=(u,v)^\\top\\)。先只要求总量恰好为 \\(4\\)。这种必须取指定值的限制叫作**等式约束**（equality constraint）。第一路增加多少，第二路就要减少多少。若目标是贴近需求 \\(a=(4,2)^\\top\\)，误差最小时，能否只沿这条直线再减少一点损失？",
+          "diagram": "oc03-lagrange",
+          "formula": "用平方距离的一半衡量误差，\\(\\|\\cdot\\|\\) 表示欧氏范数。令 \\[f(x)=\\tfrac12\\|x-a\\|^2,\\]\\[h(x)=u+v-4=0.\\]把残差乘以一个可正可负的**拉格朗日乘子**（Lagrange multiplier）\\(\\nu\\)，加到目标上，得到**拉格朗日函数**（Lagrangian）\\[L(x,\\nu)=f(x)+\\nu h(x).\\]本例的一阶方程为 \\[\\nabla_x L=0,\\qquad h(x)=0.\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "沿等额转移的方向求导",
+              "body": "沿 \\(d=(1,-1)^\\top\\) 正走或反走都保持总量。局部极小点 \\(x^*\\) 处，单变量函数 \\(t\\mapsto f(x^*+td)\\) 在零点的导数必须为零。因此 \\(\\nabla f(x^*)^\\top d=0\\)。与 \\(d\\) 垂直的向量都是 \\(\\nabla h=(1,1)^\\top\\) 的倍数。把这个倍数写成 \\(-\\nu\\)，就得到了上面的驻点方程。图中蓝线只画出总量直线在第一象限内的一段，沿直线移动就能保持总量，橙线是从需求点到蓝线的最短连线。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "从切向量推广到多条等式",
+              "body": "设目标和各等式在候选点附近连续可微，\\(h\\) 现在表示所有等式残差组成的向量。把各梯度转置逐行放入雅可比矩阵 \\(J_h\\)。若该矩阵在可行的局部极小点满行秩，切空间就是它的零空间。目标梯度与所有切向量正交，故存在乘子向量 \\(\\nu\\) 使 \\[\\nabla f+J_h^\\top\\nu=0.\\]这是正则情形的必要条件。若目标凸且等式仿射，固定乘子后的拉格朗日函数也凸，驻点使它全局最小。它在所有可行点上等于目标，因而可行驻点已足以证明全局最优。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "少一单位预算的代价",
+              "body": "把总量 \\(4\\) 改为 \\(B\\)，仍只保留等式。两路误差在最优点相等，各为 \\((B-6)/2\\)。最优损失 \\(V(B)\\) 和乘子满足 \\[V(B)=\\tfrac14(B-6)^2,\\]\\[V^\\prime(B)=-\\nu=(B-6)/2.\\]在 \\(B=4\\) 附近，若再减少很小的额度 \\(\\delta>0\\)，损失增加约 \\(\\delta\\)。整整减少一个单位时还要计入二次项，实际增加 \\(1.25\\)。这个符号取决于残差写成 \\(u+v-B\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在总量为 \\(4\\) 的直线上求最优额度与乘子，再用消元核对最小损失。",
+              "solution": "两条驻点方程为 \\[u-4+\\nu=0,\\qquad v-2+\\nu=0.\\]相加后代入总量得 \\(4-6+2\\nu=0\\)，所以 \\(\\nu=1\\)，分配为 \\((3,1)\\)。消去 \\(v=4-u\\) 得 \\[f(u,4-u)=(u-3)^2+1.\\]平方项仅在 \\(u=3\\) 为零，故最小损失为 \\(1\\)，解唯一。"
+            },
+            {
+              "prompt": "若总量改为 \\(8\\)，负乘子是否意味着这组解无效？",
+              "solution": "此时 \\(\\nu=(6-8)/2=-1\\)，两路分别为 \\(5,3\\)，总量和两条驻点方程都满足。等式乘子没有符号限制。此处已超过需求总和，再增加总量反而会增加误差。"
+            }
+          ],
+          "example": "在总量为 \\(4\\) 的直线上求最优额度与乘子，再用消元核对最小损失。",
+          "mistake": "把同一条等式重复写两次会破坏满行秩，但可行集没有变化。本例可把原乘子 \\(1\\) 拆成任意两个和为 \\(1\\) 的数。秩条件失效时，解仍可能存在，乘子也可能不唯一。"
+        },
+        {
+          "id": "optimization-constrained-kkt",
+          "title": "不等式约束与 KKT 条件",
+          "english": "Inequality constraints and KKT conditions",
+          "number": "03.02",
+          "definition": "继续要求 \\(u+v=4\\)，另加 \\(u\\le 2.5\\) 和 \\(u,v\\ge0\\)。统一把**不等式约束**（inequality constraint）写作 \\(g_i(x)\\le0\\)。在可行点，**松弛量**（slack）为 \\(s_i=-g_i(x)\\)。松弛量为零的限制称为**活跃约束**（active constraint）。原来的第一路额度 \\(3\\) 越过了上限，现在只能在图中绿色线段上选点。",
+          "diagram": "oc03-kkt",
+          "formula": "令 \\(g\\) 为不等式函数向量，向量不等号按分量理解。用 \\(\\lambda\\) 与 \\(\\nu\\) 分别收集不等式与等式乘子，取 \\[L=f+\\lambda^\\top g+\\nu^\\top h.\\]**卡鲁什－库恩－塔克条件**（Karush–Kuhn–Tucker conditions，KKT）包括四项。**原始可行性**（primal feasibility）要求 \\[g(x)\\le0,\\qquad h(x)=0.\\]**对偶可行性**（dual feasibility）要求 \\[\\lambda\\ge0,\\quad \\nu\\ \\text{自由}.\\]**驻点条件**（stationarity）和**互补松弛**（complementary slackness）分别为 \\[\\nabla_x L=0,\\]\\[\\lambda_i g_i(x)=0\\quad\\text{对每个 }i.\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "先看松弛量再解方程",
+              "body": "把上限写成 \\(g_1=u-2.5\\)，两条下限写成 \\(g_2=-u\\)、\\(g_3=-v\\)。若某个不等式函数值严格小于零，互补松弛迫使其乘子为零。若乘子为正，这项一定取等号。反向推断要小心，边界上也可能有零乘子。把猜测会取等号的不等式列为一组，解出候选点与乘子后，必须逐项验算四个条件，特别要检查没有选中的约束。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "局部最优的必要条件",
+              "body": "**约束资格条件**（constraint qualification）用于保证约束的一阶信息足以支持乘子推理。常用的**线性无关约束资格条件**（linear independence constraint qualification，LICQ）要求所有等式梯度和当前活跃的不等式梯度合在一起线性无关。若函数在点附近连续可微且该条件成立，局部极小点必有满足四项条件的乘子。这里的必要性不要求目标凸。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "全局最优的充分条件",
+              "body": "以下凸情形取全空间上可微的凸目标与凸不等式函数，等式为仿射函数。固定可行乘子后，非负加权保持凸性。驻点 \\(x^*\\) 使 \\(L\\) 全局最小，互补松弛与等式可行性给出 \\(L(x^*)=f(x^*)\\)。对任意可行 \\(y\\)，省略固定乘子，有 \\[f(x^*)\\le L(y)\\le f(y).\\]因此找到一组满足条件的点和乘子就够了，这个充分性证明无需额外的约束资格。若目标严格凸，原解还唯一。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "两种失效方式",
+              "body": "先最小化 \\(z\\)，约束 \\(z^2\\le0\\)。唯一可行点 \\(0\\) 必然最优，但约束梯度为零，驻点方程成为 \\(1+2\\lambda\\cdot0=0\\)，无解。再在 \\([-1,1]\\) 上最小化 \\(-z^2\\)，用两条线性不等式表示区间。取 \\(z=0\\) 和两个零乘子，四项均成立，目标却为 \\(0\\)，高于端点的 \\(-1\\)。前者缺少正则性，后者缺少凸性。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "第一路上限为 \\(2.5\\) 时，求分配、各乘子与损失，检查约束资格。",
+              "solution": "沿总量直线，\\((u-3)^2+1\\) 在 \\(0\\le u\\le2.5\\) 上递减，故取 \\(u=2.5,v=1.5\\)。两条下限均松弛，\\(\\lambda_2=\\lambda_3=0\\)。两条驻点方程化为 \\[-1.5+\\lambda_1+\\nu=0,\\]\\[-0.5+\\nu=0.\\]于是 \\(\\nu=0.5,\\lambda_1=1\\)。等式和唯一活跃不等式的梯度分别为 \\((1,1)^\\top,(1,0)^\\top\\)，线性无关。损失为 \\(1.25\\)，比只固定总量时多 \\(0.25\\)。"
+            },
+            {
+              "prompt": "若上限恰为 \\(3\\)，再放宽至 \\(3.5\\)，哪项数值变化能区分两个解？",
+              "solution": "两次都取 \\((3,1)\\)，\\(\\nu=1\\)，三个不等式乘子均为零。上限的松弛量从 \\(0\\) 变为 \\(0.5\\)，所以第一次活跃，第二次不活跃。只看乘子无法区分。"
+            }
+          ],
+          "example": "第一路上限为 \\(2.5\\) 时，求分配、各乘子与损失，检查约束资格。",
+          "mistake": "例如下限 \\(u\\ge0\\) 对应的项是 \\(-\\lambda_2u\\)。若改写成正号却仍令乘子非负，就把允许移动的一侧颠倒了。检查符号时可代入任意可行点，每个不等式项都应非正。"
+        },
+        {
+          "id": "optimization-constrained-duality",
+          "title": "原问题、对偶和对偶间隙",
+          "english": "Primal problem, duality and duality gap",
+          "number": "03.03",
+          "definition": "提交一个可行分配，就知道最小损失至多有多大。要证明分配已经最优，还需要同样大的下界。把带全部限制的最小化问题叫作**原问题**（primal problem），目标在可行域上的下确界记作 \\(p^*\\)。给定 \\(\\lambda\\ge0\\) 和任意 \\(\\nu\\)，把拉格朗日函数在共同定义域 \\(D\\) 上取下确界，得到**对偶函数**（dual function）\\(q\\)。取下确界时，已乘进目标的约束不再限制搜索。",
+          "diagram": "oc03-duality",
+          "formula": "**拉格朗日对偶问题**（Lagrange dual problem）寻找最紧的这类下界。记其最优值为 \\(d^*\\)，则 \\[q(\\lambda,\\nu)=\\inf_{x\\in D}L(x,\\lambda,\\nu),\\]\\[d^*=\\sup_{\\lambda\\ge0,\\,\\nu} q(\\lambda,\\nu).\\]对任何原始可行点和对偶可行乘子，有 \\[q(\\lambda,\\nu)\\le d^*\\le p^*\\le f(x).\\]当两边最优值有限，**对偶间隙**（duality gap）为 \\(p^*-d^*\\)。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "下界从哪里来",
+              "body": "取任一可行点 \\(y\\)，等式项为零，不等式项均非正，故 \\[q(\\lambda,\\nu)\\le L(y,\\lambda,\\nu)\\le f(y).\\]先对可行点取下确界，再对乘子取上确界，即得**弱对偶**（weak duality）\\(d^*\\le p^*\\)，无须凸性。即便某组乘子给出 \\(q=-\\infty\\)，不等式仍成立，只是下界无用。对每个固定的 \\(x\\in D\\)，\\(L\\) 对乘子都是仿射的，取这些仿射函数的逐点下确界得到凹函数。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "严格可行能保证什么",
+              "body": "有限最优值相等称为**强对偶**（strong duality）。在上一节的凸设定下，**斯莱特条件**（Slater’s condition）的一种充分版本要求存在一点满足全部等式，且每条不等式都严格小于零。若共同定义域是一般凸集，这一版本还要求该点在其相对内部，也就是在定义域的仿射包内能找到一个完全落在定义域中的邻域。配额例中 \\((2,2)\\) 就满足要求，尽管最优点在边界上。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "最优值相等与最优解存在",
+              "body": "回到全空间可微、等式仿射的凸问题。若满足上述严格可行条件且 \\(p^*\\) 有限，则强对偶成立且对偶最优乘子存在。若原最优点也存在，它与最优乘子使弱对偶证明中的每一步都取等号，其中拉格朗日函数在全空间取到最小值，故其梯度为零。各不等式项都非正且总和为零，故互补松弛也成立。反过来的充分性已由凸性证明。严格可行本身不保证原问题取到下确界。例如在 \\(z\\ge0\\) 上最小化 \\(e^{-z}\\)，可取 \\(z=1\\) 严格可行，下确界 \\(0\\) 却无法达到。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "零间隙也可能没有最优乘子",
+              "body": "回看最小化 \\(z\\) 且 \\(z^2\\le0\\) 的例子。对 \\(\\lambda>0\\)，配方得 \\[q(\\lambda)=-1/(4\\lambda).\\]在 \\(\\lambda=0\\) 时下确界为负无穷。让乘子趋向正无穷，对偶值才逼近 \\(0\\)，恰等于原最优值。这里没有严格可行点，强对偶仍成立，却没有有限乘子达到上确界。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "先消去总量等式，保留上限 \\(u\\le2.5\\)。暂把两条下限的乘子固定为零。如何从乘子 \\(0,1,2\\) 读出证书？",
+              "solution": "记上限乘子为 \\(\\lambda\\)，在整条实轴上对 \\(u\\) 取下确界。把 \\((u-3)^2+1\\) 加上 \\(\\lambda(u-2.5)\\)，配方得极小点 \\(u=3-\\lambda/2\\)，故 \\[q(\\lambda)=1+\\lambda/2-\\lambda^2/4.\\]三个值依次为 \\(1,1.25,1\\)。当 \\(\\lambda=1\\)，下界等于可行分配 \\((2.5,1.5)\\) 的损失，两条下限也都满足。故原最优值为 \\(1.25\\)。若只试 \\(\\lambda=0\\)，上下界差 \\(0.25\\) 只是当前证书的余量。"
+            },
+            {
+              "prompt": "给出非凸问题的正间隙。令 \\(z\\) 为实数，约束 \\(z^2=1\\)，最小化 \\(F(z)=z^2(z^2-2)^2\\)。对偶上确界与原最优值相等吗？",
+              "solution": "两个可行点 \\(\\pm1\\) 的目标均为 \\(1\\)。令 \\(L=F+\\nu(z^2-1)\\)。即使 \\(0,\\sqrt2\\) 均不可行，也能用它们估计全域下确界，得到 \\[q(\\nu)\\le\\min\\{-\\nu,\\nu\\}\\le0.\\]取 \\(\\nu=0\\) 时 \\(F\\ge0\\) 且在零点取零，故 \\(d^*=0\\)，间隙为 \\(1\\)。非仿射等式给出两个离散点，凸情形的保证不能套用。"
+            }
+          ],
+          "example": "先消去总量等式，保留上限 \\(u\\le2.5\\)。暂把两条下限的乘子固定为零。如何从乘子 \\(0,1,2\\) 读出证书？",
+          "mistake": "用 \\(f(x)-q(\\lambda,\\nu)\\) 估计次优程度时，先检查两侧的可行性。这个有限差值界定了 \\(f(x)-p^*\\) 的上限。即便它大于零，也不能据此判定最优值之间有正间隙。"
+        },
+        {
+          "id": "optimization-constrained-projection",
+          "title": "投影梯度与可行域",
+          "english": "Projected gradient and feasible sets",
+          "number": "03.04",
+          "definition": "把所有满足约束的点合在一起，得到**可行域**（feasible set）\\(C\\)。在配额例中，它是从 \\((0,4)\\) 到 \\((2.5,1.5)\\) 的线段。若沿负梯度走出了这条线段，就找线段上离试探点最近的位置。这一步称为**欧氏投影**（Euclidean projection）。图中蓝色虚线沿负梯度前进，橙色线段把试探点送回可行域。",
+          "diagram": "oc03-projection",
+          "formula": "对非空闭凸集，最近点存在且唯一。记 \\[P_C(z)=\\arg\\min_{y\\in C}\\|y-z\\|^2.\\]从 \\(x_0\\in C\\) 起，**投影梯度法**（projected gradient descent）用步长 \\(\\alpha>0\\) 交替计算 \\[z_k=x_k-\\alpha\\nabla f(x_k),\\]\\[x_{k+1}=P_C(z_k).\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "先投到直线再检查端点",
+              "body": "对任意试探点 \\(z=(r,s)^\\top\\)，令 \\(y=(t,4-t)^\\top\\)。到试探点的距离平方是 \\[(t-r)^2+(4-t-s)^2.\\]对 \\(t\\) 求导并令其为零，得 \\(t_0=(r-s+4)/2\\)。距离平方是开口向上的抛物线，其区间最小点就是把 \\(t_0\\) 限制到线段上。写成 \\[t=\\min\\{2.5,\\max\\{0,t_0\\}\\},\\]\\[P_C(z)=(t,4-t)^\\top.\\]这一步同时满足上下限和总量。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "边界上的停步条件",
+              "body": "设 \\(p=P_C(z)\\)。沿从 \\(p\\) 指向任意 \\(y\\in C\\) 的线段，距离平方在起点的右导数非负，故 \\[(z-p)^\\top(y-p)\\le0.\\]反过来展开距离平方可知这个条件也充分。若一步后仍在 \\(x\\)，代入 \\(z=x-\\alpha\\nabla f(x)\\) 与 \\(p=x\\)，得到 \\[\\nabla f(x)^\\top(y-x)\\ge0.\\]对凸可微目标，这正是全局最优条件。可用步长归一化的位移 \\(\\|x_{k+1}-x_k\\|/\\alpha\\) 监测驻点残差，边界处梯度本身往往不为零。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "步长与下降保证",
+              "body": "设目标凸且可微，梯度在可行域上满足利普希茨界 \\[\\|\\nabla f(x)-\\nabla f(y)\\|\\le M\\|x-y\\|,\\]其中 \\(M>0\\)。令 \\(d=x_{k+1}-x_k\\)，取投影不等式中的 \\(y=x_k\\)，有 \\[\\nabla f(x_k)^\\top d\\le-\\|d\\|^2/\\alpha.\\]沿线段积分，目标增量至多为梯度内积加 \\(M\\|d\\|^2/2\\)。因此固定 \\(0<\\alpha\\le1/M\\) 时，每步至少下降 \\(\\|d\\|^2/(2\\alpha)\\)。若最优点存在，凸性和投影不等式还给出目标误差随迭代次数 \\(k\\) 按 \\(O(1/k)\\) 的上界衰减。本例 \\(\\nabla f(x)=x-a\\)，可取 \\(M=1\\)。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "分批汇总两路需求",
+              "body": "若每一行 \\(a_j\\) 都是一次双通道需求观测，令 \\(\\bar a\\) 为 \\(n\\) 行均值。展开每行误差平方，交叉项因 \\(\\sum_j(a_j-\\bar a)=0\\) 消失，得到 \\[\\frac{1}{2n}\\sum_j\\|x-a_j\\|^2\\]\\[=\\tfrac12\\|x-\\bar a\\|^2+c.\\]其中 \\(c\\) 是各行到均值的平方距离平均值的一半。分批累加列和与行数就能算梯度，批量大小不同时须按行数加权。章末程序报告去掉常数后的损失，若要与完整平均损失比较，还须加回 \\(c\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "从 \\((1,3)\\) 开始取步长 \\(1/2\\)，手算两轮。第三轮为何停在原处？",
+              "solution": "试探点是当前点和需求点的中点。第一轮到 \\((2.5,2.5)\\)，投影为 \\((2,2)\\)。第二轮到 \\((3,2)\\)，投影为 \\((2.5,1.5)\\)。第三轮到 \\((3.25,1.75)\\)，直线上的最近点第一坐标为 \\(2.75\\)，超出上限，故仍取右端点。三次投影后损失依次为 \\(2,1.25,1.25\\)。最终梯度为 \\((-1.5,-0.5)^\\top\\)，投影位移却为零。"
+            },
+            {
+              "prompt": "若只把试探点 \\((3,2)\\) 的两坐标分别限制在各自上下限内，结果是否可行？非凸集合又会怎样？",
+              "solution": "逐坐标限制得到 \\((2.5,2)\\)，总量为 \\(4.5\\)，违反等式。盒形约束可逐坐标投影，耦合等式要求联合处理。若可行集只含 \\((-1,0)\\) 和 \\((1,0)\\)，原点到两个点等距，投影便不唯一。"
+            }
+          ],
+          "example": "从 \\((1,3)\\) 开始取步长 \\(1/2\\)，手算两轮。第三轮为何停在原处？",
+          "mistake": "可行性只说明迭代点满足限制。即便每一步都投回可行域，步长过大也会振荡。例如在 \\([-1,1]\\) 上最小化 \\(z^2/2\\)，取步长 \\(2\\)，从 \\(1\\) 开始会在两端来回跳动，始终到不了最优点 \\(0\\)。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从分批需求到最优配额",
+          "language": "Python",
+          "intro": "使用 Python 3 和 NumPy。保存为 quota.py，在已安装 NumPy 的环境中运行 python quota.py。输入为两批归一化观测，每行代表同一时刻的两路需求。总量、上限和最后的乘子证书均针对本章算例。",
+          "code": "import numpy as np\n\ndef mean_demand(batches):\n    total = np.zeros(2)\n    n = 0\n    for rows in batches:\n        a = np.asarray(rows, dtype=float)\n        if a.ndim != 2 or a.shape[1] != 2:\n            raise ValueError(\"每行需要两路需求\")\n        if not np.isfinite(a).all():\n            raise ValueError(\"需求须为有限数\")\n        # 按行计数，不能直接平均各批的均值\n        with np.errstate(over=\"raise\", invalid=\"raise\"):\n            total += a.sum(axis=0)\n        n += len(a)\n    if n == 0:\n        raise ValueError(\"没有观测\")\n    return total / n\n\ndef project(z):\n    # 先投到总量直线，再限制到可行线段\n    r, s = z\n    t = np.clip((r - s + 4) / 2, 0, 2.5)\n    return np.array([t, 4 - t])\n\nbatches = [[[5, 1], [4, 2]], [[3, 3]]]\na = mean_demand(batches)\nx = np.array([1., 3.])\nstep = 0.5\ntol = 1e-10\nfor k in range(1, 51):\n    y = project(x - step * (x - a))\n    u, v = y\n    assert min(u, v) >= -tol and u <= 2.5 + tol\n    assert abs(u + v - 4) <= tol\n    residual = np.linalg.norm(y - x) / step\n    loss = (y - a) @ (y - a) / 2\n    print(k, f\"{u:.2f} {v:.2f} {loss:.2f} {residual:.6f}\")\n    x = y\n    if residual <= tol:\n        break\nelse:\n    raise RuntimeError(\"未达到停步条件\")\n\n# 本例两条下限乘子为零，核对上限与总量乘子\nlam, nu = 1., 0.5\nassert lam >= 0 and abs(lam * (u - 2.5)) <= tol\ngrad = x - a + nu + np.array([lam, 0.])\nassert np.linalg.norm(grad) <= tol\nbound = 1 + lam / 2 - lam**2 / 4\nassert abs(loss - bound) <= tol\nprint(f\"bound {bound:.2f}\")",
+          "explanation": [
+            "两批大小不同，先合并列和及行数。三行取平均，第一路为四，第二路为二。完整平均损失还要加上三分之二。",
+            "每行输出轮次、两路额度、去常数损失和步长归一化的位移。第三轮重复右端点，验证停步条件。",
+            "最后用已推导的乘子独立检查驻点与互补松弛，再比较原始损失和对偶下界。换用其他数据时必须重新求证书。"
+          ],
+          "output": "1 2.00 2.00 2.00 2.828427\n2 2.50 1.50 1.25 1.414214\n3 2.50 1.50 1.25 0.000000\nbound 1.25"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10504,6 +10964,42 @@ window.ATLAS_FOCUS = {
     "optimization-engineering-optimization-box": {
       "caption": "四行从同一零点起算。蓝段和橙段相加得到最坏用时，右端数字以秒计。竖虚线标出六秒期限，恰好到线也合格。",
       "body": "<title>单位盒扰动下的最大用时与六秒期限</title><text x=\"36\" y=\"16\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">用时（秒）</text><text x=\"206\" y=\"16\" text-anchor=\"middle\" style=\"font-size:18px;fill:#ac4719\">期限</text><path d=\"M38 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"38\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">0</text><path d=\"M122 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"122\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">3</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"206\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">6</text><path d=\"M290 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"290\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"43\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">A</text><rect x=\"38\" y=\"29\" width=\"56\" height=\"15\" fill=\"#14568f\"/><rect x=\"94\" y=\"29\" width=\"42\" height=\"15\" fill=\"#cd6328\"/><text x=\"146.0\" y=\"42\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">3.5</text><text x=\"17\" y=\"74\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">B</text><rect x=\"38\" y=\"60\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"60\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"216\" y=\"73\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">6</text><text x=\"17\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">C</text><rect x=\"38\" y=\"91\" width=\"224\" height=\"15\" fill=\"#14568f\"/><rect x=\"262\" y=\"91\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"300\" y=\"104\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"136\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">D</text><rect x=\"38\" y=\"122\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"122\" width=\"14\" height=\"15\" fill=\"#cd6328\"/><text x=\"215\" y=\"135\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">5.5</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#753414\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>"
+    },
+    "feature-window-comparison-new": {
+      "caption": "两段实值四点记录幅值统计相同但主要振荡频率不同，刻度n为样本编号。",
+      "body": "<path d=\"M40 55L310 55\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"22\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"22\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"245\" y=\"29\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A: 6 Hz</text><path d=\"M63 55L63 31\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"63\" cy=\"31\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M127 55L127 79\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"127\" cy=\"79\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M191 55L191 31\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"191\" cy=\"31\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M255 55L255 79\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"255\" cy=\"79\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M40 126L310 126\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"22\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"22\" y=\"153\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"245\" y=\"100\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B: 3 Hz</text><path d=\"M63 126L63 102\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"63\" cy=\"102\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M127 126L127 102\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"127\" cy=\"102\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M191 126L191 150\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"191\" cy=\"150\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M255 126L255 150\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"255\" cy=\"150\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"63\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"127\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"191\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"255\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text>"
+    },
+    "feature-train-scaling-new": {
+      "caption": "例题1的数据流：训练输入拟合均值与尺度，测试只应用冻结变换，未参与拟合。数值为四舍五入。",
+      "body": "<rect x=\"10\" y=\"8\" width=\"146\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"83\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">训练：1,3,5</text><rect x=\"174\" y=\"8\" width=\"146\" height=\"38\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"247\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">测试：9</text><path d=\"M83 46L83 60\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"10\" y=\"60\" width=\"146\" height=\"52\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"83\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">均值 3</text><text x=\"83\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">尺度 1.633</text><path d=\"M156 86L174 86\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M247 46L247 60\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"174\" y=\"60\" width=\"146\" height=\"52\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"247\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">冻结变换</text><text x=\"247\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">z=3.674</text><text x=\"165\" y=\"148\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">测试不参与拟合</text>"
+    },
+    "feature-nonlinear-redundancy-new": {
+      "caption": "六个等权样本满足y=x²；两侧点对称而导致线性相关为零，并非没有确定性关系。",
+      "body": "<path d=\"M30 142L312 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 142L165 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"147\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><text x=\"311\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><circle cx=\"45\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"45\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−3</text><circle cx=\"85\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"85\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><circle cx=\"125\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"125\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><circle cx=\"205\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"205\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><circle cx=\"245\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"245\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><circle cx=\"285\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"285\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"148\" y=\"39\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9</text><text x=\"148\" y=\"99\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"148\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"240\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y=x²</text>"
+    },
+    "parallel-partition-new": {
+      "caption": "连续索引从0到17的半开区间分块示意。上段宽度按每任务18图形单位绘制，块内数字为任务数；下段标出对应处理单元。",
+      "body": "<text x=\"165\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">17个等成本任务</text><rect x=\"12\" y=\"35\" width=\"90\" height=\"43\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"57.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">5</text><path d=\"M57.0 78L57.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"12\" y=\"94\" width=\"90\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"57.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P0</text><rect x=\"102\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"138.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M138.0 78L138.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"102\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"138.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P1</text><rect x=\"174\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"210.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M210.0 78L210.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"174\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"210.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P2</text><rect x=\"246\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M282.0 78L282.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"246\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P3</text><text x=\"12\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"102\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"174\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9</text><text x=\"246\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">13</text><text x=\"318\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">17</text>"
+    },
+    "parallel-dependency-new": {
+      "caption": "节点标签是任务代价，箭头表示前驱到后继。绿色关键路径A→B→D→E累计代价12，C虽然更短仍须完成后D才可就绪。",
+      "body": "<path d=\"M73 80L87 42 M88.02536461801654 48.92449473969905L87 42L81.72724545955828 46.60413504974075\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M73 80L87 132 M82.1623767062422 126.94061259956386L87 132L88.64354867783089 125.19568168413615\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 42L165 80 M159.16911659828102 76.12691353626619L165 80L165.1086501336872 73.00084325447345\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 132L165 80 M165.9270515791099 86.9383409666627L165 80L159.66247549970115 84.52888862842856\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M225 80L249 80 M242.8569220667674 83.35597877022943L249 80L242.8569220667674 76.64402122977057\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"8\" y=\"61\" width=\"65\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"40.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A:3</text><rect x=\"86\" y=\"23\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"48\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B:4</text><rect x=\"86\" y=\"113\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C:2</text><rect x=\"165\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"194.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">D:3</text><rect x=\"249\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"278.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">E:2</text><text x=\"237\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">关键路径：12</text>"
+    },
+    "oc03-lagrange": {
+      "caption": "横轴为第一路额度，纵轴为第二路额度，两轴同尺度。蓝线总量为四，橙色垂线连接需求点与等式最优点。",
+      "body": "<path d=\"M39 12 L39 145\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M39 145 L192 145\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M39 25 L159 145\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"3\"/><path d=\"M129 115 L159 85\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"3\"/><path d=\"M121 107 l8 -8 8 8\" stroke=\"#b34c0a\" fill=\"none\" stroke-width=\"2\"/><circle cx=\"159\" cy=\"85\" r=\"5\" fill=\"#b34c0a\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"129\" cy=\"115\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><path d=\"M138 115 L187 115\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><text x=\"15\" y=\"32\" text-anchor=\"start\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"18\" y=\"152\" text-anchor=\"start\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"159\" y=\"168\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"87\" y=\"41\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">总量固定</text><text x=\"184\" y=\"88\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">需求点</text><text x=\"195\" y=\"123\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">等式最优点</text>"
+    },
+    "oc03-kkt": {
+      "caption": "横轴为第一路额度。绿色表示可行区间，包含两端。橙色空心点是加上限前的解。",
+      "body": "<path d=\"M32 86 L288 86\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M32 86 L192 86\" fill=\"none\" stroke=\"#007760\" stroke-width=\"7\"/><path d=\"M192 45 L192 76\" fill=\"none\" stroke=\"#007760\" stroke-width=\"2\"/><path d=\"M224 96 L224 127\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"86\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"192\" cy=\"86\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"224\" cy=\"86\" r=\"5\" fill=\"#fff\" stroke=\"#b34c0a\" stroke-width=\"2\"/><text x=\"32\" y=\"117\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"192\" y=\"34\" text-anchor=\"middle\" style=\"font-size:20px;fill:#007760\">上限 2.5</text><text x=\"224\" y=\"152\" text-anchor=\"middle\" style=\"font-size:20px;fill:#b34c0a\">原解 3</text><text x=\"288\" y=\"117\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"55\" y=\"69\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">可行</text><text x=\"246\" y=\"69\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">越界</text>"
+    },
+    "oc03-duality": {
+      "caption": "横轴为上限乘子，纵轴为损失。蓝色对偶曲线在顶点接触绿色的可行损失线。",
+      "body": "<path d=\"M62 23 L62 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M62 134 L296 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M62 54 L299 54\" fill=\"none\" stroke=\"#007760\" stroke-width=\"2.5\" stroke-dasharray=\"6 4\"/><path d=\"M62 134 Q174 -26 286 134\" stroke=\"#275fa6\" stroke-width=\"3\" fill=\"none\"/><path d=\"M174 62 L174 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><circle cx=\"62\" cy=\"134\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"286\" cy=\"134\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"174\" cy=\"54\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><text x=\"51\" y=\"61\" text-anchor=\"end\" style=\"font-size:20px;fill:#193553\">1.25</text><text x=\"51\" y=\"141\" text-anchor=\"end\" style=\"font-size:20px;fill:#193553\">1</text><text x=\"174\" y=\"31\" text-anchor=\"middle\" style=\"font-size:20px;fill:#007760\">上下界相等</text><text x=\"62\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"174\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">1</text><text x=\"286\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">2</text><text x=\"104\" y=\"113\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">下界</text>"
+    },
+    "oc03-projection": {
+      "caption": "第一轮局部放大。向右为第一路增加，向上为第二路增加。两轴同尺度，橙线垂直于绿色可行线段。",
+      "body": "<path d=\"M4 15 L125 136\" fill=\"none\" stroke=\"#007760\" stroke-width=\"4\"/><path d=\"M32 43 L125 74\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/><path d=\"M125 74 L94 105\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"3\"/><path d=\"M86 97 l8 -8 8 8\" stroke=\"#b34c0a\" fill=\"none\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"43\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"74\" r=\"5\" fill=\"#b34c0a\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"105\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"136\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><path d=\"M103 105 L156 105\" fill=\"none\" stroke=\"#007760\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><text x=\"48\" y=\"33\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">起点</text><text x=\"146\" y=\"79\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">试探点</text><text x=\"162\" y=\"112\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">投影点</text><text x=\"145\" y=\"151\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">上限端点</text>"
     }
   }
 };
