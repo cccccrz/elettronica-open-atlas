@@ -6622,6 +6622,142 @@ window.ATLAS_FOCUS = {
           ]
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-memory",
+      "chapterTitle": "进程地址空间与虚拟内存",
+      "intro": "本章从进程如何获得独立逻辑地址出发，讨论分页地址转换、访问权限和有限页框置换，最后区分程序动态内存分配与内核映射。示例使用普通权限运行的 POSIX 单线程程序，便于观察隔离语义。",
+      "lessons": [
+        {
+          "id": "os-concurrency-memory-address-space",
+          "title": "虚拟地址空间与访问保护",
+          "english": "Virtual address space and memory protection",
+          "number": "05.01",
+          "definition": "**虚拟地址空间**（Virtual address space）是程序可使用的逻辑地址及其映射关系。支持虚拟内存的操作系统和硬件共同把程序访问的虚拟地址转换为物理存储中的位置，并检查读、写、执行等访问权限。两个进程即使使用相同数值的虚拟地址，也未必指向同一物理内存。",
+          "formula": "\\[\\text{虚拟地址}\\xrightarrow{\\mathrm{MMU}}\\text{物理地址}\\] 转换和访问权限检查依赖当前地址空间与硬件/操作系统状态。",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "进程地址空间的典型区域",
+              "body": "程序运行时，常见的地址空间包含代码、只读数据、已初始化及未初始化的静态数据、用于动态对象的内存映射、栈和加载的共享库。堆（Heap）在常见 C 运行时中用于动态内存分配；栈（Stack）通常保存函数调用帧及部分自动变量，但编译器可以把自动变量留在寄存器中。区域的具体排列、增长方向和地址范围依赖操作系统、ABI、链接器与随机布局，不能假定所有系统具有固定布局。现代虚拟地址空间往往是稀疏的，大范围未映射的地址不能直接访问。某段连续虚拟地址也不保证对应连续物理内存。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "映射、进程隔离与共享",
+              "body": "**内存管理单元**（Memory Management Unit, MMU）利用当前地址空间的页表或相关硬件结构进行地址转换和权限检查。进程切换时，操作系统切换或标识地址空间，使不同进程的地址转换互不混淆。同一数值虚拟地址在两个进程中可以分别映射不同物理页；也可以由系统有意共享物理页，例如只读程序代码或共享内存映射。线程通常共享所属进程的地址空间，因此能够直接访问同一动态对象，但需要正确的同步以避免竞争条件。真正实时或小型嵌入式系统是否具有 MMU 取决于硬件，不能把通用操作系统分页机制一概套用到裸机。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "读写保护与写时复制",
+              "body": "页表项可带有权限字段；用户态访问禁止的页会触发硬件异常，操作系统根据访问类型和映射状态处理。权限错误不一定直接意味着程序被终止，例如合法的写时复制异常可由内核修复。POSIX fork 后，普通私有内存内容在父子进程中逻辑独立。常见 Linux 实现通过**写时复制**（Copy-on-write, COW）先共享底层页并限制写入，某进程写入时再为其建立独立副本；这是实现优化，并非要求每种 POSIX 系统采用相同机制。显式共享映射则不同，见进程通信章节。"
+            }
+          ],
+          "example": "进程 A、B 都访问数值为 0x3008 的虚拟地址，如何判断是否访问同一物理字节？",
+          "examples": [
+            {
+              "prompt": "进程 A、B 都访问数值为 0x3008 的虚拟地址，如何判断是否访问同一物理字节？",
+              "solution": "不能仅凭地址数值判断。需知道 A 与 B 当前页表中该虚拟页的映射及页内偏移；若映射至相同物理页框、页内偏移相同，才是同一物理字节。在通常私有数据页中，两者可能映射不同页框。"
+            },
+            {
+              "prompt": "父进程在普通私有动态分配对象中存10，fork 后子进程修改成99。若父进程等待子进程结束再读取自己的对象，得到什么？",
+              "solution": "仍为10。fork 的独立地址空间语义使子进程的普通私有数据写入不改变父进程对象；等待只保证执行顺序，不会把子进程内存复制回父进程。显式共享映射另当别论。"
+            }
+          ],
+          "mistake": "虚拟地址相同不等于访问相同物理内存；虚拟空间并非必然由连续物理内存组成。",
+          "diagram": "os-virtual-address-map"
+        },
+        {
+          "id": "os-concurrency-memory-paging",
+          "title": "页表、缺页与页面置换",
+          "english": "Page tables, page faults and page replacement",
+          "number": "05.02",
+          "definition": "**分页**（Paging）将虚拟地址空间划分为固定大小的虚拟页（Page），物理内存划分为相同大小的页框（Page frame）。页表（Page table）记录虚拟页的映射和状态。**缺页异常**（Page fault）是处理器不能按当前页表和权限完成某次虚拟内存访问时产生的异常；它可由内核修复，也可能导致访问失败。",
+          "formula": "\\[v=\\mathrm{VPN}\\cdot P+d,\\quad 0\\le d<P\\]\\[a=\\mathrm{PFN}\\cdot P+d\\] 其中 P 是页大小（字节）、v 是虚拟字节地址、a 是物理字节地址，VPN/PFN 分别指虚拟页号/物理页框号，d 为页内偏移。",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "页号与偏移如何转换",
+              "body": "若页大小 \\(P=2^b\\) 字节，虚拟地址低 b 位表示页内偏移，其余高位用于虚拟页号。页表将虚拟页号替换为物理页框号，同时保留原偏移。每条页表项还可能记录是否存在、读写或执行权限、访问与修改状态等，具体位含义取决于架构。为了处理稀疏地址空间，现代处理器通常使用多级页表；地址转换缓存（Translation Lookaside Buffer, TLB）缓存近期地址转换，TLB 命中可避免某些页表访问。TLB 不命中通常需要查页表，不等于缺页异常；有效页仍可完成访问。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "缺页处理不一定访问磁盘",
+              "body": "在按需分页（Demand paging）下，虚拟映射可先存在但尚未建立驻留物理页。合法访问触发异常时，内核检查映射和权限；若需要，可从交换区或文件读取，也可分配并清零新页、复用缓存页或完成写时复制。若没有可用页框，可能先回收不活跃页或写回被修改的页。更新页表及必要转换缓存后，处理器重试指令。非法地址、禁止且不能修复的访问则不能按此路径恢复；例如 Linux 用户程序可能收到 SIGSEGV。不同操作系统与硬件的异常细节有所不同，因此缺页并非必然磁盘 I/O，也并非必然程序崩溃。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "有限页框与置换算法",
+              "body": "当驻留页框不足时，操作系统需要选择适当的页回收。在简化的单进程固定页框模型中，FIFO（First-in first-out）淘汰最早装入的页，命中不会改变其装入顺序；LRU（Least recently used）淘汰最长时间没有被访问的页，命中也必须更新访问次序。最优置换 OPT 淘汰未来最晚才会被访问（或不再访问）的页，是知道完整未来访问序列时的理论基准，而非一般在线算法。现实操作系统通常采用近似及更复杂的回收策略，精确 LRU 有成本。有效工作集超过可用物理内存时可能频繁换入换出，造成抖动（Thrashing）；实时任务应注意缺页和回收延迟的不可预测性，但具体缓解方案要核对平台。"
+            }
+          ],
+          "example": "假设每页 4096 字节，虚拟地址 0x3008；页表将虚拟页3映射到物理页框9且允许读取。求物理地址。",
+          "examples": [
+            {
+              "prompt": "假设每页 4096 字节，虚拟地址 0x3008；页表将虚拟页3映射到物理页框9且允许读取。求物理地址。",
+              "solution": "页大小 \\(P=4096=2^{12}\\)，低12位偏移为0x008，高位 VPN=3。PFN=9，因此物理字节地址为 \\(9\\times4096+8=36872\\)，即0x9008。若映射无效或本次读权限不满足，则不能仅凭公式继续访问。"
+            },
+            {
+              "prompt": "三个空页框，访问次序 1、2、3、1、4、1、2。每次缺页都立即装入，满时置换，比较 FIFO 与 LRU 的缺页次数。",
+              "solution": "FIFO：首次1、2、3三次缺页；访问1命中、次序不变；4淘汰1；下一次1淘汰2；2淘汰3，共6次缺页。LRU：首次1、2、3三次缺页；再次1更新最近使用次序；4淘汰最久未用的2；1命中；2淘汰最久未用的3，共5次缺页。这是简化模型中的结果，不能据此推断任意硬件的实际缺页次数。"
+            }
+          ],
+          "mistake": "TLB 不命中不等于缺页；缺页不必读磁盘。页面置换的访问序列与初始页框状态必须明确。",
+          "diagram": "os-page-translation"
+        },
+        {
+          "id": "os-concurrency-memory-allocation",
+          "title": "动态内存与分配策略",
+          "english": "Dynamic memory allocation and allocation strategies",
+          "number": "05.03",
+          "definition": "**动态内存分配**（Dynamic memory allocation）是在程序运行期间按照需要申请与释放内存对象的机制。应用层分配器需要管理可复用的地址空间块；内核则管理页及映射。两层粒度和职责不同。",
+          "formula": "\\[\\text{申请对象}\\longrightarrow\\text{用户分配器}\\]\\[\\text{用户分配器}\\longrightarrow\\text{内核映射（按需）}\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "分配、使用和释放的生命周期",
+              "body": "C 标准库的 malloc(size) 尝试提供指定字节数的未初始化存储（对于正大小请求失败时返回空指针），calloc 为数组分配并将分配字节置零，realloc 尝试调整已有对象大小，free 释放分配对象供后续使用。调用者必须检查失败，不能读取未初始化内存、越界访问或在释放后继续访问。realloc 对正的新大小失败时原对象仍有效，宜先保存到临时指针；成功后旧指针不得再使用，即使返回地址数值相同。free(NULL) 无操作，重复释放非空旧指针属于未定义行为。零大小情形须注意语言版本差异，此处示例均使用正大小。malloc 是库接口，不意味着每次分配都触发一次内核系统调用；分配器常复用预先取得的区域。free 也不必立即将页归还内核。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "空闲块查找与合并",
+              "body": "可变大小的用户分配器常维护空闲块信息，以下是忽略头部、对齐和最小块约束的简化策略：首次适配（First fit）选地址顺序中第一个足够大的块；最佳适配（Best fit）选所有足够大块中最小者；最差适配（Worst fit）选最大的足够大块。找到大块后可切分剩余空间；释放相邻的空闲块可合并，以支持更大请求。任何一种策略都不保证在所有访问模式下最优。现代分配器还可能采用按大小分组的空闲链表、线程缓存等机制。Buddy 分配器把空间按二的整数幂切分，可合并同阶相邻伙伴，但可能产生舍入浪费。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "内部碎片、外部碎片与分页",
+              "body": "**内部碎片**（Internal fragmentation）指已分配块内未被请求数据利用的空间，例如页大小或对齐限制导致的剩余；**外部碎片**（External fragmentation）指空闲空间分散在多个位置，合计足够但没有满足要求的连续块。固定页大小的物理页框分配无需为一般虚拟页寻找连续物理页框，因此克服该层针对单页分配的外部碎片，但仍有页内碎片，更大连续物理块、大页和用户层可变块分配仍可能遇到外部碎片。对实时和嵌入式场景，如果分配/回收耗时难以限定，可在系统设计中采用预分配的定长对象池，避免关键路径中不必要的动态分配；需要核实目标平台和实时约束。"
+            }
+          ],
+          "example": "某教学模型的空闲块按地址顺序为 16、8、12 字节，申请 10 字节，允许任意切分、忽略元数据。分别用首次适配与最佳适配。",
+          "examples": [
+            {
+              "prompt": "某教学模型的空闲块按地址顺序为 16、8、12 字节，申请 10 字节，允许任意切分、忽略元数据。分别用首次适配与最佳适配。",
+              "solution": "首次适配选16字节块，切分后剩6，其他8、12不变；最佳适配选12字节块，剩2，其他16、8不变。两种策略总共均剩26字节，但块大小分布不同，未来的大请求表现可能不同。"
+            },
+            {
+              "prompt": "简化分页系统页大小为4096字节，单个区域从页边界开始独占页面且只需6000字节。求占用页数和内部碎片；另外两个空闲块分别为3000与3500字节且不相邻，能否给连续分配器提供6000字节？",
+              "solution": "页数 \\(\\lceil6000/4096\\rceil=2\\)，占用8192字节，尾页未使用2192字节，这是该模型的页内浪费。两个非相邻空闲块合计6500字节，但各自均不足6000字节，若不能移动/合并其他块则无法满足连续分配请求，属于外部碎片。"
+            }
+          ],
+          "mistake": "malloc/free 是库接口，不必逐次执行内核调用；释放后的指针不能解引用。分页消除单页层的连续物理块要求，并不消除所有碎片。",
+          "diagram": "os-fragmentation"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "C/POSIX：fork 后动态对象的私有写入",
+          "language": "c",
+          "intro": "在常见 POSIX 系统中保存为 memory_example.c，用 cc -Wall -Wextra -Werror -std=c11 memory_example.c -o memory_example 编译并运行，无需管理员权限。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\nint main(void) {\n    int *p = malloc(sizeof *p);\n    if (p == NULL) {\n        perror(\"malloc\");\n        return 1;\n    }\n    *p = 10;  // 先初始化私有动态对象\n\n    pid_t pid = fork();\n    if (pid < 0) {\n        perror(\"fork\");\n        free(p);\n        return 1;\n    }\n    if (pid == 0) {\n        // 单线程程序：子进程继承私有地址空间，\n        // 写入不应改变父进程的对象。\n        *p = 99;\n        printf(\"child:  %d\\n\", *p);\n        int ok = (fflush(stdout) == 0);\n        free(p);\n        _exit(ok ? 0 : 1);\n    }\n\n    // 等待子进程退出，保证展示顺序，不依赖调度偶然性。\n    int status;\n    pid_t result;\n    do {\n        result = waitpid(pid, &status, 0);\n    } while (result == -1 && errno == EINTR);\n    if (result == -1) {\n        perror(\"waitpid\");\n        free(p);\n        return 1;\n    }\n    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {\n        free(p);\n        return 1;\n    }\n    printf(\"parent: %d\\n\", *p);  // 仍然是 10\n    free(p);\n    return 0;\n}",
+          "explanation": [
+            "malloc 返回普通动态对象，父进程在 fork 前赋值10，子进程写99；普通私有内存语义下父进程仍观察到10。",
+            "父进程用 waitpid 等待指定子进程，并处理被信号中断的等待，确保输出次序；子进程刷新输出再 _exit。示例为单线程程序，多线程 fork 后到 exec 前有额外的异步信号安全限制。",
+            "父子分别释放自己进程中的对象。它演示逻辑隔离，不测量物理页地址或写时复制实际开销；Linux 通常用 COW 实现该语义。"
+          ],
+          "output": "child:  99\nparent: 10"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -7084,6 +7220,18 @@ window.ATLAS_FOCUS = {
     "pe06-modes": {
       "caption": "两根线的参考方向都向右。蓝色差模在两线间闭合，橙色共模的两股电流同向，虚线表示它们经参考体返回。箭头只表示方向。",
       "body": "<text x=\"39\" y=\"44\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">差模</text><path d=\"M86 17H302V61H86ZM170 11L181 17L170 23M206 55L195 61L206 67\" stroke=\"#1659a2\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"194\" y=\"46\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1659a2\">两线往返</text><path d=\"M12 80H318\" stroke=\"#c5d3e2\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"39\" y=\"118\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">共模</text><path d=\"M86 95H302V127H86ZM173 89L184 95L173 101M173 121L184 127L173 133\" stroke=\"#a33d12\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M302 127V159H86V127\" stroke=\"#a33d12\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"6 5\"/><path d=\"M207 153L196 159L207 165\" stroke=\"#a33d12\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"44\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#a33d12\">参考体</text>"
+    },
+    "os-virtual-address-map": {
+      "caption": "两个独立进程使用相同虚拟地址，示例中两套页表分别映射到不同物理页框；相同偏移并不意味着相同物理字节。显式共享映射可以不同。",
+      "body": "<text x=\"77\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">进程 A</text><text x=\"253\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">进程 B</text><rect x=\"14\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">0x3008</text><text x=\"253\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">0x3008</text><path d=\"M77 70L77 110 M73.16459569116637 102.97933950487702L77 110L80.83540430883362 102.97933950487702\" stroke=\"#61c9d2\" stroke-width=\"2\" fill=\"none\"/><path d=\"M253 70L253 110 M249.16459569116637 102.97933950487702L253 110L256.83540430883363 102.97933950487702\" stroke=\"#61c9d2\" stroke-width=\"2\" fill=\"none\"/><text x=\"119\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">页表</text><text x=\"211\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">页表</text><rect x=\"14\" y=\"112\" width=\"126\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"112\" width=\"126\" height=\"40\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"77\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">0x9008</text><text x=\"253\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">0x5008</text><text x=\"165\" y=\"170\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">物理地址</text>"
+    },
+    "os-page-translation": {
+      "caption": "4096字节页的地址转换示意：虚拟页号3查表得到页框9，页内偏移8保持不变，物理地址0x9008；前提是驻留映射有效且读取被允许。",
+      "body": "<text x=\"165\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">虚拟地址 0x3008</text><rect x=\"16\" y=\"35\" width=\"162\" height=\"36\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"35\" width=\"136\" height=\"36\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"97\" y=\"59\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">页号 3</text><text x=\"246\" y=\"59\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">偏移 8</text><path d=\"M97 72L97 111 M93.16459569116637 103.97933950487702L97 111L100.83540430883362 103.97933950487702\" stroke=\"#61c9d2\" stroke-width=\"2\" fill=\"none\"/><path d=\"M246 72L246 111 M242.16459569116637 103.97933950487702L246 111L249.83540430883363 103.97933950487702\" stroke=\"#e9b55e\" stroke-width=\"2\" fill=\"none\"/><text x=\"97\" y=\"99\" text-anchor=\"end\" fill=\"#61c9d2\" style=\"font-size:18px\">页表</text><text x=\"231\" y=\"99\" text-anchor=\"end\" fill=\"#e9b55e\" style=\"font-size:18px\">不变</text><rect x=\"16\" y=\"112\" width=\"162\" height=\"36\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"112\" width=\"136\" height=\"36\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"97\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">页框 9</text><text x=\"246\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">偏移 8</text><text x=\"165\" y=\"170\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">物理地址 0x9008</text>"
+    },
+    "os-fragmentation": {
+      "caption": "上：独占两页的8192 B中6000 B为请求数据，2192 B为内部浪费。下：两块非相邻空闲区3000和3500 B，被占用块隔开，无法直接满足连续6000 B申请。",
+      "body": "<text x=\"165\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">内部碎片</text><rect x=\"20\" y=\"33\" width=\"290\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"232.40234375\" y=\"33\" width=\"77.59765625\" height=\"38\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"122\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">6000 B</text><text x=\"270\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">2192</text><text x=\"165\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">外部碎片</text><rect x=\"20\" y=\"115\" width=\"108.75\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"128.75\" y=\"115\" width=\"54.375\" height=\"38\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><rect x=\"183.125\" y=\"115\" width=\"126.875\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"74\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">3000</text><text x=\"155\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">占用</text><text x=\"246\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">3500</text><text x=\"165\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">空闲共 6500 B</text>"
     }
   }
 };
