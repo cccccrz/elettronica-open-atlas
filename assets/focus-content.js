@@ -6020,6 +6020,216 @@ window.ATLAS_FOCUS = {
           "output": "flyback 4.00 V, idle 0.40\nd=-0.125  -3.00 W\nd= 0.000   0.00 W\nd= 0.125   3.00 W\nd= 0.250   4.00 W\nd= 0.500   0.00 W\nseries 159.15 kHz\nX=-4.5 ohm, I=0.595 A\nX=+4.5 ohm, I=0.595 A\n40 mA -> 3.0 V\n64 mA -> 0.0 V\n80 mA -> 0.0 V"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "statistics-regression",
+      "chapterTitle": "回归及模型诊断",
+      "intro": "本章从线性回归的条件均值和最小二乘开始，研究系数的抽样不确定性、残差诊断与平方和分解，再比较模型的训练拟合和未见数据预测能力。贯穿例子为一组原创传感器校准数据。",
+      "lessons": [
+        {
+          "id": "statistics-regression-linear-model",
+          "title": "线性回归模型",
+          "english": "Linear regression model",
+          "number": "04.01",
+          "definition": "**线性回归**（Linear regression）用对未知系数线性的函数描述响应变量的条件均值。输入为解释变量，输出为响应变量，实际观察值可由条件均值加上随机误差构成。最小二乘是一种估计系数的方法，而不是因果推断的保证。",
+          "formula": "\\[Y_i=\\beta_0+\\beta_1x_i+\\varepsilon_i\\]\\[E[\\varepsilon_i\\mid x_i]=0.\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "直线、随机误差和观测值",
+              "body": "例如传感器以已知输入电压 x 为校准量，输出 y 随电路噪声而变化。若条件均值可用直线描述，截距 \\(\\beta_0\\) 是零输入时的理论平均输出，斜率 \\(\\beta_1\\) 是输入增加一个单位对应的平均输出变化。误差 \\(\\varepsilon_i=Y_i-E[Y_i\\mid x_i]\\) 是相对于真实条件均值的偏离，不可直接观测。若零输入不在观测范围内，截距仅是数学参数，物理解释需谨慎。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "最小二乘与正交投影",
+              "body": "设样本中心化平方和 \\(S_{xx}=\\sum_i(x_i-\\bar x)^2\\)，交叉和 \\(S_{xy}=\\sum_i(x_i-\\bar x)(y_i-\\bar y)\\)。普通最小二乘（Ordinary least squares, OLS）最小化 \\(\\sum_i(y_i-b_0-b_1x_i)^2\\)。令对截距、斜率的偏导为零，得到 \\(\\sum_i e_i=0\\) 和 \\(\\sum_i x_ie_i=0\\)，其中 \\(e_i=y_i-\\widehat y_i\\)。于是 \\[\\widehat\\beta_1=\\frac{S_{xy}}{S_{xx}}\\quad(S_{xx}>0)\\]\\[\\widehat\\beta_0=\\bar y-\\widehat\\beta_1\\bar x.\\] 拟合直线通过样本中心，竖直残差平方和最小。多解释变量下矩阵写作 \\(\\mathbf y=X\\boldsymbol\\beta+\\boldsymbol\\varepsilon\\)，X 为包含截距列的 n×p 设计矩阵。当满列秩时有唯一 OLS 解 \\((X^TX)^{-1}X^T\\mathbf y\\)。实际计算常用 QR 或 SVD 避免显式求逆；见正交投影与最小二乘章节。线性指对系数线性，例如加入已知 x² 列仍是线性回归。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "相关、回归与因果",
+              "body": "在两个变量的样本方差非零时，Pearson 样本相关系数 \\(r=S_{xy}/\\sqrt{S_{xx}S_{yy}}\\)，其中 \\(S_{yy}=\\sum_i(y_i-\\bar y)^2\\)。相关系数无量纲，交换两个变量数值不变；预测 y 的斜率则有 y/x 的量纲，交换变量通常不是其倒数。在带截距的一元 OLS 中，\\(\\widehat\\beta_1=r\\sqrt{S_{yy}/S_{xx}}\\)。相关接近零不排除非线性关系，显著相关也不能证明输入造成输出变化；混杂变量、选择偏差和反向因果都能产生相关。需要实验设计或额外识别假设才适合因果解释。"
+            }
+          ],
+          "example": "校准记录 x=0、1、2、3、4；y=3、3、6、7、11。求拟合直线。",
+          "examples": [
+            {
+              "prompt": "校准记录 x=0、1、2、3、4；y=3、3、6、7、11。求拟合直线。",
+              "solution": "\\(\\bar x=2,\\bar y=6,S_{xx}=10,S_{xy}=20\\)，因此斜率为 2，截距为 2，\\(\\widehat y=2+2x\\)。五个残差为 1、−1、0、−1、1，和为零，且 \\(\\sum_i x_ie_i=0\\)。"
+            },
+            {
+              "prompt": "若 x 取 −2、−1、0、1、2，y=x²，样本 Pearson 相关系数是多少？",
+              "solution": "均值 \\(\\bar x=0,\\bar y=2\\)，交叉和因对称为零，两变量均有正样本方差，故 r=0。但 y 完全由 x 决定，是非线性关系。"
+            }
+          ],
+          "mistake": "最小二乘拟合的是 y 方向误差；高相关或显著斜率并不能直接证明因果。",
+          "diagram": "regression-fit"
+        },
+        {
+          "id": "statistics-regression-inference",
+          "title": "回归系数估计与检验",
+          "english": "Regression coefficient inference",
+          "number": "04.02",
+          "definition": "**回归系数标准误**（Standard error）描述同一设计与数据生成模型下估计系数的抽样波动。参数估计量与估计值要区分；区间和检验的概率解释沿用参数估计及区间检验章节。",
+          "formula": "\\[\\widehat\\sigma^2=\\frac{\\mathrm{SSE}}{n-p}\\]\\[\\operatorname{Cov}(\\widehat{\\boldsymbol\\beta}\\mid X)\\]\\[=\\sigma^2(X^TX)^{-1}.\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "条件均值、同方差和正态假设",
+              "body": "固定设计 X 满列秩且 n>p；若 \\(E[\\boldsymbol\\varepsilon\\mid X]=0\\)，OLS 在给定 X 时无偏。若又有 \\(\\operatorname{Cov}(\\boldsymbol\\varepsilon\\mid X)=\\sigma^2 I\\)，则上述协方差成立，残差平方和 SSE 除以 n−p 无偏估计 \\(\\sigma^2\\)。它们并不要求误差正态；Gauss–Markov 定理给出在这些条件下 OLS 在所有线性无偏估计量中协方差最优。若进一步给定 X 时误差联合正态且正方差，则可得到经典有限样本 t、F 推断。真实数据若异方差或相关，需要相应稳健标准误或模型，不能只因为拟合成功便使用经典标准误。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "系数置信区间与 t 检验",
+              "body": "一元带截距模型 p=2，斜率标准误 \\(\\operatorname{SE}(\\widehat\\beta_1)=\\widehat\\sigma/\\sqrt{S_{xx}}\\)。在上述经典正态条件下，检验 \\(H_0:\\beta_1=b\\) 的统计量为 \\[T=\\frac{\\widehat\\beta_1-b}{\\operatorname{SE}(\\widehat\\beta_1)}\\] 且在原假设下服从 \\(t_{n-2}\\)。设 \\(t_{q,\\nu}\\) 是自由度 ν 的 q 分位数，对应双侧置信区间 \\(\\widehat\\beta_1\\pm t_{1-\\alpha/2,n-2}\\operatorname{SE}(\\widehat\\beta_1)\\)。多元情形的单个系数描述在其他解释变量固定时的线性平均关联；它依赖模型，不能自然升级为因果效应。若残差平方和为零，常规 t 比值会因标准误为零而不可直接使用；不能把它机械解释成无限证据。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "平均响应区间与新观测预测区间",
+              "body": "在已满足经典正态假设的一元回归中，新输入 \\(x_*\\) 的拟合均值为 \\(\\widehat y_*=\\widehat\\beta_0+\\widehat\\beta_1x_*\\)。定义 \\(h_*=1/n+(x_*-\\bar x)^2/S_{xx}\\)。平均响应置信区间半宽为 \\(t_{1-\\alpha/2,n-2}\\widehat\\sigma\\sqrt{h_*}\\)；若新观测具有同样误差分布且独立于训练误差，单次新观测的预测区间半宽为 \\(t_{1-\\alpha/2,n-2}\\widehat\\sigma\\sqrt{1+h_*}\\)。多出来的 1 代表未来观测自身的误差方差。二者在样本中心最窄，离开样本中心时变宽；远离原数据范围的外推还可能违反真实线性关系，即使公式给出区间也不保证模型有效。"
+            }
+          ],
+          "example": "沿用五个校准样本，在经典正态误差假设下检验斜率为零。已知自由度 3 的双侧 95% 临界值为 3.182。",
+          "examples": [
+            {
+              "prompt": "沿用五个校准样本，在经典正态误差假设下检验斜率为零。已知自由度 3 的双侧 95% 临界值为 3.182。",
+              "solution": "\\(\\mathrm{SSE}=4,\\widehat\\sigma^2=4/3\\)，故斜率标准误约 0.36515。\\(T=2/0.36515\\approx5.477\\)，显著超过临界值，拒绝零斜率。95% 置信区间约 [0.838,3.162]。样本仅五个，模型假设仍需检查。"
+            },
+            {
+              "prompt": "在 x*=2 时比较均值区间与新观测预测区间。沿用经典模型和 3.182 临界值。",
+              "solution": "拟合值 6，\\(h_*=1/5=0.2\\)。均值区间半宽 \\(3.182\\sqrt{(4/3)0.2}\\approx1.643\\)，预测区间半宽 \\(3.182\\sqrt{(4/3)1.2}\\approx4.025\\)。得到约 [4.357,7.643] 与 [1.975,10.025]。"
+            }
+          ],
+          "mistake": "误差正态性不是构造 OLS 的前提，却是经典有限样本 t/F 精确推断的附加条件。预测区间不能用均值置信区间替代。",
+          "diagram": "regression-intervals"
+        },
+        {
+          "id": "statistics-regression-residual-analysis",
+          "title": "残差、异常值及异方差",
+          "english": "Residuals, outliers and heteroscedasticity",
+          "number": "04.03",
+          "definition": "**残差**（Residual）是观察响应减去样本拟合值，与相对真实模型的不可观测误差不同。**异方差**（Heteroscedasticity）指条件误差方差随解释变量或其他已知条件变化。",
+          "formula": "\\[e_i=y_i-\\widehat y_i\\]\\[\\mathbf e=(I-H)\\mathbf y\\]\\[H=X(X^TX)^{-1}X^T.\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "残差图寻找模型缺口",
+              "body": "在满列秩 OLS 中，H 是到设计矩阵列空间的正交投影；残差随整个样本一起确定，通常不独立。经典同方差下 \\(\\operatorname{Var}(e_i\\mid X)=\\sigma^2(1-h_{ii})\\)，其中 \\(h_{ii}\\) 是 H 的第 i 个对角元素。带截距模型的残差和总为零，因此不能仅据残差平均值为零判断模型正确。把残差画在拟合值、解释变量或采集时间上，可寻找弯曲趋势（均值模型有缺项）、漏斗形散布（可能异方差）和时间序列模式（可能相关）。正态 Q–Q 图可辅助检查尾部形状，但一张图不能证明全部假设成立。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "异常响应、高杠杆与影响点",
+              "body": "**异常值**（Outlier）在给定解释变量时响应偏离模型较大；**杠杆值**（Leverage） \\(h_{ii}\\) 反映输入设计位置的特殊性，一元截距模型中 \\(h_{ii}=1/n+(x_i-\\bar x)^2/S_{xx}\\)。远离输入中心的点杠杆可能很高。若去掉某个点导致估计或预测变化显著，它是影响点（Influential point）。三者不同：高杠杆点可以恰好位于趋势线上而并不产生大的删点变化；大的普通残差也未必强烈改变斜率。应检查数据来源、测量错误及模型敏感性，必要时使用删点比较、标准化残差或 Cook 距离，不能为了提高拟合度随意删除数据。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "异方差与相关误差的处理",
+              "body": "若给定 X 的误差均值为零，OLS 仍可无偏，但同方差协方差公式失效。在独立异方差情形可用异方差稳健协方差估计，通常依赖大样本近似；若已知条件方差的相对大小，则加权最小二乘可用 \\(w_i\\propto1/\\sigma_i^2\\) 降低高噪声观测的权重。存在时间相关或组内相关时，需要考虑相关结构、适当的聚类或时间相关稳健估计，而非只换异方差稳健标准误。变换响应也可能有帮助，但会改变建模和解释目标。"
+            }
+          ],
+          "example": "五个校准样本 x=0、1、2、3、4，求两端 x=0 与中心 x=2 的杠杆值。",
+          "examples": [
+            {
+              "prompt": "五个校准样本 x=0、1、2、3、4，求两端 x=0 与中心 x=2 的杠杆值。",
+              "solution": "\\(h_{00}=1/5+4/10=0.6\\)，中心 \\(h_{22}=1/5=0.2\\)。两端更容易影响拟合斜率，但高杠杆不等于必然是影响点。"
+            },
+            {
+              "prompt": "某批传感器拟合之后，残差在小输入时集中在 ±0.1 V，大输入时散布到 ±1 V，平均趋势未见明显弯曲。应先考虑什么？",
+              "solution": "这是可能的条件误差方差随输入增大的迹象，应核查测量机制、重复测量及拟合值残差图，考虑稳健标准误或有依据的加权回归。不能单凭图认定一定异方差，也不能仅凭漏斗图就断言斜率有偏。"
+            }
+          ],
+          "mistake": "残差不是独立的原始误差；异常值、高杠杆和影响点不是同义词。",
+          "diagram": "regression-residual-patterns"
+        },
+        {
+          "id": "statistics-regression-anova",
+          "title": "方差分析与自由度分解",
+          "english": "Analysis of variance and degrees of freedom",
+          "number": "04.04",
+          "definition": "**方差分析**（Analysis of variance, ANOVA）在回归中将带截距 OLS 的响应总平方和分为解释平方和与残差平方和，再以均方比评价嵌套模型的拟合改善。",
+          "formula": "\\[\\mathrm{SST}=\\sum_i(y_i-\\bar y)^2\\]\\[\\mathrm{SSR}=\\sum_i(\\widehat y_i-\\bar y)^2\\]\\[\\mathrm{SSE}=\\sum_i(y_i-\\widehat y_i)^2\\]\\[\\mathrm{SST}=\\mathrm{SSR}+\\mathrm{SSE}.\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "正交性导致平方和分解",
+              "body": "对每个观测有 \\(y_i-\\bar y=(\\widehat y_i-\\bar y)+e_i\\)。平方后求和，交叉项 \\(2\\sum_i(\\widehat y_i-\\bar y)e_i=0\\)，来自含截距的 OLS 残差对设计空间的正交性。而 \\(\\widehat y_i-\\bar y\\) 本身也位于此空间。因此分解不仅是表格记忆，而是勾股关系。无截距模型一般不能无条件套用中心化 SST 分解。本文 SSR 指回归解释平方和，某些教材用 SSR 指残差平方和，应以明确定义为准。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "自由度及总体 F 检验",
+              "body": "设计矩阵满列秩 p（包括截距），n>p。一列常数方向对应样本平均值，所以总自由度 n−1；解释部分 p−1；残差正交空间维数 n−p。对 p>1，在经典正态同方差独立误差模型中检验所有非截距系数为零时，\\[F=\\frac{\\mathrm{SSR}/(p-1)}{\\mathrm{SSE}/(n-p)}\\] 在原假设下服从 \\(F_{p-1,n-p}\\)，使用右尾。对同一数据、同一响应、同样误差假设下的两个嵌套模型，记受限/完整模型的残差平方和为 \\(\\mathrm{SSE}_R,\\mathrm{SSE}_F\\)，参数数分别为 p_R、p_F，则 \\[F=\\frac{(\\mathrm{SSE}_R-\\mathrm{SSE}_F)/(p_F-p_R)}{\\mathrm{SSE}_F/(n-p_F)}\\] 在受限模型成立时服从 \\(F_{p_F-p_R,n-p_F}\\)。若完整模型 SSE 为零，常规 F 比值退化，不可直接使用标准检验。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "决定系数与拟合解释",
+              "body": "含截距 OLS 且 SST>0 时，**决定系数**（Coefficient of determination） \\(R^2=1-\\mathrm{SSE}/\\mathrm{SST}\\) 位于 [0,1]，表示样本内中心化变差中被拟合解释的比例。在一元带截距模型中 \\(R^2=r^2\\)。若增加解释变量而不改变样本，最小 SSE 不会增加，因此普通 R² 不能作为选模唯一标准；测试集上按相同形式计算的 R² 则可以为负值，表示比该测试集均值这一平方损失基准更差。若响应恒定 SST=0，此公式不定义。"
+            }
+          ],
+          "example": "五个校准样本的拟合为 2+2x。计算 SST、SSR、SSE、R² 和总体 F。",
+          "examples": [
+            {
+              "prompt": "五个校准样本的拟合为 2+2x。计算 SST、SSR、SSE、R² 和总体 F。",
+              "solution": "均值 6，SST=44，拟合值为 2、4、6、8、10，所以 SSR=40，残差平方和 SSE=4。\\(R^2=40/44\\approx0.9091\\)。自由度依次为 4、1、3，\\(F=40/(4/3)=30\\)，恰等于 04.02 中斜率 t 统计量的平方。一元模型时两种检验等价。"
+            },
+            {
+              "prompt": "同一批 n=20 的数据比较两个嵌套模型：受限 p_R=2、SSE_R=60；完整 p_F=4、SSE_F=40。求部分 F。",
+              "solution": "分子均方为 \\((60-40)/(4-2)=10\\)，分母为 \\(40/(20-4)=2.5\\)，故 F=4。在经典假设且受限模型正确时参考 \\(F_{2,16}\\)，再用右尾概率决定是否拒绝，不能仅凭 SSE 减少便判定变量有效。"
+            }
+          ],
+          "mistake": "自由度必须包含截距和实际设计秩；无截距或不同数据的模型不能直接套用同一平方和比较。"
+        },
+        {
+          "id": "statistics-regression-model-selection",
+          "title": "模型比较、过拟合与验证",
+          "english": "Model comparison, overfitting and validation",
+          "number": "04.05",
+          "definition": "**过拟合**（Overfitting）指模型对训练样本特有的随机波动适应过多，导致在目标未见数据上的预测能力不佳。模型选择不仅看样本内拟合，还应看复杂度、验证误差和使用目标。",
+          "formula": "\\[R^2_{\\mathrm{adj}}=1-\\frac{\\mathrm{SSE}/(n-p)}{\\mathrm{SST}/(n-1)}\\]\\[\\mathrm{RMSE}=\\sqrt{\\frac1m\\sum_{j=1}^m(y_j-\\widehat y_j)^2}.\\]",
+          "sections": [
+            {
+              "number": "04.05.01",
+              "title": "复杂度惩罚与训练误差",
+              "body": "调整决定系数在同一个含截距 OLS 数据集、满列秩、n>p、SST>0 时，通过自由度惩罚无助于拟合的参数；可能下降甚至为负。AIC/BIC 是基于似然的另一类惩罚准则，常用形式 \\(\\mathrm{AIC}=2k-2\\log\\widehat L\\)、\\(\\mathrm{BIC}=k\\log n-2\\log\\widehat L\\)，k 为估计的自由参数数目（例如 Gaussian 线性回归中的系数及误差方差），在相同观测、可比较的似然下数值较小者优先；两者的设计目标不同，也不是泛化误差的直接观测。训练 R² 提升、调整 R² 提升或某个信息准则变小，都不保证模型适合目标用途。"
+            },
+            {
+              "number": "04.05.02",
+              "title": "训练、验证与最终测试",
+              "body": "将拟合模型、选择超参数、最终评价分别放在训练集、验证集和未参与选择的测试集上。小样本可在训练数据内部使用 k 折交叉验证选择模型（详细算法见后续重抽样章）；最终测试集应保留，若反复用它选择模型，就不再是独立的最终评价。预处理如标准化、缺失填补、特征选择也必须只从训练折拟合，再应用于对应验证折，否则会发生数据泄漏。时间序列应按时间顺序做验证，来自同一设备或受试对象的相关观测可按组切分，避免随机切分产生虚高成绩。"
+            },
+            {
+              "number": "04.05.03",
+              "title": "在预测与解释间作选择",
+              "body": "预测时根据业务损失选择指标，如电压预测 RMSE（与输出相同量纲）或对异常值较不敏感的 MAE，即绝对残差平均值。还需比较模型的验证表现、误差分布、部署成本和外推范围。解释性工作则要从物理机理、参数可识别性、混杂变量和先验设计出发，不能通过自动逐步筛选后直接把未校正的经典 p 值当作预先规定检验结果。若评估两者时目标不同，最优模型也未必相同。"
+            }
+          ],
+          "example": "同一 n=20 样本，SST=100。简单模型 p=2、SSE=20；复杂模型 p=6、SSE=18。比较 R² 和调整 R²。",
+          "examples": [
+            {
+              "prompt": "同一 n=20 样本，SST=100。简单模型 p=2、SSE=20；复杂模型 p=6、SSE=18。比较 R² 和调整 R²。",
+              "solution": "普通 R² 分别为 0.80、0.82。调整值分别为 \\(1-(20/18)/(100/19)\\approx0.7889\\)，\\(1-(18/14)/(100/19)\\approx0.7557\\)。新增参数减少了训练 SSE，但自由度调整后反而较差。仍应考查验证表现。"
+            },
+            {
+              "prompt": "三个未见样本真实 y=2、4、6。模型 A 预测 2、5、5，模型 B 预测 1、4、8。比较测试 RMSE。",
+              "solution": "A 的平方误差和为 2，RMSE=\\(\\sqrt{2/3}\\approx0.8165\\)；B 的平方误差和为 5，RMSE=\\(\\sqrt{5/3}\\approx1.291\\)。在此测试样本上 A 更好；若据这组数据继续调模型，就要另留最终测试数据。"
+            }
+          ],
+          "mistake": "训练误差更低不代表泛化更好；最终测试数据不应参与模型选择。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：从五个校准样本到回归诊断",
+          "language": "python",
+          "intro": "使用 Python 3 标准库实现本章的一元带截距 OLS。程序检查样本数量与输入变化，输出系数、残差、平方和及斜率标准误。",
+          "code": "from math import sqrt\n\n# 原创五个校准样本：输入 x 与输出 y\nx = [0, 1, 2, 3, 4]\ny = [3, 3, 6, 7, 11]\nn = len(x)\nmx, my = sum(x)/n, sum(y)/n\nsxx = sum((v-mx)**2 for v in x)\n# 至少两个不同的输入值，斜率才可识别\nif n <= 2 or sxx == 0:\n    raise ValueError(\"need n > 2 and varied x\")\nsxy = sum((a-mx)*(b-my) for a,b in zip(x,y))\nb1 = sxy/sxx\nb0 = my-b1*mx\nfit = [b0+b1*v for v in x]\nres = [a-b for a,b in zip(y,fit)]\nsse = sum(v*v for v in res)\nssr = sum((v-my)**2 for v in fit)\nsst = sum((v-my)**2 for v in y)\n# 有截距的最小二乘回归满足平方和分解\nassert abs(sst-ssr-sse) < 1e-10\nmse = sse/(n-2)  # 估计误差方差，消耗两个自由度\nr2 = 1-sse/sst if sst > 0 else float(\"nan\")\nse = sqrt(mse/sxx)\nprint(f\"intercept={b0:.2f}, slope={b1:.2f}\")\nprint(\"residuals =\", [round(v, 2) for v in res])\nprint(f\"SST={sst:.2f}, SSR={ssr:.2f}, SSE={sse:.2f}\")\nprint(f\"MSE={mse:.4f}, R2={r2:.4f}, SE(slope)={se:.4f}\")",
+          "explanation": [
+            "中心化交叉和除以输入平方和得到斜率，截距使拟合通过样本中心。",
+            "用残差、拟合值和响应分别计算三种平方和并验证分解；误差方差估计除以 n−2，而不是 n。",
+            "经典斜率标准误只有在相应误差条件成立时才有统计解释；这些五个样本仅用于可复现计算，并未验证真实传感器。"
+          ],
+          "output": "intercept=2.00, slope=2.00\nresiduals = [1.0, -1.0, 0.0, -1.0, 1.0]\nSST=44.00, SSR=40.00, SSE=4.00\nMSE=1.3333, R2=0.9091, SE(slope)=0.3651"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -6438,6 +6648,18 @@ window.ATLAS_FOCUS = {
     "ir04-charge": {
       "caption": "死区内的节点电压。蓝线代表 80 mA，40 ns 后钳在零伏。橙线代表 40 mA，50 ns 时还有 3 V。虚线标出同一开通时刻，图中两股电流都从节点流出。",
       "body": "<path d=\"M34 14V136H316M34 97H294M242 136V145\" stroke=\"#6b8095\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M294 14V145\" stroke=\"#6b8095\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M34 32L242 136H294\" stroke=\"#145a9b\" stroke-width=\"3.5\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M34 32L294 97\" stroke=\"#a34413\" stroke-width=\"3.5\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"294\" cy=\"97\" r=\"4\" fill=\"#a34413\"/><circle cx=\"242\" cy=\"136\" r=\"4\" fill=\"#145a9b\"/><text x=\"22\" y=\"39\" text-anchor=\"end\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">8</text><text x=\"22\" y=\"104\" text-anchor=\"end\" style=\"font-size:19.5px;font-weight:600;fill:#a34413\">3</text><text x=\"22\" y=\"142\" text-anchor=\"end\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">0</text><text x=\"48\" y=\"23\" text-anchor=\"start\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">节点电压 (V)</text><text x=\"236\" y=\"53\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a34413\">40 mA</text><text x=\"96\" y=\"123\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#145a9b\">80 mA</text><text x=\"34\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">0</text><text x=\"133\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">时间 (ns)</text><text x=\"242\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">40</text><text x=\"294\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#203e58\">50</text>"
+    },
+    "regression-fit": {
+      "caption": "五个原创校准点（橙）及 OLS 直线（青）。橙色竖线为观测与拟合值之差；零残差的点恰在直线上。",
+      "body": "<path d=\"M55 142L298 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M55 142L55 20\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"310\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><text x=\"24\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><path d=\"M55 122L275 42\" stroke=\"#61c9d2\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M55 112L55 122\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"55\" cy=\"112\" r=\"4\" fill=\"#f0a167\"/><path d=\"M110 112L110 102\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"110\" cy=\"112\" r=\"4\" fill=\"#f0a167\"/><path d=\"M165 82L165 82\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"165\" cy=\"82\" r=\"4\" fill=\"#f0a167\"/><path d=\"M220 72L220 62\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"220\" cy=\"72\" r=\"4\" fill=\"#f0a167\"/><path d=\"M275 32L275 42\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"275\" cy=\"32\" r=\"4\" fill=\"#f0a167\"/><text x=\"55\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"165\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"275\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"24\" y=\"122\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"24\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">6</text><text x=\"24\" y=\"42\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10</text><text x=\"202\" y=\"28\" text-anchor=\"middle\" fill=\"#61c9d2\" style=\"font-size:18px\">拟合线</text>"
+    },
+    "regression-intervals": {
+      "caption": "同一 x*=2 的 95% 平均响应区间与单次新观测预测区间，点估计均为 6；两条区间按同一纵轴精确绘制，后者额外计入新观测噪声。",
+      "body": "<path d=\"M48 150L48 18\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"25\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><text x=\"26\" y=\"134\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><path d=\"M48 128L305 128\" stroke=\"#50667a\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"26\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">6</text><path d=\"M48 84L305 84\" stroke=\"#50667a\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"26\" y=\"46\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10</text><path d=\"M48 40L305 40\" stroke=\"#50667a\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><path d=\"M124 102.07300000000001L124 65.927\" stroke=\"#61c9d2\" stroke-width=\"3\" fill=\"none\"/><path d=\"M115 102.07300000000001L133 102.07300000000001\" stroke=\"#61c9d2\" stroke-width=\"2\" fill=\"none\"/><path d=\"M115 65.927L133 65.927\" stroke=\"#61c9d2\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"124\" cy=\"84\" r=\"4\" fill=\"#61c9d2\"/><path d=\"M245 128.275L245 39.724999999999994\" stroke=\"#f0a167\" stroke-width=\"3\" fill=\"none\"/><path d=\"M236 128.275L254 128.275\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><path d=\"M236 39.724999999999994L254 39.724999999999994\" stroke=\"#f0a167\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"245\" cy=\"84\" r=\"4\" fill=\"#f0a167\"/><text x=\"124\" y=\"168\" text-anchor=\"middle\" fill=\"#61c9d2\" style=\"font-size:18px\">均值区间</text><text x=\"245\" y=\"168\" text-anchor=\"middle\" fill=\"#f0a167\" style=\"font-size:18px\">预测区间</text>"
+    },
+    "regression-residual-patterns": {
+      "caption": "残差图的两种示意形态（非校准样本的实际残差）：左侧未见明显结构，右侧散布随拟合值增大而增宽，提示可能异方差。虚线表示零残差。",
+      "body": "<text x=\"83\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">无明显结构</text><path d=\"M18 88L151 88\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M18 36L18 139\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M18 139L151 139\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><circle cx=\"29\" cy=\"70\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"44\" cy=\"106\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"59\" cy=\"61\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"74\" cy=\"124\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"89\" cy=\"79\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"104\" cy=\"97\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"119\" cy=\"61\" r=\"4\" fill=\"#61c9d2\"/><circle cx=\"134\" cy=\"106\" r=\"4\" fill=\"#61c9d2\"/><text x=\"85\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">拟合值</text><text x=\"248\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">漏斗形</text><path d=\"M183 88L316 88\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M183 36L183 139\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M183 139L316 139\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><circle cx=\"194\" cy=\"94.3\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"209\" cy=\"80.8\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"224\" cy=\"103.3\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"239\" cy=\"69.1\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"254\" cy=\"115\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"269\" cy=\"55.6\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"284\" cy=\"128.5\" r=\"4\" fill=\"#f0a167\"/><circle cx=\"299\" cy=\"43\" r=\"4\" fill=\"#f0a167\"/><text x=\"250\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">拟合值</text>"
     }
   }
 };
