@@ -1,5 +1,7 @@
 # Elettronica · 电子工程知识图谱
 
+**简体中文** | [English](README.en.md)
+
 面向电子工程学习者的公开知识库：以系统化的学科目录、教材式讲解和可交互图解，帮助读者建立知识之间的联系，从基础数学到工程应用逐步理解。
 
 **[进入公开网站 →](https://cccccrz.github.io/elettronica-open-atlas/)**
