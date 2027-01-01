@@ -9616,6 +9616,200 @@ window.ATLAS_FOCUS = {
           "output": "2 [3.0, 2.5] 0.750 0.00\n2 [3.0, 0.5, 1.0] 0.750 0.00"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "optimization-engineering-optimization",
+      "chapterTitle": "多目标、鲁棒与工程优化",
+      "intro": "一批日志要做分组聚合。多开几个工作进程可以早点交付，却可能多耗电。若必须在下一批到达前完成，哪种配置值得保留？本章先在同一批数据上比较方案，再让负载发生变化，最后用观测数据估计延迟对负载的敏感程度。",
+      "lessons": [
+        {
+          "id": "optimization-engineering-optimization-pareto",
+          "title": "Pareto 最优与权衡",
+          "english": "Pareto optimality and trade-offs",
+          "number": "05.01",
+          "definition": "同一批日志只选一种配置，输出必须完全相同。把完成时间和整批能耗都压低，是一个**多目标优化**（multiobjective optimization）问题。以秒为时间单位，以 \\(100\\,\\mathrm J\\) 为能量单位，分别记数值为 \\(t,e\\)。图中每个点代表一次完整执行，越靠左越快，越靠下越省电。",
+          "formula": "设满足全部硬约束的配置组成**可行集**（feasible set）\\(X\\)。对 \\(x\\in X\\)，记目标向量为 \\(f(x)=(t_x,e_x)\\)。统一按最小化比较，若还要最大化吞吐量 \\(q\\)，可把它写成最小化 \\(-q\\)。对可行方案 \\(x,y\\)，若对每个目标 \\(i\\) 都有\\[f_i(x)\\le f_i(y),\\]称 \\(x\\) **弱支配**（weak dominance）\\(y\\)。若还至少有一项严格小于，称 \\(x\\) **帕累托支配**（Pareto dominance）\\(y\\)。若每一项都严格小于，则称为**强支配**（strict dominance in all objectives）。下文的“支配”指帕累托支配。",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "先查内存，再比较坐标",
+              "body": "这组教学数据来自五种假设的执行配置。按 \\(A,B,C,D,E\\) 的顺序，峰值内存分别为 \\(8,6,4,5,12\\) 吉比字节，预算为 \\(8\\,\\mathrm{GiB}\\)。记录的时间与能耗数值为\\[A=(2,9),\\quad B=(5,7),\\]\\[C=(8,3),\\quad D=(5,9),\\]\\[E=(1,2).\\]即使 \\(E\\) 在两个目标上都领先，也要先排除。\\(B\\) 与 \\(D\\) 同时完成，少耗 \\(200\\,\\mathrm J\\)，所以 \\(B\\) 支配 \\(D\\)。\\(A\\) 快于 \\(B\\)，却多耗 \\(200\\,\\mathrm J\\)，两者互不支配。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "从配置集合到目标前沿",
+              "body": "不存在另一个可行方案支配 \\(x\\) 时，称 \\(x\\) 为**帕累托最优解**（Pareto optimum）。所有这样的决策构成**帕累托集**（Pareto set），它们在目标空间的像构成**帕累托前沿**（Pareto front）。本例保留 \\(A,B,C\\)。若另有一种可行配置与 \\(B\\) 同坐标，两种决策都保留，前沿上只计一个点。若仅要求没有可行方案强支配它，得到的是**弱帕累托最优解**（weak Pareto optimum）。本例的 \\(D\\) 恰好是弱帕累托最优解。\\(A\\) 只改善了时间，\\(B\\) 只改善了能耗，\\(C\\) 更慢，三者都没有同时改善两项。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "权重、单位与选择偏好",
+              "body": "**加权和标量化**（weighted-sum scalarization）把多个目标换成一个分数。令时间权重 \\(w\\in[0,1]\\)，按前述尺度最小化\\[S_x=w t_x+(1-w)e_x.\\]当 \\(0<w<1\\) 时，任一全局最小解都在前沿上，因为支配它的解会有更低分。若某项权重为零，最小解只保证弱帕累托最优。两项权重相等时，多等一秒与节省 \\(100\\,\\mathrm J\\) 的效果恰好抵消。若直接用焦耳数替换 \\(e\\) 而不调整系数，偏好就变了。"
+            },
+            {
+              "number": "05.01.04",
+              "title": "为什么调遍权重也选不到中间点",
+              "body": "三个分数分别为\\[S_A=9-7w,\\quad S_B=7-2w,\\]\\[S_C=3+5w.\\]若 \\(B\\) 得分最低，允许并列，必须同时满足\\[S_B\\le S_A\\iff w\\le 2/5,\\]\\[S_B\\le S_C\\iff w\\ge 4/7.\\]两区间无交集。图中虚线的中点 \\((5,6)\\) 比 \\(B\\) 省电，但它不在可选清单里。当 \\(w<1\\) 时，中点分数严格低于 \\(B\\)，又恰好等于两端分数的平均值，至少有一个端点得分更低或与中点持平。当 \\(w=1\\) 时，\\(A\\) 更快。这解释了非凸前沿上的**非支撑点**（unsupported point）为何会被遗漏。若允许跨批随机混用并按长期均值评价，目标集合会改变，单批期限也无法从均值推出。"
+            },
+            {
+              "number": "05.01.05",
+              "title": "用期限找回非支撑点",
+              "body": "**阈值约束法**（epsilon-constraint method）把一个目标改为约束。给定时间上限 \\(\\varepsilon\\)，求\\[\\min_{x\\in X,\\ t_x\\le\\varepsilon} e_x.\\]在能耗相同的最小解中再选用时最短者，这样任何支配者都会在第一轮或第二轮胜出。取 \\(\\varepsilon=5\\) 时，\\(A,B,D\\) 入围，选中 \\(B\\)。若要求不足两秒就完成，可行集为空，应报告无解。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "当时间权重从零增至一，哪一点先胜出？在什么权重下会并列？",
+              "solution": "令 \\(9-7w=3+5w\\)，得 \\(w=1/2\\)。在此之前 \\(C\\) 胜出，之后 \\(A\\) 胜出。交点上两端都得 \\(11/2\\) 分，\\(B\\) 得 \\(6\\) 分，\\(D\\) 得 \\(7\\) 分。\\(D\\) 在内部权重下被支配，在两个端点也分别输给 \\(C\\) 或 \\(A\\)。"
+            },
+            {
+              "prompt": "另有两个可行点 \\((2,4)\\) 和 \\((2,6)\\)。若只按用时打分，较耗电的点能否最优？",
+              "solution": "取 \\(w=1\\)，两个点都得 \\(2\\) 分，都是这组点的最小解。前者支配后者，却没有强支配后者。若按能耗打破平局，就只剩前者。"
+            }
+          ],
+          "example": "当时间权重从零增至一，哪一点先胜出？在什么权重下会并列？",
+          "mistake": "可行性取决于约束，支配关系取决于比较的目标。修改内存预算、改用最坏用时或增加一个目标，都要回到原始配置重新筛选。",
+          "diagram": "optimization-engineering-optimization-front"
+        },
+        {
+          "id": "optimization-engineering-optimization-robust",
+          "title": "鲁棒优化与不确定集",
+          "english": "Robust optimization and uncertainty sets",
+          "number": "05.02",
+          "definition": "部署时先选配置，随后才知道数据倾斜和网络拥塞的程度。把允许出现的扰动组合记作**不确定集**（uncertainty set）\\(\\mathcal U\\)。**鲁棒优化**（robust optimization）在这里要求同一配置对集合内每一种扰动都按时完成。图中蓝段为标称用时，橙段为两种扰动同时取上界时的额外用时。",
+          "formula": "令 \\(u,v\\) 为两种扰动的无量纲强度，\\(a_x,b_x\\) 为以秒计的响应系数。设时间数值为\\[T_x(u,v)=t_x+a_xu+b_xv.\\]设期限的秒数为 \\(L\\)，要求\\[\\sup_{(u,v)\\in\\mathcal U} T_x(u,v)\\le L.\\]对于**盒式不确定集**（box uncertainty set）\\(\\mathcal U=[-1,1]^2\\)，最坏时间为\\[T_x^+=t_x+|a_x|+|b_x|.\\]每一项至多贡献其系数的绝对值，且两个扰动可各自取与系数同号的端点，所以这个上界可以达到。",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "从截止时间倒推余量",
+              "body": "沿用内存合格的四个配置。按 \\(A,B,C,D\\) 排列，系数对依次为 \\((1,0.5)\\)、\\((0.6,0.4)\\)、\\((0.5,0.5)\\)、\\((0.3,0.2)\\)。取 \\(L=6\\)，\\(B\\) 的标称余量是 \\(6-5=1\\) 秒，恰好覆盖额外的 \\(0.6+0.4=1\\) 秒。四种配置的最坏时间分别为 \\(3.5,6,9,5.5\\) 秒。若能耗仍按标称值计，按时者中 \\(B\\) 最省电。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "扰动能否同时达到峰值",
+              "body": "若测量或机理支持两种扰动共享预算，可试用 \\(|u|+|v|\\le1\\)。此时附加时间至多为\\[\\max(|a_x|,|b_x|),\\]因为每个系数的绝对值都不超过两者中的较大值。把全部预算给绝对值较大的那一项并选对符号，就能达到上界。\\(B\\) 的最坏时间变成 \\(5.6\\) 秒。若两个峰值确实可以同时出现，改用这个较小的集合会漏掉违约情形。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "保证范围与决策时点",
+              "body": "扩大不确定集只会保持或缩小鲁棒可行集。这里没有为扰动指定概率，不能从按时保证推出某个百分位的估计。若部署后能观测到拥塞再调度，决策就可能依赖观测值。直接对每种扰动单独挑最快配置，相当于假设提前知道未来，不能证明固定配置可行。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "若期限为 \\(5.8\\) 秒，分别检查两个不确定集下的 \\(B\\)。若误把网络项写成 \\(-0.4v\\)，盒式最坏值会下降吗？",
+              "solution": "盒式最坏值为 \\(6>5.8\\)，共享预算下为 \\(5.6\\le5.8\\)。系数变号后，盒式集合仍允许 \\(u=1,v=-1\\)，额外时间仍为一秒。在仅允许非负扰动的模型中则要重新计算。"
+            },
+            {
+              "prompt": "把盒子改为 \\([-\\rho,\\rho]^2\\)，其中 \\(\\rho\\ge0\\)。\\(B\\) 在六秒期限下最多能承受多大的半径？",
+              "solution": "额外时间为 \\(\\rho(0.6+0.4)=\\rho\\) 秒，故 \\(5+\\rho\\le6\\)，最大半径为 \\(1\\)。半径为零时退回标称模型。"
+            }
+          ],
+          "example": "若期限为 \\(5.8\\) 秒，分别检查两个不确定集下的 \\(B\\)。若误把网络项写成 \\(-0.4v\\)，盒式最坏值会下降吗？",
+          "mistake": "对非线性响应直接代入盒子角点可能漏掉最大值。例如在 \\([-1,1]\\) 上，\\(1-u^2\\) 在内部点 \\(u=0\\) 取最大值 \\(1\\)，两个端点的函数值都为零。",
+          "diagram": "optimization-engineering-optimization-box"
+        },
+        {
+          "id": "optimization-engineering-optimization-design",
+          "title": "资源、功耗与延迟约束设计",
+          "english": "Design under resource, power and latency constraints",
+          "number": "05.03",
+          "definition": "把作业部署到共享节点时，内存、供电和截止时间分别限制不同的物理量。**平均功率**（average power）是给定时间窗内的能耗除以窗长。只要运行时间足够短，整批耗能较少的配置也可能需要更高的功率。",
+          "formula": "令 \\(M_x\\) 为峰值内存的吉比字节数，\\(P_x\\) 为标称运行期间平均功率的瓦数。因 \\(1\\,\\mathrm W=1\\,\\mathrm{J/s}\\)，有\\[P_x=\\frac{100e_x}{t_x},\\quad t_x>0.\\]取标称平均功率预算 \\(200\\,\\mathrm W\\)，最坏用时按上一节的单位盒计算。在可行配置中最小化标称整批能耗，约束为\\[M_x\\le8,\\quad P_x\\le200,\\]\\[T_x^+\\le L.\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "三道约束如何改变选择",
+              "body": "先看内存，排除 \\(E\\)。\\(A,B,C,D\\) 的标称平均功率分别为 \\(450,140,37.5,180\\) 瓦，故再排除 \\(A\\)。取 \\(L=6\\)，\\(C\\) 来不及完成，余下 \\(B,D\\)。\\(B\\) 比 \\(D\\) 每批节省 \\(200\\,\\mathrm J\\)，代价是少了半秒的最坏时间余量。若期限缩至 \\(5.5\\) 秒，只有 \\(D\\) 合格。若一开始就丢掉标称前沿外的点，会错误地报告无解。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "从处理时间到交付时间",
+              "body": "**端到端延迟**（end-to-end latency）要按实际交付路径计时。若输入排队、计算、结果提交串行发生，且首尾两段合计最多耗时 \\(0.4\\) 秒，给六秒交付期限预留这部分后，计算预算只有 \\(5.6\\) 秒。此时 \\(D\\) 可保证交付，\\(B\\) 不能靠这组上界作保证。若阶段重叠，应按依赖路径核算。持续到达的批次还要验证队列是否会积压。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "离散档位与连续调节",
+              "body": "工作进程数和实例型号是离散选择。小清单可逐项核算，若有 \\(n\\) 个配置、\\(m\\) 个目标，直接两两判定前沿至多需要 \\(O(mn^2)\\) 次标量比较。若每个档位还可以连续调频，可先固定档位，在允许区间内求解频率子问题，再比较各档最优值。若枚举覆盖全部档位，正确排除不可行档位，并在每个可行档位求得全局最小值，取其中最小者就能保证整体最优。"
+            },
+            {
+              "number": "05.03.04",
+              "title": "从功率预算到实机测量",
+              "body": "对运行期间的功率随时间积分，得到整批能耗。计量范围应包含相同的处理器、内存及外围设备。若供电限制约束瞬时峰值，需要功率轨迹或可信上界。若还要求所有负载下都符合平均功率预算，就需要同一扰动下的能耗与时长模型，单有最坏时间不能证明功率达标。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "保留两项资源预算。对任意非负期限 \\(L\\)，列出最省电配置，包括边界。",
+              "solution": "按最坏时间排序，\\(D,B,C\\) 依次在 \\(5.5,6,9\\) 秒进入，能耗依次为 \\(900,700,300\\) 焦耳。故 \\(L<5.5\\) 时无解，\\(5.5\\le L<6\\) 选 \\(D\\)，\\(6\\le L<9\\) 选 \\(B\\)，\\(L\\ge9\\) 选 \\(C\\)。"
+            },
+            {
+              "prompt": "某次运行先以 \\(300\\,\\mathrm W\\) 工作一秒，后以 \\(100\\,\\mathrm W\\) 工作四秒。它满足哪种两百瓦预算？",
+              "solution": "总能耗为 \\(300+4\\times100=700\\) 焦耳，平均为 \\(700/5=140\\) 瓦，符合整批平均预算。第一秒的功率已超出瞬时上限。"
+            }
+          ],
+          "example": "保留两项资源预算。对任意非负期限 \\(L\\)，列出最省电配置，包括边界。",
+          "mistake": "这里比较同一任务的一次完整执行。若改变批大小、输出精度或缓存预热条件，需要先恢复可比的工作量与质量要求。",
+          "diagram": ""
+        },
+        {
+          "id": "optimization-engineering-optimization-estimation",
+          "title": "估计损失函数、正则化与优化",
+          "english": "Estimation loss, regularization and optimization",
+          "number": "05.04",
+          "definition": "配置 \\(B\\) 的数据倾斜系数从哪里来？固定网络扰动为零，记录相对标称五秒的时间增量。用一条过原点的直线拟合增量，就能把估计问题写成优化问题。**损失函数**（loss function）衡量一次预测偏差的代价，**正则化**（regularization）则在拟合误差之外对参数施加额外约束或惩罚。",
+          "formula": "令第 \\(i\\) 次试验的倾斜强度为 \\(u_i\\)，实测增量的秒数为 \\(y_i\\)，预测为 \\(\\theta u_i\\)。取残差 \\(r_i=\\theta u_i-y_i\\)，样本数为 \\(n\\)。**岭回归**（ridge regression）在这里最小化\\[J(\\theta)=\\sum_{i=1}^n r_i^2+\\lambda\\theta^2,\\]其中 \\(\\lambda\\ge0\\)。令 \\(H=\\sum_i u_i^2\\)，\\(g=\\sum_i u_i y_i\\)，则\\[J^\\prime(\\theta)=2(H+\\lambda)\\theta-2g.\\]若 \\(H+\\lambda>0\\)，二阶导数为正，唯一全局最小解为\\[\\hat\\theta=\\frac{g}{H+\\lambda}.\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "把分区统计量合起来",
+              "body": "两批校准记录为 \\((u_i,y_i)=(1,0.6)\\) 和 \\((-1,-0.6)\\)。第二批比标称值早完成。两条记录各贡献 \\(1\\) 给 \\(H\\)，各贡献 \\(0.6\\) 给 \\(g\\)。不加惩罚得到 \\(\\hat\\theta=0.6\\)，取 \\(\\lambda=0.4\\) 则为 \\(1.2/2.4=0.5\\)。分布式计算可在各分区累加两个统计量，汇总后只加一次惩罚。若分区的 \\(H\\) 不同，直接平均局部斜率通常与合并拟合不同。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "损失形状决定异常值的影响",
+              "body": "残差从一秒增至十秒，平方损失变为原来的一百倍，绝对损失仅变为十倍。若换成绝对损失，零残差处不可微，不能沿用上面的导数公式。还可用分段损失，在小误差处取二次式、大误差处线性增长。是否降低尖峰的影响取决于用途，真实的超时尖峰可能恰好是容量规划需要保留的信号。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "为什么拟合值不能直接充当保证",
+              "body": "把估计值 \\(0.5\\) 代入原来的盒式模型，网络系数仍取 \\(0.4\\)，预测最坏时间为 \\(5.9\\) 秒。若实际倾斜系数为 \\(0.6\\)，同一扰动下仍可能耗时六秒。可按时间先后划分拟合、验证和最终测试数据，用验证误差选惩罚强度，再单独评估单侧低估量。若有依据保证 \\(|a_B-\\hat\\theta|\\le0.1\\)，则在 \\(|u|\\le1\\) 内加回 \\(0.1\\) 秒即可覆盖该项误差。有限样本的最大误差本身不给出未来上界。"
+            },
+            {
+              "number": "05.04.04",
+              "title": "样本规模与惩罚强度",
+              "body": "若把残差平方和换成均值，同时保留原来的惩罚系数，乘回样本数后等效惩罚就变为 \\(n\\lambda\\)。要保持原解，应在均值形式中改用 \\(\\lambda/n\\)。特征换单位也会改变同一斜率所受的惩罚，应记录训练时的尺度并在部署时复用。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对这两条记录，比较惩罚系数为 \\(0.4\\) 时斜率 \\(0.5\\) 与 \\(0.6\\) 的训练误差和总目标。",
+              "solution": "斜率 \\(0.5\\) 的残差为 \\(-0.1,0.1\\)，平方和为 \\(0.02\\)，惩罚为 \\(0.1\\)，总计 \\(0.12\\)。斜率 \\(0.6\\) 恰好插值，平方和为零，惩罚为 \\(0.144\\)。前者的总目标更低，后者的样本误差更小。"
+            },
+            {
+              "prompt": "若所有试验都在 \\(u_i=0\\) 时进行，能辨认斜率吗？",
+              "solution": "此时 \\(H=g=0\\)。无惩罚时任意斜率给出相同损失。有正惩罚时最小解为零，唯一性来自惩罚，数据仍未提供倾斜响应的信息。"
+            }
+          ],
+          "example": "对这两条记录，比较惩罚系数为 \\(0.4\\) 时斜率 \\(0.5\\) 与 \\(0.6\\) 的训练误差和总目标。",
+          "mistake": "数据拟合、工程选型和鲁棒校验回答不同问题。惩罚系数控制参数收缩，目标权重表示性能取舍，扰动半径界定保证范围，三者不能互相代替。",
+          "diagram": ""
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "枚举批处理配置并求出完整权重区间",
+          "language": "Python",
+          "intro": "用 Python 3.12 标准库即可复算。按 UTF-8 保存为 batch.py，运行 python batch.py。表内时间和能量采用第一节的尺度，扰动系数用整数保存，避免期限比较中的浮点舍入。",
+          "code": "from fractions import Fraction as F\n\n# 每行依次为秒数、百焦耳数、内存 GiB、两项扰动系数（十分之一秒）。\nrows = {\"A\": (2, 9, 8, 10, 5), \"B\": (5, 7, 6, 6, 4),\n        \"C\": (8, 3, 4, 5, 5), \"D\": (5, 9, 5, 3, 2),\n        \"E\": (1, 2, 12, 0, 0)}  # E 未入围，末两项仅占位\npoints = {k: (t, e) for k, (t, e, m, _, _) in rows.items() if m <= 8}\n\n\ndef dominates(p, q):\n    # 两个目标均最小化。相同坐标不互相淘汰。\n    return p[0] <= q[0] and p[1] <= q[1] and p != q\n\n\ndef front(data):\n    return [k for k, p in data.items()\n            if not any(dominates(q, p) for q in data.values())]\n\n\ndef interval(p, data):\n    lo, hi = F(0), F(1)\n    t, e = p\n    for s, h in data.values():\n        # 本点不输给对手等价于 a*w <= b。系数为负时反向。\n        a, b = (t - e) - (s - h), h - e\n        if a > 0:\n            hi = min(hi, F(b, a))\n        elif a < 0:\n            lo = max(lo, F(b, a))\n        elif b < 0:\n            return None\n    return (lo, hi) if lo <= hi else None\n\n\ndef choose(limit, power=None):\n    # power 为空时按标称时间筛选，否则同时检查平均功率与盒式期限。\n    choices = []\n    for k, (t, e) in points.items():\n        time = F(t)\n        if power is not None:\n            a, b = rows[k][-2:]\n            time += F(abs(a) + abs(b), 10)\n            if 100 * e > power * t:\n                continue\n        if time <= limit:\n            choices.append((e, time, k))  # 能耗相同时优先更快者\n    return min(choices)[2] if choices else None\n\n\nprint(\"front\", *front(points))\nfor k, p in points.items():\n    bounds = interval(p, points)\n    print(k, \"empty\" if bounds is None else \" .. \".join(map(str, bounds)))\nprint(\"nominal\", choose(5))\nfor limit in [5, F(11, 2), 6, 9]:\n    print(\"robust\", limit, choose(limit, 200))\n\n# 合并两个分区的统计量，再加一次惩罚。\ndata = [(1, F(3, 5)), (-1, F(-3, 5))]\nH = sum(u*u for u, y in data)\ng = sum(u*y for u, y in data)\nprint(\"slope\", g/H, g/(H + F(2, 5)))",
+          "explanation": [
+            "front 保留所有互不支配的配置名。interval 把每个对手给出的半区间与当前区间相交。empty 表示连并列最低分也无法达到。",
+            "nominal 一行把时间限制在五秒。robust 各行从全部内存合格的配置重新计算，依次输出期限和配置名。None 表示无解。",
+            "slope 一行先给出无惩罚估计，再给出收缩后的估计。这里两次试验都有非零输入，分母为正。"
+          ],
+          "output": "front A B C\nA 1/2 .. 1\nB empty\nC 0 .. 1/2\nD empty\nnominal B\nrobust 5 None\nrobust 11/2 D\nrobust 6 B\nrobust 9 C\nslope 3/5 1/2"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10302,6 +10496,14 @@ window.ATLAS_FOCUS = {
     "opt02-armijo": {
       "caption": "横轴为步长，纵轴为损失。从右往左读两组试探点。半步时蓝点高于橙点，四分之一步时蓝点低于橙点。图中只画出零到半步的范围。",
       "body": "<path d=\"M10 15H36\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><text x=\"43\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#14579b\">实际损失</text><path d=\"M171 15H198\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"6 4\"/><text x=\"205\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#a03c13\">损失上限</text><path class=\"guide\" d=\"M40 42H296\"/><text x=\"29\" y=\"48\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">4</text><path class=\"guide\" d=\"M40 92H296\"/><text x=\"29\" y=\"98\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">2</text><path class=\"guide\" d=\"M40 142H296\"/><text x=\"29\" y=\"148\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><path class=\"axis\" d=\"M40 32V142M40 142H300\"/><text x=\"40\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><text x=\"168\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0.25</text><text x=\"296\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0.5</text><path d=\"M40 42Q168 167 296 79.5\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><path d=\"M40 42L296 104.5\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"7 5\"/><path class=\"axis\" d=\"M168 113.875V73.25\"/><circle cx=\"168\" cy=\"113.875\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"168\" cy=\"73.25\" r=\"4.3\" fill=\"#a03c13\"/><path class=\"axis\" d=\"M296 79.5V104.5\"/><circle cx=\"296\" cy=\"79.5\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"296\" cy=\"104.5\" r=\"4.3\" fill=\"#a03c13\"/><text x=\"140\" y=\"135\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#14579b\">接受</text><text x=\"259\" y=\"63\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a03c13\">拒绝</text>"
+    },
+    "optimization-engineering-optimization-front": {
+      "caption": "蓝圆为前沿点，灰方块被支配，红叉超出内存预算。虚线仅供比较，线上十字表示两端坐标的平均值，不能直接选用。",
+      "body": "<title>批处理配置的时间与能耗，虚线连接两个支撑点</title><text x=\"8\" y=\"16\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">能耗（百焦耳）</text><path d=\"M32 107H244\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"18\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">3</text><path d=\"M32 71H244\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"18\" y=\"76\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">6</text><path d=\"M32 35H244\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"18\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">9</text><path d=\"M80 25V143\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"80\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">2</text><path d=\"M152 25V143\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"152\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">5</text><path d=\"M224 25V143\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"224\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">8</text><path d=\"M32 24V143H244\" fill=\"none\" stroke=\"#516885\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><text x=\"280\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">时间（秒）</text><path d=\"M80 35L224 107\" fill=\"none\" stroke=\"#14568f\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><circle cx=\"80\" cy=\"35\" r=\"5\" fill=\"#14568f\"/><text x=\"64\" y=\"40\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">A</text><circle cx=\"152\" cy=\"59\" r=\"5\" fill=\"#14568f\"/><text x=\"169\" y=\"66\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">B</text><circle cx=\"224\" cy=\"107\" r=\"5\" fill=\"#14568f\"/><text x=\"242\" y=\"113\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">C</text><rect x=\"147\" y=\"30\" width=\"10\" height=\"10\" fill=\"#59667b\"/><text x=\"169\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">D</text><path d=\"M50 113L62 125M62 113L50 125\" fill=\"none\" stroke=\"#ac4719\" stroke-width=\"3\" stroke-dasharray=\"none\"/><text x=\"74\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#ac4719\">E</text><path d=\"M148 71H156M152 67V75\" fill=\"none\" stroke=\"#14568f\" stroke-width=\"1.8\" stroke-dasharray=\"none\"/>"
+    },
+    "optimization-engineering-optimization-box": {
+      "caption": "四行从同一零点起算。蓝段和橙段相加得到最坏用时，右端数字以秒计。竖虚线标出六秒期限，恰好到线也合格。",
+      "body": "<title>单位盒扰动下的最大用时与六秒期限</title><text x=\"36\" y=\"16\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">用时（秒）</text><text x=\"206\" y=\"16\" text-anchor=\"middle\" style=\"font-size:18px;fill:#ac4719\">期限</text><path d=\"M38 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"38\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">0</text><path d=\"M122 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"122\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">3</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"206\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">6</text><path d=\"M290 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"290\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"43\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">A</text><rect x=\"38\" y=\"29\" width=\"56\" height=\"15\" fill=\"#14568f\"/><rect x=\"94\" y=\"29\" width=\"42\" height=\"15\" fill=\"#cd6328\"/><text x=\"146.0\" y=\"42\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">3.5</text><text x=\"17\" y=\"74\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">B</text><rect x=\"38\" y=\"60\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"60\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"216\" y=\"73\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">6</text><text x=\"17\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">C</text><rect x=\"38\" y=\"91\" width=\"224\" height=\"15\" fill=\"#14568f\"/><rect x=\"262\" y=\"91\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"300\" y=\"104\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"136\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">D</text><rect x=\"38\" y=\"122\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"122\" width=\"14\" height=\"15\" fill=\"#cd6328\"/><text x=\"215\" y=\"135\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">5.5</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#753414\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>"
     }
   }
 };
