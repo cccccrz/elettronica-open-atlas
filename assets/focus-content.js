@@ -9049,6 +9049,180 @@ window.ATLAS_FOCUS = {
           "output": "covariance OK\nprojector 0.005739\nloss 0.999340  best 0.999077"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "parallel-performance",
+      "chapterTitle": "并行效率与性能诊断",
+      "intro": "本章从并行扩展实验出发，结合Roofline分析、负载诊断和矩阵分块，说明如何区分运行时间、资源上界与具体瓶颈，并通过实用模型和可运行代码验证优化的边界。",
+      "lessons": [
+        {
+          "id": "parallel-performance-efficiency",
+          "title": "强/弱扩展与并行效率",
+          "english": "Strong/weak scaling and parallel efficiency",
+          "number": "05.01",
+          "definition": "**强扩展**（Strong scaling）考察固定总体问题规模时增加执行单元能否缩短完成时间；**弱扩展**（Weak scaling）以每个执行单元的工作规模大致固定为条件，考察总体问题随单元数增大时能否保持完成时间。两类实验回答不同问题。",
+          "formula": "\\[S(p)=\\frac{T_1}{T_p},\\quad E(p)=\\frac{S(p)}p\\]\\[E_{\\rm weak}(p)=\\frac{T(1,n)}{T(p,pn)}.\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "固定总体工作量的实验设计",
+              "body": "设 \\(T_p\\) 为使用 p 个可比执行单元完成同一问题的时间；**并行效率**（Parallel efficiency）衡量每单元平均加速贡献，理想线性加速时为1。单核基准要使用明确的相同任务与可比算法、精度；若只能从 p₀ 个单元开始，可报告相对加速 \\(T_{p_0}/T_p\\) 以及除以资源增长比 \\(p/p_0\\) 后的相对效率。通信、同步、串行段和资源竞争可能使效率下降，缓存容量变化也可能导致超线性加速，不应把效率大于1直接判为必然计时错误。串行比例上界参见体系结构性能章节的Amdahl模型。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "弱扩展与工作量保持",
+              "body": "若单执行单元处理 n 个相同代价的工作单元，p 个单元处理 pn 个，理想弱扩展使运行时间保持接近不变。上述弱扩展效率为单元数1时的基准时间除以扩大问题后的时间，并非强扩展效率的同一个分母。当矩阵维数改变会使运算量按非线性比例增长，应按实际计算和数据分布定义每单元工作量，而非机械把每一维乘 p。通信边界与全局规约可能增长，即使每单元计算量保持不变，弱扩展仍可能变差。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "实验范围与可重复性",
+              "body": "记录处理器数量、每节点进程与线程配置、输入规模、精度、算法版本、编译选项、数据布局；保持相同计时范围及冷热缓存条件。实际并行完成时间由关键路径或最晚完成者决定，不能直接使用所有线程时间的平均值当作总时间。重复运行、报告中位数和波动，并核对数值结果或任务输出一致。设备功耗、内存带宽、输入分布变化可能影响测量。"
+            }
+          ],
+          "example": "固定任务在1、2、4个单元上分别耗时80、44、25 ms。求2和4单元的加速与效率。",
+          "examples": [
+            {
+              "prompt": "固定任务在1、2、4个单元上分别耗时80、44、25 ms。求2和4单元的加速与效率。",
+              "solution": "2单元加速 \\(80/44\\approx1.818\\)，效率约90.9%；4单元加速3.2，效率0.8。总时间继续下降，但每单元平均加速贡献降低。"
+            },
+            {
+              "prompt": "每单元固定250个同代价任务，1单元时间20 ms，8单元处理2000个任务耗时25 ms。求弱扩展效率，是否可直接称强扩展加速0.8？",
+              "solution": "弱扩展效率20/25=0.8，表示扩大总体工作量后时间增加25%；两个实验问题规模不同，不是固定任务的强扩展加速比。"
+            }
+          ],
+          "mistake": "强扩展固定总工作量，弱扩展固定每单元工作量；不能混用计时范围和不同基准。",
+          "diagram": "parallel-scaling-compare"
+        },
+        {
+          "id": "parallel-performance-roofline",
+          "title": "算术强度与 Roofline",
+          "english": "Arithmetic intensity and Roofline",
+          "number": "05.02",
+          "definition": "**算术强度**（Arithmetic intensity）描述指定内存层级边界每传输一字节数据所执行的浮点运算数。Roofline模型把并行计算核的运算吞吐与数据移动能力放在同一坐标上，帮助判断应优先改善复用还是计算执行效率。",
+          "formula": "\\[I=\\frac{F}{Q},\\quad P_{\\rm obs}=\\frac{F}{t}\\]\\[P\\le\\min(P_{\\rm peak},BI).\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "运行核的操作量与字节量",
+              "body": "设 F 是目标计算区域的浮点运算次数，Q 是同一区域跨指定内存层级的读取与写入字节数，t 是相应执行时间。FLOP/s 是速率而不是运算次数；常用约定把一次融合乘加计为2次浮点运算。计算 \\(I=F/Q\\) 时明确内存层级，例如DRAM字节量不同于L1字节量；对于多节点也必须区分单节点与聚合计数，分别报告网络通信。使用硬件计数器要明确计数语义、事件单位、读取与写入，以及采样误差。缓存命中会改变实际跨层流量，所以程序源码加载次数不能直接当作DRAM传输量。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "上界、转折点与实际点",
+              "body": "设同一硬件配置与精度下的计算吞吐上限为 \\(P_{\\rm peak}\\)，相关层级带宽上限为 B。基准Roofline上界来自计算和数据移动两个约束，完整推导见体系结构性能章。转折强度为 \\(I_*=P_{\\rm peak}/B\\)。横坐标若为双对数坐标，带宽限制段斜率1，计算限制段水平。实际点与上界的比值可描述相对于该模型上界的达成程度；远低于上界不一定是内存瓶颈，可能还受串行依赖、低并行占用、同步、访问模式或其他资源影响。实验测得可持续带宽与运算能力常比理想规格更贴近现实，但估计上界需与测试条件一致，并不是保证可实现的性能。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "优化方向与跨层比较",
+              "body": "在带宽限制区域，可尝试分块复用、合理布局、减少冗余数据移动以提高强度；计算限制区域则着重向量化、并行占用或减少无用计算。对同一计算核，可分别使用各层级字节量和相应带宽画多个边界，观察哪个层级更接近限制。提高强度也可能增加额外运算或降低占用，需连同时间与正确性重测。Roofline不是从理论上界直接给出实际运行时间的精确公式。"
+            }
+          ],
+          "example": "假想平台峰值120 GFLOP/s，DRAM带宽30 GB/s。某核执行6 GFLOP，跨DRAM移动3 GB，耗时0.2 s。求强度、上界、实际吞吐与比例。",
+          "examples": [
+            {
+              "prompt": "假想平台峰值120 GFLOP/s，DRAM带宽30 GB/s。某核执行6 GFLOP，跨DRAM移动3 GB，耗时0.2 s。求强度、上界、实际吞吐与比例。",
+              "solution": "强度2 FLOP/B，转折强度4，上界 \\(\\min(120,30\\times2)=60\\) GFLOP/s，实际30 GFLOP/s，达成比例0.5。位于带宽限制侧，但仍需定位为何未达60。"
+            },
+            {
+              "prompt": "假想优化保持6 GFLOP不变，DRAM字节量降至0.75 GB。上界变多少？是否保证比原程序快两倍？",
+              "solution": "强度升至8 FLOP/B，模型上界升至120 GFLOP/s。上界加倍而非实际吞吐必然加倍；同步、计算占用、缓存层流量等仍可制约。"
+            }
+          ],
+          "mistake": "要对齐浮点精度、内存层级、计数单位与硬件配置；Roofline提供上界，不是实际时间预测。",
+          "diagram": "parallel-roofline"
+        },
+        {
+          "id": "parallel-performance-profiling",
+          "title": "性能分析、负载均衡及瓶颈定位",
+          "english": "Profiling, load balance and bottleneck diagnosis",
+          "number": "05.03",
+          "definition": "**性能分析**（Profiling）通过计时、采样、事件计数或执行轨迹识别应用程序的时间和资源消耗分布。并行程序还需分析不同执行单元之间的时间差、通信及等待原因。",
+          "formula": "\\[T_{\\rm phase}=\\max_i t_i\\]\\[\\eta_{\\rm bal}=\\frac{\\sum_i t_i}{p\\max_i t_i}.\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "从总时间到关键阶段",
+              "body": "先用端到端时间确认实际改进目标，然后将程序划分为读入、计算、通信、同步和输出等阶段。采样分析按周期记录调用位置估计热点；追踪记录事件起点与终点，适合查看同步和并行重叠；计数器能提供指令、缓存访问和其他硬件事件信息。采样不一定捕获所有短事件，追踪与插桩会引入额外开销，计数器也不能单独证明因果。避免把线程重叠时间相加当作墙钟时间。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "负载不均衡与等待时间",
+              "body": "对于同一时刻开始的一轮独立计算，之后所有 p 单元在屏障会合；令各自有效计算时间为 \\(t_i\\)，忽略屏障自身开销，则阶段完成时间由最长任务决定。这里定义 \\(\\eta_{\\rm bal}\\) 为平均有效时间与最长有效时间之比，等价于总有效时间占全部可用单元时间的比例。若各单元计算速度和任务代价不同，应按实际耗时而非任务数量判断负载；若还存在通信、调度和其他等待，此指标不能代替整个应用的并行效率。可通过动态分派、细化粒度或依据代价分配任务改善，但动态调度本身也付出开销。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "瓶颈定位的假设检验",
+              "body": "例如四单元中三个长时间等在规约，而另一个仍计算：先检查工作划分是否偏斜，再检查慢单元是否发生资源争用或数据局部性不同，而不是立即增加网络带宽。若各单元时间接近且带宽接近可持续上限，优化数据移动更有依据；若计算吞吐低且带宽也未饱和，则检查向量化、依赖和占用等。每次优先改变一个变量，在一致输入和配置下复测；既记录时间也检查正确性，不能仅凭某计数器下降就宣布整体性能改善。"
+            }
+          ],
+          "example": "四个单元计算耗时(6,4,8,2) ms，随后进入同一屏障，忽略屏障自身成本。求阶段时间、总等待和负载均衡效率。",
+          "examples": [
+            {
+              "prompt": "四个单元计算耗时(6,4,8,2) ms，随后进入同一屏障，忽略屏障自身成本。求阶段时间、总等待和负载均衡效率。",
+              "solution": "最长8 ms，等待时间分别2、4、0、6 ms，总等待12单元·ms。有用时间20单元·ms，总容量32，均衡效率20/32=0.625。"
+            },
+            {
+              "prompt": "若相同20单元·ms计算工作可均匀分成4份，且重分配增加每单元1 ms不可重叠开销，新的阶段时间和理想收益如何？",
+              "solution": "每单元有效计算5 ms，加1 ms开销，阶段耗时6 ms，原8 ms降至6 ms，加速 \\(8/6\\approx1.333\\)。没有任何额外开销时预期5 ms，但此处不能省略重分配成本。"
+            }
+          ],
+          "mistake": "热点排名、缓存事件和等待比例不直接证明原因；检查关键路径、线程重叠和重测后的整体收益。",
+          "diagram": "parallel-load-balance"
+        },
+        {
+          "id": "parallel-performance-blocked-matrix",
+          "title": "应用：分块矩阵运算的性能对比",
+          "english": "Blocked matrix multiplication performance comparison",
+          "number": "05.04",
+          "definition": "**分块矩阵乘法**（Blocked matrix multiplication）将矩阵乘积拆成较小子矩阵的乘积与累加，在保持数学计算不变的同时，尝试将当前工作数据留在较快存储层内，减少重复传输。",
+          "formula": "\\[C_{ij}=\\sum_{k=1}^K A_{ik}B_{kj}\\]\\[C_{IJ}=\\sum_L A_{IL}B_{LJ}.\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "从标量循环到子块累加",
+              "body": "对尺寸为 \\(M\\times K\\) 的 A 与 \\(K\\times N\\) 的 B，输出 C 为 \\(M\\times N\\)。每个输出子块由对应内维的一系列子块乘积累加：输出块在 I、J 变化时相互独立，但同一输出块沿 L 的部分和需合并。若不同线程直接写同一输出块，会引入竞争；可以让一个线程负责该输出块的全部内维，或使用独立部分和再规约。尺寸不是块长整数倍时，边缘块需按实际尺寸处理。实数的运算结合模式在有限精度下可能产生舍入差异，数值验证应使用适合精度的误差容限。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "工作集、数据复用和流量估算",
+              "body": "取边长 b 的方块，元素大小 w 字节，假设同时保持A块、B块、C累加块，则三个块占用约 \\(3b^2w\\) 字节。实际可利用容量还受缓存组相联、其他数据、写分配、并行共享等影响。对方阵边长 n 可整除 b，采用固定输出块、依次累加内维块的理想模型：每次内维迭代从外层读取两个输入块，输出块在全部迭代完成后仅写回一次，假设C初始为0且忽略写分配、跨输出块复用等。\\[Q_{\\rm model}=w(2n^3/b+n^2).\\] 按每个内维迭代一次乘加计2 FLOP，总工作量约定为 \\(F=2n^3\\)，故 \\(I_{\\rm model}=2n^3/Q_{\\rm model}\\)。这是明确假设下的流量模型，不是真实缓存事件计数。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "正确的性能对比",
+              "body": "朴素行主序循环的访问顺序可能导致B列跨步访问，分块和适当循环重排能提高局部性。但块过大不再适合较快存储层，过小则循环开销、任务粒度或内核效率可能过差。比较时使用相同矩阵、数据类型、输出定义、计时范围，并核对误差；分别测内核耗时和包括预处理、数据传输的端到端耗时，记录实际字节或合理估计的边界。Python解释循环只适合展示算法正确性，不能代表优化后的BLAS或硬件性能；真正的工程算子通常依赖针对硬件优化的矩阵库。"
+            }
+          ],
+          "example": "方阵n=64、双精度w=8字节，比较上述理想模型中b=1与b=8的输入输出总流量与强度。",
+          "examples": [
+            {
+              "prompt": "方阵n=64、双精度w=8字节，比较上述理想模型中b=1与b=8的输入输出总流量与强度。",
+              "solution": "b=1时 \\(Q=8(2\\times64^3+64^2)\\) =4,227,072 B；b=8时 Q=557,056 B。F=524,288 FLOP，强度约0.124与0.941 FLOP/B。两者只比较模型流量，不能声称实测加速7.59倍。"
+            },
+            {
+              "prompt": "可用于当前三个方块的理想存储预算为24 KiB，每元素8 B。最大整数块边长是多少？若选32会如何？",
+              "solution": "约束 \\(3b^2\\times8\\le24\\times1024\\)，得 \\(b^2\\le1024\\)，最大b=32。32恰填满该模型预算，没有余量；实际应测试更小或适合硬件向量粒度的块。"
+            }
+          ],
+          "mistake": "分块不减少标准矩阵乘法的主阶浮点工作量，优化的是数据移动和执行效率；不把理想流量直接当实测性能。",
+          "diagram": "parallel-matrix-tiles"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：按块累加矩阵乘积并验证边缘块",
+          "language": "python",
+          "intro": "用原始小型矩阵比较直接实现与分块实现；本例使用整数运算、无第三方库，只确认数学结果一致。",
+          "code": "def naive(a, b):\n    # 直接展开矩阵乘法：每个输出元素累加整个内维。\n    m, k, n = len(a), len(a[0]), len(b[0])\n    return [[sum(a[i][l]*b[l][j] for l in range(k))\n             for j in range(n)] for i in range(m)]\n\ndef blocked(a, b, tile):\n    # 对三个维度分块；min处理末尾不足一块的情况。\n    if tile <= 0:\n        raise ValueError(\"tile must be positive\")\n    m, k, n = len(a), len(a[0]), len(b[0])\n    c = [[0]*n for _ in range(m)]\n    for ii in range(0, m, tile):\n        for jj in range(0, n, tile):\n            for kk in range(0, k, tile):\n                for i in range(ii, min(ii+tile, m)):\n                    for l in range(kk, min(kk+tile, k)):\n                        v = a[i][l]\n                        for j in range(jj, min(jj+tile, n)):\n                            c[i][j] += v*b[l][j]\n    return c\n\n# 非方阵、边界块；这里只验证结果，不测实际性能。\na = [[1, 2, 3], [4, 5, 6]]\nb = [[1, 0, 2], [0, 1, 0], [1, 1, 1]]\nreference = naive(a, b)\nfor tile in [1, 2, 4]:\n    result = blocked(a, b, tile)\n    assert result == reference\n    print(f\"tile={tile}: {result}\")",
+          "explanation": [
+            "直接实现逐元素计算全部内维；分块实现固定输出块再沿内维累加，末尾使用min防止越界。",
+            "三个块大小1、2、4都得到同一结果，包含不足完整块的边缘。",
+            "代码是串行的教学演示，不实现真实并行或缓存管理，也没有测时。因此不能据此比较硬件加速；浮点测试需考虑舍入误差。"
+          ],
+          "output": "tile=1: [[4, 5, 5], [10, 11, 14]]\ntile=2: [[4, 5, 5], [10, 11, 14]]\ntile=4: [[4, 5, 5], [10, 11, 14]]"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -9699,6 +9873,22 @@ window.ATLAS_FOCUS = {
     "feature-engineering-subspace-forgetting-fig": {
       "caption": "横轴为过去的采样间隔数，纵轴为相对新点的权重。蓝线每四个间隔减半，橙线每两个间隔减半。圆点是整数年龄的实际权重，连线只引导视线。",
       "body": "<title>两种半衰期下的历史权重</title><path d=\"M47 18V122H303\" fill=\"none\" stroke=\"#526982\" stroke-width=\"2\"/><path d=\"M47 70H303\" stroke=\"#869cb0\" stroke-dasharray=\"4 4\"/><text x=\"37\" y=\"24\" text-anchor=\"end\" style=\"font-size:18px\">1</text><text x=\"37\" y=\"76\" text-anchor=\"end\" style=\"font-size:18px\">0.5</text><text x=\"37\" y=\"128\" text-anchor=\"end\" style=\"font-size:18px\">0</text><text x=\"47\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"111\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"175\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">4</text><text x=\"239\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">6</text><text x=\"303\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">8</text><polyline points=\"47,18.0000 79,34.5468 111,48.4609 143,60.1612 175,70.0000 207,78.2734 239,85.2304 271,91.0806 303,96.0000\" fill=\"none\" stroke=\"#145699\" stroke-width=\"2.5\"/><circle cx=\"47\" cy=\"18.0000\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"79\" cy=\"34.5468\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"111\" cy=\"48.4609\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"143\" cy=\"60.1612\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"175\" cy=\"70.0000\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"207\" cy=\"78.2734\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"239\" cy=\"85.2304\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"271\" cy=\"91.0806\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"303\" cy=\"96.0000\" r=\"3.6\" fill=\"#145699\"/><text x=\"95\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#145699\">半衰期 4 步</text><polyline points=\"47,18.0000 79,48.4609 111,70.0000 143,85.2304 175,96.0000 207,103.6152 239,109.0000 271,112.8076 303,115.5000\" fill=\"none\" stroke=\"#ac4914\" stroke-width=\"2.5\"/><circle cx=\"47\" cy=\"18.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"79\" cy=\"48.4609\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"111\" cy=\"70.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"143\" cy=\"85.2304\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"175\" cy=\"96.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"207\" cy=\"103.6152\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"239\" cy=\"109.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"271\" cy=\"112.8076\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"303\" cy=\"115.5000\" r=\"3.6\" fill=\"#ac4914\"/><text x=\"240\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#ac4914\">半衰期 2 步</text>"
+    },
+    "parallel-scaling-compare": {
+      "caption": "示意：强扩展将同一工作量分给四单元；弱扩展中每个单元仍有一个单位工作量。四格大小仅用于标明单元，不代表工作量面积。",
+      "body": "<text x=\"80\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">强扩展</text><text x=\"246\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">弱扩展</text><rect x=\"20\" y=\"33\" width=\"120\" height=\"31\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"80\" y=\"54\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1 单元</text><rect x=\"20\" y=\"82\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"50\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1/4</text><rect x=\"80\" y=\"82\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"110\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1/4</text><rect x=\"20\" y=\"113\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"50\" y=\"134\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1/4</text><rect x=\"80\" y=\"113\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"110\" y=\"134\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1/4</text><text x=\"80\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">总量不变</text><rect x=\"185\" y=\"33\" width=\"120\" height=\"31\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"245\" y=\"54\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1 单元</text><rect x=\"185\" y=\"82\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"215\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"245\" y=\"82\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"275\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"185\" y=\"113\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"215\" y=\"134\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"245\" y=\"113\" width=\"60\" height=\"31\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"275\" y=\"134\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"245\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">总量×4</text>"
+    },
+    "parallel-roofline": {
+      "caption": "双对数坐标概念图：I*是两上界交点；实测点可低于模型上界，不能由这一点单独断定具体瓶颈。",
+      "body": "<path d=\"M56 138L313 138\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M56 138L56 16\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"47\" y=\"20\" text-anchor=\"end\" fill=\"\" style=\"font-size:18px\">P</text><text x=\"300\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I</text><path d=\"M56 126 L175 39 L311 39\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M175 39L175 138\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"175\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">I*</text><text x=\"248\" y=\"29\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">计算上界</text><text x=\"91\" y=\"70\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">带宽</text><text x=\"91\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">上界</text><circle cx=\"119\" cy=\"106\" r=\"5\" fill=\"#e2a85c\"/><text x=\"159\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">实测点</text>"
+    },
+    "parallel-load-balance": {
+      "caption": "例题1的时间线：绿为有效计算、浅橙为等待，横宽按1 ms=24图形单位绘制。最长任务8 ms把屏障推迟到8 ms。",
+      "body": "<text x=\"267\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">屏障</text><path d=\"M260 25L260 149\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"33\" y=\"47\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P1</text><rect x=\"68\" y=\"28\" width=\"144\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"212\" y=\"28\" width=\"48\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"140\" y=\"46\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">6</text><text x=\"33\" y=\"77\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P2</text><rect x=\"68\" y=\"58\" width=\"96\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"164\" y=\"58\" width=\"96\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"116\" y=\"76\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"33\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P3</text><rect x=\"68\" y=\"88\" width=\"192\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"164\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">8</text><text x=\"33\" y=\"137\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">P4</text><rect x=\"68\" y=\"118\" width=\"48\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"116\" y=\"118\" width=\"144\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"92\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"105\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">计算</text><text x=\"233\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">等待</text>"
+    },
+    "parallel-matrix-tiles": {
+      "caption": "A的第二块行、第一块列与B的第一块行、第三块列相乘，累加到C的第二块行、第三块列；其余内维块继续累加。",
+      "body": "<text x=\"58\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A</text><rect x=\"16\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"16\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"16\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"164\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B</text><rect x=\"122\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"122\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"122\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">C</text><rect x=\"228\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"228\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"228\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"165\" y=\"153\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">对应内维块相乘并累加</text>"
     }
   }
 };
