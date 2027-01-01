@@ -27,11 +27,13 @@
 
 ## 本地阅读
 
-当前公开网站的发布源为 [`preview-focus-r6`](https://github.com/cccccrz/elettronica-open-atlas/tree/preview-focus-r6)，默认 `main` 保留初始基线及项目文档。下载发布分支的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`preview-legacy-r7`](https://github.com/cccccrz/elettronica-open-atlas/tree/preview-legacy-r7)，已验证发布提交 [`816be2ab3744767722d88b2bb11416b36ea56ab9`](https://github.com/cccccrz/elettronica-open-atlas/commit/816be2ab3744767722d88b2bb11416b36ea56ab9)。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
 
 ## 参与贡献
 
 欢迎通过 [Issues](https://github.com/cccccrz/elettronica-open-atlas/issues) 提出问题和改进建议。准备贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，其中包含知识归属、原创和来源要求、数学排版、交互体验、隐私保护、独立 QA 与 Pull Request 验收规则。涉及版权的贡献须遵守下列许可说明。
+
+多人及多 AI 协作请先查阅 [协作流程](docs/collaboration.md)，按 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md) 交接；通用工程协作规则见 [AI Engineering Workflows](https://github.com/cccccrz/ai-engineering-workflows-open)。
 
 ## 许可与公开范围
 

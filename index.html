@@ -6,9 +6,29 @@
 <meta name="theme-color" content="#f6f7fa">
 <meta name="description" content="电子工程与计算机科学基础知识图谱。由概念、公式、算例和图解组成的离线学习图书馆。">
 <title>电子工程知识图谱 · Elettronica</title>
-<link rel="stylesheet" href="./assets/style.css">
-<script defer src="./assets/catalog.js"></script>
-<script defer src="./assets/app.js"></script>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=legacy-r7-1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="电子工程知识图谱 · Elettronica">
+<meta property="og:description" content="从基础概念到工程应用：清晰定义、核心公式、图解与跨学科知识关联。">
+<meta property="og:url" content="https://cccccrz.github.io/elettronica-open-atlas/">
+<meta property="og:image" content="https://cccccrz.github.io/elettronica-open-atlas/assets/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Elettronica 电子工程知识图谱，七个学科节点连接中心知识点。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="./assets/style.css?v=legacy-r7-1">
+<script defer src="./assets/catalog.js?v=legacy-r7-1"></script>
+<script defer src="./assets/taxonomy.js?v=legacy-r7-1"></script>
+<script defer src="./assets/demos.js?v=legacy-r7-1"></script>
+<script defer src="./assets/pilot-content.js?v=legacy-r7-1"></script>
+<script defer src="./assets/focus-content.js?v=legacy-r7-1"></script>
+<script defer src="./assets/legacy-content.js?v=legacy-r7-1"></script>
+<script defer src="./assets/ssp-demo.js?v=legacy-r7-1"></script>
+<script defer src="./assets/fixed-demo.js?v=legacy-r7-1"></script>
+<script defer src="./assets/pilot-demo.js?v=legacy-r7-1"></script>
+<script defer src="./assets/katex.min.js?v=legacy-r7-1"></script>
+<script defer src="./assets/app.js?v=legacy-r7-1"></script>
 </head>
 <body>
 <a href="#content" class="skip">跳至内容</a>
@@ -18,27 +38,52 @@
       <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 16h18M16 7v18M10 10l12 12M22 10 10 22" fill="none" stroke="currentColor" stroke-width="1.5"/><g fill="currentColor"><circle cx="7" cy="16" r="2"/><circle cx="25" cy="16" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="16" cy="25" r="2"/><circle cx="16" cy="16" r="3"/></g></svg></span>
       <span><b>Elettronica</b><small>电子工程知识图谱</small></span>
     </a>
-    <a href="#" class="home-link">知识总览</a>
-    <span class="edition">开放学习版</span>
+    <a href="#overview" class="home-link"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m0 3v4m0 3v4"/></svg>知识总览</a>
+    <button id="nav-toggle" type="button" class="nav-toggle icon-button" aria-controls="sidebar" aria-expanded="false" aria-label="打开目录" title="打开目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m7-10-3 3 3 3"/></svg></button>
   </div>
 </header>
-<div class="layout">
-  <aside class="sidebar" aria-label="知识领域">
+<div class="layout" id="layout">
+  <aside class="sidebar" id="sidebar" aria-label="知识领域">
+    <div class="sidebar-rail"><button id="show-sidebar" type="button" class="icon-button" aria-label="展开左侧目录" aria-controls="sidebar-body" aria-expanded="false" title="展开左侧目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m4-10 3 3-3 3"/></svg></button></div>
+    <div id="sidebar-body" class="sidebar-body">
+    <div class="sidebar-controls">
     <div class="eyebrow">KNOWLEDGE ATLAS</div>
-    <h2>知识领域</h2>
+    <div class="sidebar-heading"><h2>学科目录</h2><button id="hide-sidebar" type="button" class="icon-button desktop-sidebar-control" aria-label="折叠左侧目录" aria-controls="sidebar-body" aria-expanded="true" title="折叠左侧目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m7-10-3 3 3 3"/></svg></button></div>
+    <label class="sr-only" for="tree-query">搜索全站知识点与学科方向</label>
+    <input id="tree-query" type="search" class="tree-search" autocomplete="off" placeholder="查找知识点或学科…">
+    <div class="tree-help"><span id="tree-help-note">学科与关联</span><div class="tree-tools"><button type="button" id="expand-tree" class="icon-button" aria-label="展开全部章节" title="展开全部章节" aria-controls="categories"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 5 6 6 6-6M6 13l6 6 6-6"/></svg></button><button type="button" id="collapse-tree" class="icon-button" aria-label="折叠全部章节" title="折叠全部章节" aria-controls="categories"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 19l6-6 6 6"/></svg></button></div></div>
+    </div>
+    <div id="tree-scroll" class="tree-scroll">
     <nav id="categories" aria-label="按学科浏览"></nav>
-    <div class="side-note"><b>学习方式</b><p>先理解定义，再看公式与算例。知识点之间可按主题连续阅读。</p></div>
+    <div class="side-note"><b>学习方式</b><p id="side-note-text">↗ 是跨学科入口，同一知识点只保存一份正文。</p></div>
+    </div>
+    </div>
   </aside>
   <main id="content" class="main" tabindex="-1">
     <section id="browse">
-      <div class="hero">
+      <div class="hero" id="home-hero">
         <div class="hero-inner">
           <div class="eyebrow blue">ENGINEERING FOUNDATIONS</div>
           <h1>理解工程，<br class="mobile-break">从一个知识点开始。</h1>
-          <p>从数学、信号与电路，到数字逻辑、编程和嵌入式系统。以清晰定义、核心公式与具体算例，串起工程基础。</p>
-          <div class="stats" aria-label="内容统计"><span><strong id="topic-count">42</strong> 知识点</span><span><strong id="subject-count">7</strong> 知识领域</span><span>可离线阅读</span></div>
+          <p>从数学、信号与电路，到数字逻辑、编程和嵌入式系统。学科是导航，知识点可跨领域关联。以清晰定义、核心公式与具体算例，串起工程基础。</p>
+          <div class="stats" aria-label="内容统计"><span><strong id="topic-count">61</strong><span id="plan-ratio" class="stat-inline" hidden>/<span class="stat-inline" id="plan-count">1082</span></span> <span class="stat-inline" id="stats-reading-label">篇讲义</span></span><span><strong id="subject-count">7</strong> 一级学科</span><span><strong id="field-count">46</strong> 二级 · <strong id="chapter-count">263</strong> 章</span><a class="hero-cta" href="#overview">浏览知识总览 <span aria-hidden="true">→</span></a><button type="button" class="hero-mobile-demo" id="hero-mobile-demo" aria-expanded="false" aria-controls="hero-art" title="查看交互工程图" aria-label="查看交互工程图"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h18M5 18V6m1 6c2-7 4-7 6 0s4 7 6 0"/></svg></button></div>
         </div>
-        <div class="hero-art" aria-hidden="true"><svg viewBox="0 0 280 180"><g fill="none" stroke="#7195da" stroke-width="1.4" opacity=".8"><path d="M20 92h240M140 15v150M20 42h240M20 142h240M75 15v150M205 15v150"/><circle cx="140" cy="92" r="56"/><path d="M20 92c35 0 45-56 70-56s30 112 50 112 32-112 52-112 31 56 68 56"/></g><g fill="#e1edff" stroke="#4772c6" stroke-width="2"><circle cx="20" cy="92" r="4"/><circle cx="140" cy="92" r="6"/><circle cx="260" cy="92" r="4"/></g></svg></div>
+        <div id="hero-art" class="hero-art" aria-label="相量与正弦波联动演示">
+          <svg id="phasor-graph" viewBox="0 0 280 180" role="img" aria-label="相量的虚部等于正弦波当前采样值；改变相位同时移动相量与波形">
+            <defs><marker id="phasor-tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto-start-reverse"><path d="M0 0 5 2.5 0 5z" fill="#3266ac"/></marker><linearGradient id="phasor-wave" x1="0" x2="1"><stop stop-color="#3266ac"/><stop offset="1" stop-color="#6d9cd4"/></linearGradient></defs>
+            <g stroke="#c4d4e9" stroke-width=".75" opacity=".8"><path d="M17 33H266M17 57H266M17 81H266M17 105H266M17 129H266M35 32V130M59 32V130M83 32V130M119 32V130M155 32V130M191 32V130M227 32V130M263 32V130"/></g>
+            <text x="16" y="13" class="phasor-title">相量 · 时域信号</text><text x="264" y="13" class="phasor-value" text-anchor="end" id="hero-phase-value">φ = 30°</text>
+            <g fill="none" stroke="#7995ba" stroke-width="1"><circle cx="59" cy="81" r="37" stroke-dasharray="3 3"/><path d="M16 81H102M59 36V126M118 33V129M118 81H267"/></g>
+            <g fill="#647b99" font-size="9"><text x="103" y="78">Re</text><text x="61" y="35">Im</text><text x="116" y="141">0</text><text x="260" y="141">T</text><text x="265" y="75">t</text><text x="113" y="42" text-anchor="end">1</text><text x="113" y="120" text-anchor="end">−1</text></g>
+            <path id="hero-phase-arc" d="" fill="none" stroke="#3266ac" stroke-width="1.1"/>
+            <path id="hero-project" d="" fill="none" stroke="#489682" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <path id="hero-vector" d="M59 81 91.043 62.5" fill="none" stroke="#3266ac" stroke-width="2.3" marker-end="url(#phasor-tip)"/>
+            <path id="hero-wave" d="" fill="none" stroke="url(#phasor-wave)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <circle id="hero-sample" cx="118" cy="62.5" r="3.3" fill="#489682" stroke="#fff" stroke-width="1"/>
+            <text x="264" y="29" text-anchor="end" fill="#456680" font-size="10">y(t) = sin(2πt/T + φ)</text>
+          </svg>
+          <div class="phasor-controls"><button id="hero-play" class="icon-button phasor-play" type="button" aria-label="播放相量演示" title="播放相量演示" aria-pressed="false"></button><label for="hero-phase">相位</label><input id="hero-phase" aria-label="相位角度（度）" type="range" min="-180" max="180" step="1" value="30"></div>
+        </div>
       </div>
       <div class="search-panel">
         <label for="query">查找知识点</label>
@@ -48,13 +93,13 @@
           <button type="button" class="clear-search" id="clear" hidden>清除</button>
         </div>
       </div>
-      <nav id="mobile-categories" aria-label="按学科筛选"></nav>
+      <div id="scope" class="scope" hidden></div>
       <div class="section-title"><h2 id="results-title">全部知识点</h2><span id="results-count" role="status" aria-live="polite"></span></div>
       <div id="results" class="results"></div>
-      <p class="empty" id="empty" hidden>未找到匹配的知识点。可以试试更简短的中文或英文术语。</p>
+      <section id="planned-results" class="planned-results" hidden></section><p class="empty" id="empty" hidden>未找到匹配的知识点。可以试试更简短的中文或英文术语。</p>
     </section>
     <section id="reader" hidden tabindex="-1" aria-label="知识点正文"></section>
-    <footer><span>电子工程知识图谱</span><span>基础概念 · 原创教学示例 · 静态阅读</span></footer>
+    <footer><span>电子工程知识图谱</span><span id="footer-edition">公开内容 · 原创教学示例 · 开放学习版</span><a href="https://github.com/cccccrz/elettronica-open-atlas/blob/contribution-guide-v1/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank">参与共建</a></footer>
   </main>
 </div>
 <noscript><p class="noscript">请启用 JavaScript 以使用搜索和知识导航；本站不连接外部服务。</p></noscript>
