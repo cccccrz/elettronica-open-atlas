@@ -8186,6 +8186,142 @@ window.ATLAS_FOCUS = {
           "output": "spectrum [10.6667  2.6667]\nshare [0.8 0.2]\nscores\n[[ 2.8284]\n [ 2.8284]\n [-2.8284]\n [-2.8284]]\nfirst [12. 22.]\nloss 8.0\ntail 8.0\nnew [11. 21.]\nstandard [1.6 0.4]\nrestored [12. 44.]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-memory-hierarchy",
+      "chapterTitle": "存储层次与地址转换",
+      "intro": "本章从寄存器、SRAM、DRAM和非易失存储的系统角色出发，解释DRAM行缓冲、TLB地址转换与硬件查找路径，最后讨论如何依靠预取和独立在途请求利用存储带宽。",
+      "lessons": [
+        {
+          "id": "architecture-memory-hierarchy-memory-tech",
+          "title": "寄存器、SRAM、DRAM 与非易失存储",
+          "english": "Registers, SRAM, DRAM and nonvolatile storage",
+          "number": "04.01",
+          "definition": "**存储层次**（Memory hierarchy）利用不同存储技术在访问延迟、带宽、容量、成本和功耗间的差异，组织从处理器局部寄存器到主存及持久存储的访问路径。并非所有技术或层级都可以仅按单一速度参数排序。",
+          "formula": "\\[B_{\\rm peak}=R\\cdot W/8\\] R 为每秒数据传输次数，W 为每次传输的有效数据总线宽度（bit）。在假定总线连续有效传输时，B 为字节每秒的理论峰值。",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "存储单元和系统角色",
+              "body": "处理器寄存器（Register）保存指令直接操作的状态，实现可用触发器或专用多端口阵列等结构。静态随机存储器（Static RAM, SRAM）常通过交叉耦合反相器保持位状态，只要供电且状态稳定便不需周期刷新；典型六晶体管单元较耗面积，适于缓存等追求快速访问的场合。动态随机存储器（Dynamic RAM, DRAM）常用一个访问晶体管加电容保存位，密度较高但漏电需要刷新，读取后通常需恢复存储电荷，常用于主存。SRAM、DRAM 都是易失存储；非易失存储（Nonvolatile storage）在断电后保留数据，比如 NAND Flash 或某些其他非易失技术。Flash 常受页编程和块擦除、写入寿命等约束，SSD 控制器另有地址映射、缓存等功能。持久化协议见文件系统章节；并非所有非易失技术都具有相同粒度或访问速度。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "DRAM 的通道、bank 与行缓冲",
+              "body": "一个简化DRAM系统包含内存控制器、一个或多个通道（Channel），通道上的器件按rank、bank、行和列组织。具体地址到这些字段的映射由控制器设计决定。Bank 是可按一定约束独立调度的存储阵列；ACTIVATE 命令打开一行，通过感应放大器将其内容保存在行缓冲（Row buffer）中。READ/WRITE 选择该行的一段列并传输数据；当访问同一 bank 的另一行时，通常需要 PRECHARGE 关闭当前行，为后续激活做准备。在开放行策略中，访问已打开同行称行命中（Row hit），若 bank 未开行则需激活，若打开不同的行则发生行冲突。不同 bank 的部分命令可重叠，但共享命令和数据总线及各种时序约束，因此不是无条件完全并行。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "延迟参数和通道带宽",
+              "body": "常见 DRAM 时序参数包括激活后到列访问的最小间隔 tRCD、读命令到数据可用的列延迟 tCL，以及预充电所需 tRP；还存在命令间隔、行最小激活时长、刷新等约束。忽略这些额外限制和数据传输时间的串行教学模型中，行命中约为 tCL，关闭行的首次读约为 tRCD+tCL，行冲突约为 tRP+tRCD+tCL。实际时延还包括控制器排队、互连、总线突发传输等。DDR 数据速率常直接标为 MT/s（百万次传输每秒）；用其计算带宽时已计入双边沿传输，不能再乘2。例如多个独立有效数据通道的理想总带宽可相加，但持续实际带宽取决于访问模式、读写转换、控制器及系统其他流量。"
+            }
+          ],
+          "example": "开放行策略的简化单 bank 模型，最初没有打开行，tRP=tRCD=tCL=15 ns。依次读行2、2、3、3、2，忽略其他限制且串行，计算总时间。",
+          "examples": [
+            {
+              "prompt": "开放行策略的简化单 bank 模型，最初没有打开行，tRP=tRCD=tCL=15 ns。依次读行2、2、3、3、2，忽略其他限制且串行，计算总时间。",
+              "solution": "第一次关闭行读需30 ns；第二次同行命中15 ns；第三次冲突45 ns；第四次命中15 ns；第五次冲突45 ns，总计150 ns。真实器件不是固定每次满足这一简化公式。"
+            },
+            {
+              "prompt": "某假设内存接口数据速率3200 MT/s，有效数据总线宽64 bit。求单通道理论峰值带宽，及两个同等独立通道的理论合计。",
+              "solution": "每次传输64/8=8 B，\\(3200\\times10^6\\times8=25.6\\times10^9\\) B/s，即25.6 GB/s；双通道51.2 GB/s。数据传输率已经是MT/s，不应再重复乘DDR的2倍。"
+            }
+          ],
+          "mistake": "DRAM 行命中/缺失与CPU Cache命中/缺失属于不同层；MT/s已包含实际传输次数，理论峰值不是实现带宽。",
+          "diagram": "memory-dram-row"
+        },
+        {
+          "id": "architecture-memory-hierarchy-tlb",
+          "title": "TLB、MMU 与硬件地址转换",
+          "english": "TLB, MMU and hardware address translation",
+          "number": "04.02",
+          "definition": "**地址转换后备缓冲器**（Translation lookaside buffer, TLB）是处理器内部的地址转换缓存，保存近期虚拟页到物理页框的映射与相应访问属性。**内存管理单元**（Memory management unit, MMU）使用地址转换与权限信息来完成程序发出的内存访问。",
+          "formula": "\\[\\text{虚拟地址}\\to\\text{TLB/MMU}\\]\\[\\to\\text{物理地址}\\to\\text{数据访问}\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "虚拟地址、物理地址及 TLB 命中",
+              "body": "分页基础、页号/偏移和缺页异常的操作系统语义见进程地址空间章。本节关注硬件访问路径：程序产生虚拟地址，MMU 需要获得该页有效的物理页框号及访问权限，在普通页映射中保留页内偏移。TLB 在合法映射命中时可免去逐级查询页表；数据缓存则保留数据行，TLB 本身不是数据缓存。真实处理器可为指令、数据分别配置 TLB，并有多级 TLB 或页表遍历缓存。不同处理器可在地址转换与缓存查询间采用串行、部分重叠或不同标记方案，不能视为全都必须依次完成。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "多级页表遍历与地址空间标识",
+              "body": "多级页表通过虚拟页号的各部分逐级索引，非叶子表项指向下一层页表，最终叶子给出物理页框、页大小和权限等信息。许多处理器在 TLB 缺失时执行硬件页表遍历（Page table walk），另有体系结构使用软件辅助填充。若表项有效且访问允许，遍历后可以填充 TLB 并继续访问；只有映射、权限等条件需要异常处理时才进入相应陷阱，TLB 缺失本身不等于页面不在主存。地址空间标识（Address space identifier, ASID，平台也可能采用其他名称）使不同进程的同一虚拟页号能对应不同转换缓存条目，并减少切换时不必要的失效。若映射/权限变化或标识复用，操作系统需要遵循架构定义的转换缓存失效与同步协议；RISC-V 的 SFENCE.VMA 是此类接口之一，多核可能还需要使其他核失效。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "转换覆盖范围与额外访问代价",
+              "body": "TLB 覆盖量（TLB reach）是特定页大小下条目可表示的字节范围上界，例如理想情况下 E 个独立条目、每页 P 字节可覆盖 EP 字节；实际受相联冲突、混合页大小及各级结构影响。大页可能扩大覆盖范围并减少部分遍历层级，但会增加内存分配/映射粒度限制，不能直接断言必然更快。若简化为每次 TLB 查询需 T_t、数据访问额外 T_d、缺失率 m_t、缺失后页表遍历平均额外 T_w，且无页面故障、无重叠，则 \\[T_{\\rm avg}=T_t+T_d+m_tT_w.\\] 在真实体系结构中，页表项本身也可能缓存，遍历代价、额外流量和访问重叠改变该公式的适用性。"
+            }
+          ],
+          "example": "假设有64个可用于4 KiB页的TLB条目，每条目表示不同页，求理想覆盖范围；若假设同样64条都支持2 MiB大页呢？",
+          "examples": [
+            {
+              "prompt": "假设有64个可用于4 KiB页的TLB条目，每条目表示不同页，求理想覆盖范围；若假设同样64条都支持2 MiB大页呢？",
+              "solution": "普通页覆盖 \\(64\\times4=256\\) KiB；大页覆盖 \\(64\\times2=128\\) MiB。不同页大小实际条目数可能不同，此例仅比较相同条目数的覆盖上界。"
+            },
+            {
+              "prompt": "简化串行转换：TLB查询1 ns，最终数据访问4 ns；TLB缺失率2%，每次缺失需4次页表访问、每次额外6 ns；无缺页异常。平均访问时间是多少？",
+              "solution": "遍历额外 \\(4\\times6=24\\) ns，平均 \\(1+4+0.02\\times24=5.48\\) ns。不能把每次TLB缺失都当作磁盘页面故障；真实页表缓存及重叠也会改变结果。"
+            }
+          ],
+          "mistake": "TLB 缺失不等于缺页异常，也不等于CPU数据缓存缺失；不能忽略 ASID、访问权限和映射变更时的失效。",
+          "diagram": "memory-tlb-path"
+        },
+        {
+          "id": "architecture-memory-hierarchy-prefetch",
+          "title": "预取与内存级并行",
+          "english": "Prefetching and memory-level parallelism",
+          "number": "04.03",
+          "definition": "**预取**（Prefetching）是在实际需求访问之前主动请求可能需要的数据，以期在使用时已准备好。**内存级并行**（Memory-level parallelism, MLP）指在同一时间有多项独立内存请求处于进行中，从而重叠等待并更充分利用内存带宽。",
+          "formula": "\\[B_{\\rm win}=\\frac{MD}{L}\\]\\[B\\le\\min(B_{\\rm win},B_{\\rm sust})\\] 在简化稳态模型下，\\(M\\) 为独立在途请求窗口上限，每项 \\(D\\) 字节，\\(L\\) 为请求平均往返时间，\\(B_{\\rm sust}\\) 为持续可用带宽。",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "需求请求、预取距离与时机",
+              "body": "需求读取（Demand load）直接由执行需要触发。硬件预取器常尝试识别连续地址流或规则步长，也有更复杂预测方法；软件或编译器可在适当平台发出预取提示。有效预取不仅要地址预测正确，还要在需求到达前留够时间且保留数据至使用。距离太短来不及隐藏延迟，距离过大可能提前占满缓存；无用预取会消耗带宽、占请求队列甚至淘汰真正有用的数据（缓存污染）。不同处理器对预取指令、无效地址和页边界的处理有区别，预取一般不应被用作正确性或特定完成时刻的保证。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "非阻塞请求和状态记录",
+              "body": "阻塞式缓存遇到一个缺失时可能暂停处理后续内存操作；非阻塞缓存可在已有缺失未完成时继续处理一些可独立执行的访问。缺失状态保持寄存器（Miss status holding register, MSHR）等结构记录在途缺失及等待的请求，多个针对同一块的请求有时可合并，避免重复下层请求。乱序执行、独立数据流及bank/通道调度有助于建立多个在途访问。然而依赖式指针追逐的下一地址依赖前次读出的指针，不能简单靠提高请求窗口并行化；有限 MSHR、队列及控制器带宽也会限制可重叠数量。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "并行窗口与预取收益量化",
+              "body": "若每条独立请求传输 D 字节，往返延迟近似 L，最多能保持 M 条在途请求，那么以此窗口估算的最大吞吐为 MD/L，且不能超过内存层实际可用带宽。这与性能章节的带宽时延积有关，本节强调为隐藏延迟所需的并发访问结构。评估预取时，可规定一套教学口径：准确率＝实际被需求利用的预取块数/发出的预取块数；覆盖率＝原本需求缺失中被预取及时避免的数量/无预取时的需求缺失数。两个指标还需结合预取及时性、额外流量、缓存污染及比较基准。某些有用预取晚于需求到达，只能减轻等待，并不消除该次缺失；实际计数器可能采用不同定义。"
+            }
+          ],
+          "example": "每个独立请求取64 B，平均往返80 ns，最大在途数8，假设内存持续带宽4 GB/s。窗口上界与综合吞吐上界各是多少？若只能串行一条请求呢？",
+          "examples": [
+            {
+              "prompt": "每个独立请求取64 B，平均往返80 ns，最大在途数8，假设内存持续带宽4 GB/s。窗口上界与综合吞吐上界各是多少？若只能串行一条请求呢？",
+              "solution": "8条时窗口上界 \\(8\\times64/(80\\,\\mathrm{ns})=6.4\\) GB/s，持续带宽限制为4 GB/s，所以综合上界4 GB/s。串行1条时窗口上界0.8 GB/s，低于可用带宽，综合上界为0.8 GB/s。均非真实测量值。"
+            },
+            {
+              "prompt": "在假设计数中无预取时100次需求缺失；发出50条互不重复预取，其中40条后来被需求利用，30条及时避免原本缺失，另10条有用但迟到。按本节口径求准确率与覆盖率。",
+              "solution": "准确率40/50=80%；覆盖率30/100=30%。迟到的10条并未完全避免原本缺失，不能算进覆盖率分子；还需测量额外流量及其他影响。"
+            }
+          ],
+          "mistake": "高MLP不能消除每个请求的物理等待，也不能突破持续带宽；预取有用、及时和真正提高性能不是同一个概念。",
+          "diagram": "memory-mlp"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：行缓冲、TLB和并发内存访问模型",
+          "language": "python",
+          "intro": "用Python 3复现本章三种假设设计模型：开放行的串行读取成本、MLP窗口吞吐上界和简化TLB遍历平均代价。不是硬件实测或完整DRAM模拟器。",
+          "code": "# 仅为串行、开放行DRAM示教模型，不模拟物理设备\n# 假设 tRP=tRCD=tCL=15 ns；忽略其他命令约束和传输时间。\ndef row_trace(rows):\n    opened = None\n    result = []\n    for row in rows:\n        if opened is None:\n            result.append((\"closed\", 30))\n        elif row == opened:\n            result.append((\"hit\", 15))\n        else:\n            result.append((\"conflict\", 45))\n        opened = row\n    return result\n\ntrace = row_trace([2, 2, 3, 3, 2])\nprint(\"DRAM model:\", trace)\nprint(\"total:\", sum(time for _, time in trace), \"ns\")\n\n# 假设每行64 B、往返80 ns，独立请求窗口不同\nfor outstanding in (1, 4, 8):\n    window_bound = outstanding * 64 / 80  # B/ns = GB/s\n    bound = min(4.0, window_bound)  # 假设持续带宽4 GB/s\n    print(f\"MLP={outstanding}: bound={bound:.1f} GB/s\")\n\n# 串行TLB模型：TLB查询1 ns、数据访问4 ns；\n# 2% TLB缺失使4级页表各多耗6 ns，不含缺页异常。\nprint(f\"translation model: {1+4+0.02*4*6:.2f} ns\")",
+          "explanation": [
+            "模型记录当前打开行，分别选择关闭行、同行命中或行冲突的假设时间；只针对单bank、串行访问。",
+            "MLP模型使用给定往返时延和请求大小求窗口上界，再利用持续带宽上界取较小值。",
+            "TLB平均时间只包含正常页表遍历额外代价，不模拟页故障或数据缓存并行。"
+          ],
+          "output": "DRAM model: [('closed', 30), ('hit', 15), ('conflict', 45), ('hit', 15), ('conflict', 45)]\ntotal: 150 ns\nMLP=1: bound=0.8 GB/s\nMLP=4: bound=3.2 GB/s\nMLP=8: bound=4.0 GB/s\ntranslation model: 5.48 ns"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -8772,6 +8908,18 @@ window.ATLAS_FOCUS = {
     "feature-engineering-pca-scale": {
       "caption": "横轴为甲，纵轴为乙，均已减去均值。两图用同一个标准化模型，蓝点是换回各自刻度的重构。右图把乙的数值加倍，红色残差与蓝线不再垂直。",
       "body": "<title>数值换刻度前后，同一条读数的垂足</title><path class=\"axis\" d=\"M17 56V144H145M178 56V144H306\"/><path d=\"M17 144L108 53M178 144L224 52\" stroke=\"#164e9b\" stroke-width=\"3\"/><path d=\"M73 88L101 116M220 60L241 102\" stroke=\"#a43814\" stroke-width=\"3\" stroke-dasharray=\"6 3\"/><path d=\"M67 94L73 100L79 94\" fill=\"none\" stroke=\"#193957\" stroke-width=\"2\"/><circle cx=\"73\" cy=\"88\" r=\"5\" fill=\"#164e9b\"/><circle cx=\"101\" cy=\"116\" r=\"5\" fill=\"#a43814\"/><circle cx=\"220\" cy=\"60\" r=\"5\" fill=\"#164e9b\"/><circle cx=\"241\" cy=\"102\" r=\"5\" fill=\"#a43814\"/><text x=\"81\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">统一单位</text><text x=\"245\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#193957\">乙换刻度后</text><text x=\"45\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">(2, 2)</text><text x=\"126\" y=\"91\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a43814\">(3, 1)</text><text x=\"264\" y=\"65\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#164e9b\">(2, 4)</text><text x=\"253\" y=\"131\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a43814\">(3, 2)</text><text x=\"82\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#193957\">甲、乙均为毫伏</text><text x=\"245\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#193957\">甲毫伏、乙格</text>"
+    },
+    "memory-dram-row": {
+      "caption": "简化单bank读取：行命中仅需列读，关闭行先激活再读，行冲突先预充电再激活与读。三种假设阶段均15ns，图表示15、30、45ns相对代价；实际还有其他时序/调度约束。",
+      "body": "<text x=\"46\" y=\"27\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">行命中</text><text x=\"46\" y=\"78\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">关闭行</text><text x=\"46\" y=\"129\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">行冲突</text><rect x=\"94\" y=\"8\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"131\" y=\"31\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">读</text><rect x=\"94\" y=\"59\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"131\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">激活</text><rect x=\"168\" y=\"59\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"205\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">读</text><rect x=\"94\" y=\"110\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"131\" y=\"133\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">预充</text><rect x=\"168\" y=\"110\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"205\" y=\"133\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">激活</text><rect x=\"242\" y=\"110\" width=\"74\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"279\" y=\"133\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">读</text><text x=\"165\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">每段 15 ns（假设）</text>"
+    },
+    "memory-tlb-path": {
+      "caption": "普通合法地址访问的简化路径：TLB命中时获得转换，TLB缺失且页表映射有效时需额外遍历再得到物理地址。无效映射/禁止权限的异常路径未画出；真实缓存查询可能与转换重叠。",
+      "body": "<rect x=\"15\" y=\"9\" width=\"142\" height=\"40\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"86\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">虚拟地址</text><path d=\"M86 50L86 67 M82.16459569116637 59.97933950487702L86 67L89.83540430883362 59.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"15\" y=\"68\" width=\"142\" height=\"40\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"86\" y=\"93\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">TLB / MMU</text><path d=\"M86 109L86 133 M82.16459569116637 125.97933950487702L86 133L89.83540430883362 125.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"47\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">命中</text><rect x=\"15\" y=\"134\" width=\"142\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"86\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">物理地址</text><path d=\"M157 87L193 87 M185.97933950487703 90.83540430883363L193 87L185.97933950487703 83.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"228\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">缺失</text><rect x=\"194\" y=\"68\" width=\"120\" height=\"40\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"254\" y=\"93\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">页表遍历</text><path d=\"M254 109L254 153\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M254 153L158 153 M165.02066049512297 149.16459569116637L158 153L165.02066049512297 156.83540430883363\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"245\" y=\"141\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">有效</text>"
+    },
+    "memory-mlp": {
+      "caption": "往返80ns、每请求64B时，1/4/8条在途请求的窗口吞吐上界分别0.8、3.2、6.4GB/s。橙虚线为假设持续带宽4GB/s，超过部分不能实现；不代表真实实机测速。",
+      "body": "<text x=\"39\" y=\"26\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1条</text><text x=\"39\" y=\"79\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4条</text><text x=\"39\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">8条</text><rect x=\"76\" y=\"8\" width=\"28.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"128.0\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.8</text><rect x=\"76\" y=\"61\" width=\"112.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"212.0\" y=\"85\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3.2</text><rect x=\"76\" y=\"114\" width=\"224.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"216\" y=\"114\" width=\"84.00000000000001\" height=\"34\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"296\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">6.4</text><path d=\"M216 4L216 151\" stroke=\"#cd995e\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"216\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 GB/s</text>"
     }
   }
 };
