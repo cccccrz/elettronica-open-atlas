@@ -8495,6 +8495,194 @@ window.ATLAS_FOCUS = {
           "output": "SC outcomes: [(0, 1), (1, 0), (1, 1)]\nSIMD: lanes=8, full=2, tail=3\nPCIe 5.0 x8 coding-bound=31.508 GB/s"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-monitoring",
+      "chapterTitle": "工程异常检测与统计监控",
+      "intro": "两只流量计分别装在一条管线的上游和下游。产量增加时，两只表一起升高；一只表偏移时，读数间的比例会变。怎样分别度量沿着原有关系的变化和偏离这种关系的变化？沿用第 02 章主成分模型，本章从一次读数出发，再讨论怎样给持续到来的数据设报警线。",
+      "lessons": [
+        {
+          "id": "feature-engineering-monitoring-spe",
+          "title": "重构残差与平方预测误差",
+          "english": "Squared prediction error",
+          "number": "05.01",
+          "definition": "把前两路读数画成点。如果正常变化沿蓝线，橙色垂线就留下了两路读数无法相互解释的部分。将观测减去重构所得的向量称为**重构残差**（reconstruction residual）。它的长度平方叫作**平方预测误差**（squared prediction error，SPE），也记作 \\(Q\\)。这里预测的是同一时刻各变量的联合读数。",
+          "diagram": "fe05-residual",
+          "formula": "令 \\(x\\) 为含 \\(p\\) 个特征的列向量，按训练时固定的中心 \\(\\mu\\) 和正尺度 \\(s_j\\) 计算 \\(z_j=(x_j-\\mu_j)/s_j\\)。这里 \\(j=1,\\ldots,p\\)。仅中心化时取 \\(s_j=1\\)。保留 \\(k\\) 根轴，沿用主成分模型的载荷矩阵 \\(W\\in\\mathbb R^{p\\times k}\\)，其中 \\(W^\\top W=I_k\\)。一行的得分转成列向量 \\(t\\) 后，\\[t=W^\\top z,\\quad \\hat z=Wt.\\]\\[e=z-\\hat z,\\quad Q=e^\\top e.\\]用各通道的参考尺度无量纲化后，\\(Q\\) 也无量纲。若所有输入都以升每秒计且仅中心化，\\(Q\\) 的单位就是升每秒的平方。",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "垂线为什么给出最小误差",
+              "body": "由 \\(W^\\top e=0\\)，对于任意替代得分 \\(a\\)，有\\[\\|z-Wa\\|^2=Q+\\|t-a\\|^2.\\]所以 \\(a=t\\) 恰好给出最小值。取 \\(a=0\\) 可用总能量减去得分能量复算 \\(Q\\)。两项很接近时，相减会损失有效位数，程序宜直接累加残差平方。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "三路读数怎样分成两种变化",
+              "body": "增加第三路测量。以下均在已换算为无量纲的坐标中计算。基准模型给出\\[W=\\frac15\\begin{bmatrix}3&0\\\\4&0\\\\0&5\\end{bmatrix}.\\]\\[u=\\frac15\\begin{bmatrix}-4\\\\3\\\\0\\end{bmatrix}.\\]第一列代表两路流量按 \\(3:4\\) 同步变化，第二列只跟踪第三路。单位向量 \\(u\\) 与两列都垂直。写 \\(r=u^\\top z\\)，则 \\(e=ru\\)，\\(Q=r^2\\)。有符号的 \\(r\\) 能区分偏移方向，平方后只留下幅度。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "保留更多方向会改变报警含义",
+              "body": "在原模型后添一根正交单位轴 \\(v\\)，同一读数的残差平方减少 \\((v^\\top z)^2\\)。取 \\(k=p\\) 时总有 \\(Q=0\\)，连故障也能完整重构。选阶时应在留出数据上检查关心的偏移是否仍能被看见。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中取 \\(z=(2,6,2)^\\top\\)。求投影点、残差以及每一路对 \\(Q\\) 的贡献。",
+              "solution": "第一得分为 \\((3\\times2+4\\times6)/5=6\\)，第二得分为 \\(2\\)。因此\\[\\hat z=(3.6,4.8,2)^\\top,\\]\\[e=(-1.6,1.2,0)^\\top.\\]三项贡献依次为 \\(2.56\\)、\\(1.44\\)、\\(0\\)，合计 \\(Q=4\\)。另算 \\(r=(-8+18)/5=2\\)，结果一致。第三路重构完全，图中只画前两路。"
+            },
+            {
+              "prompt": "若只把第一路原始计量单位放大千倍，怎样保持统计量不变？",
+              "solution": "原读数、基准均值的第一分量以及对应正尺度同时乘 \\(1000\\)，标准化后的 \\(z\\) 不变。只改新读数会凭空产生偏移。基准尺度为零时应单独检查常量通道或重建模型。"
+            }
+          ],
+          "example": "图中取 \\(z=(2,6,2)^\\top\\)。求投影点、残差以及每一路对 \\(Q\\) 的贡献。",
+          "mistake": "不能把 \\(Q\\) 当成垂直距离，也不能再随手除以特征数。距离是 \\(\\sqrt Q\\)，按维平均得到的是另一种量，报警线必须使用同一口径。"
+        },
+        {
+          "id": "feature-engineering-monitoring-hotelling",
+          "title": "得分空间中的霍特林统计量",
+          "english": "Hotelling’s T-squared statistic (T²)",
+          "number": "05.02",
+          "definition": "沿第一根轴移动两单位，在一个波动很大的过程里可能很常见。在一根十分稳定的轴上移动同样远，证据就更强。**霍特林统计量**（Hotelling’s T-squared statistic，\\(T^2\\)）用基准得分的协方差给每个方向定标，度量一次观测在保留空间中的异常程度。",
+          "diagram": "fe05-ellipse",
+          "formula": "中心已扣除，得分均值按模型取零。令 \\(\\Lambda\\) 为保留得分的正定协方差矩阵。在主轴系中对角元为 \\(\\lambda_j>0\\)，则\\[T^2=t^\\top\\Lambda^{-1}t\\]\\[=\\sum_{j=1}^k\\frac{t_j^2}{\\lambda_j}.\\]每一项都是得分除以自身标准差后再平方，故 \\(T^2\\) 无量纲。本章考察单个新点，不附加样本均值检验中的样本量因子。",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "椭圆的长轴为什么更宽松",
+              "body": "仍用前三路模型，取 \\(\\lambda_1=4,\\lambda_2=1\\)。令 \\(T^2=4\\)，等值线满足\\[\\frac{t_1^2}{16}+\\frac{t_2^2}{4}=1.\\]水平半轴为 \\(4\\)，竖直半轴为 \\(2\\)。在得分平面上越过椭圆，可以同时完美重构。若先把两轴分别除以 \\(2\\) 和 \\(1\\)，椭圆就化成半径为 \\(2\\) 的圆。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "换轴、零方差与数值稳定性",
+              "body": "若得分又经过旋转，协方差 \\(S\\) 可能有非零的非对角元。应解 \\(Sb=t\\)，再算 \\(t^\\top b\\)。把协方差随得分一起正交变换，结果不变。只取旋转后的对角元会丢掉相关性。零特征值不能作分母，极小特征值会放大测量噪声。删轴或正则化后都要重新校准。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "上一节的读数在椭圆内吗？哪一根得分轴贡献更大？",
+              "solution": "得分为 \\((6,2)^\\top\\)。两项贡献为 \\(36/4=9\\) 与 \\(4/1=4\\)，合计 \\(13>4\\)。第一轴贡献更大。总平方长度 \\(44\\) 可分成得分能量 \\(40\\) 与残差能量 \\(4\\)，不能分成 \\(13\\) 与 \\(4\\)。"
+            },
+            {
+              "prompt": "图中两点的得分为 \\((3,0)^\\top\\) 和 \\((0,3)^\\top\\)。同样远，哪个先报警？",
+              "solution": "第一点给 \\(9/4=2.25\\)，第二点给 \\(9\\)。若严格超过 \\(4\\) 才报警，则只有第二点触发。水平轴允许的正常波动更大。"
+            }
+          ],
+          "example": "上一节的读数在椭圆内吗？哪一根得分轴贡献更大？",
+          "mistake": "把 \\(Q\\) 除以某个保留特征值，得不到 \\(T^2\\)。前者使用被舍弃的分量，后者只使用保留得分；二者的数值大小也不能直接比较严重性。"
+        },
+        {
+          "id": "feature-engineering-monitoring-threshold",
+          "title": "基准期、控制限与误报率",
+          "english": "Control limits and false alarms",
+          "number": "05.03",
+          "definition": "一条极端记录若参与估计，就会拉动中心、放大方差，回头再看它可能显得平常。把一段经工况核实、用于建立正常参照的数据称为**基准期**（reference period）数据。**第一阶段**（Phase I）回查历史稳定性。**第二阶段**（Phase II）冻结规则，判断随后到来的观测。两阶段即使用同一距离公式，尾部概率也可能不同。",
+          "diagram": "fe05-rank",
+          "formula": "以 \\(H\\) 表示一个监控统计量。**控制上限**（upper control limit）\\(h\\) 规定 \\(H>h\\) 时报警。稳定工况下单次判定触发报警的概率叫作**误报率**（false alarm rate）。记稳定分布函数为 \\(F_0\\)，目标上界为 \\(\\alpha\\in(0,1)\\)。若分布已知，取\\[h=F_0^{-1}(1-\\alpha),\\]\\[\\Pr_0(H>h)\\le\\alpha.\\]这里取使累计概率达到目标的最小值；连续分布下取等号。含并列值时，改用大于或等于可能突破上界。",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "已知总体模型下的两种尾部",
+              "body": "假设单次观测服从多元正态，总体中心、尺度、协方差及其主轴都已知。正交主轴上的坐标联合正态且互不相关，因而相互独立。把各坐标写成标准差乘独立标准正态变量 \\(Z_j\\)，便有\\[T^2=\\sum_{j=1}^k Z_j^2\\sim\\chi_k^2,\\]\\[Q=\\sum_{j=k+1}^p\\lambda_j Z_j^2.\\]此处把 \\(\\lambda_j\\) 的编号延伸到舍弃轴。两式用到互不重叠的坐标，故此时相互独立。若所有舍弃方差都等于 \\(c>0\\)，且 \\(k<p\\)，才可直接写 \\(Q/c\\sim\\chi^2_{p-k}\\)。权重不等时，可反复生成独立标准正态向量，按上式加权求和，用模拟分位数近似上限。不能把各项的分位数直接相加。若舍弃方差全为零，正常模型的残差恒为零。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "从样本估计中心与协方差",
+              "body": "先看一个能精确计算的特例。在抽样前固定 \\(k\\) 维坐标，取 \\(n>k+1\\) 个独立同分布的正态向量 \\(y_i\\)，总体协方差正定。用全体样本均值 \\(\\bar y\\) 和分母为 \\(n-1\\) 的样本协方差 \\(S\\)。令 \\(d=y-\\bar y\\)，定义\\[D^2=d^\\top S^{-1}d.\\]这是在固定坐标上估计参数后的单点平方距离。把 \\(S\\) 对角化并保留全部 \\(k\\) 个方向，就回到上一节的 \\(T^2\\) 公式。回查参与拟合的 \\(y_i\\) 时，其边际分布为\\[\\frac{nD_i^2}{(n-1)^2}\\sim\\mathrm{Beta}(a,b),\\]\\[a=\\frac k2,\\quad b=\\frac{n-k-1}{2}.\\]直观看，中心化数据的列空间落在与全一向量垂直的 \\(n-1\\) 维空间内。\\(D_i^2/(n-1)\\) 是第 \\(i\\) 个坐标基向量在该列空间上的投影长度平方。扣除均值方向后基向量长度平方为 \\((n-1)/n\\)。正态性使列空间方向均匀，投影占比等于独立标准正态坐标中前 \\(k\\) 项平方和占全部 \\(n-1\\) 项平方和的比例，因而服从上述贝塔分布。各训练点的距离相互依赖。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "为什么独立新点的上限不同",
+              "body": "仍在上述固定坐标中，对独立同分布的新点，令 \\(\\nu=n-k\\)。精确的预测分布为\\[D_{\\rm new}^2\\sim C F_{k,\\nu},\\]\\[C=\\frac{k(n-1)}{\\nu}\\left(1+\\frac1n\\right).\\]新点和样本均值独立，相减使协方差多出因子 \\(1+1/n\\)。在总体白化坐标中，标准化差向量长度平方服从 \\(\\chi^2_k\\)，与样本散布矩阵独立。旋转使差向量沿第一轴。将中心化、白化后的训练矩阵也作同一旋转。其第一列对其余 \\(k-1\\) 列回归后的残差平方和（在中心化后的 \\(n-1\\) 维空间中还剩 \\(n-k\\) 个自由度）服从 \\(\\chi^2_{\\nu}\\)。分块求逆给出的第一对角元正是这份平方和的倒数。将这两份独立平方和分别除以自由度再取比值，就得到上式，其中 \\(n-1\\) 来自协方差分母。上限取 \\(C\\) 乘自由度为 \\(k,\\nu\\) 的 \\(F\\) 分布的 \\(1-\\alpha\\) 分位数。该结论对训练集和新点共同抽样成立，不保证每个给定训练集的条件误报率完全相同。"
+            },
+            {
+              "number": "05.03.04",
+              "title": "拟合主轴以后怎样校准",
+              "body": "若在同一批数据中选阶、估计主轴并只保留最大几个样本特征值，所选方向随样本变化，前述固定坐标推导不能直接作为一般保证。估出的残差权重也未必给出真实的预测分布。可在拟合段完成清洗策略、缩放、选阶和建模，冻结后在独立正常校准段算分，再在未参与调参的后续时段评估。不要用新批次自行重新居中，否则整批均值漂移可能被消掉。"
+            },
+            {
+              "number": "05.03.05",
+              "title": "用秩确定留出样本的报警线",
+              "body": "给定已冻结的模型，若 \\(m\\) 个校准分数与下一正常分数可交换，即联合分布在任意重排下不变，令\\[j=\\lceil(m+1)(1-\\alpha)\\rceil.\\]按从小到大取第 \\(j\\) 个校准值为上限。无并列时，新分数在 \\(m+1\\) 个位置上等可能，超过该线的概率为 \\((m+1-j)/(m+1)\\)。并列时严格超限更保守。这是对校准集和新点的边际保证。若 \\(j=m+1\\)，本规则只能给无穷上限，应增加校准量。"
+            },
+            {
+              "number": "05.03.06",
+              "title": "把单次误报换算成运行负担",
+              "body": "令两张图的误报事件为 \\(A,B\\)。任一超限便报警，则\\[\\Pr_0(A\\cup B)\\le\\Pr_0(A)+\\Pr_0(B).\\]总预算可先各分一半，无需假定两图独立。若每次联合判定误报概率为 \\(q\\)，且各次相互独立，则连续 \\(L\\) 次至少一次误报的概率为 \\(1-(1-q)^L\\)。重叠窗口或慢变负载下，时间相关会改变连续报警簇。应分工况按时间块回放，报告每班报警次数和持续长度。按时间切分本身不能保证可交换性。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "已知正态模型中，若保留前例中的两根主轴，得分图的误报率取 \\(5\\%\\)，应取多大的得分上限？另一个模型中，舍弃方差为 \\(1\\) 和 \\(4\\)。能否用均值匹配后的一条缩放卡方曲线精确代替？",
+              "solution": "两个独立标准正态的平方和服从自由度为二的卡方分布，尾概率为 \\(\\exp(-h/2)\\)。故 \\(h=-2\\ln 0.05\\approx5.99\\)，与后文手算用的示范上限不同。再看残差。由标准正态平方的均值为 \\(1\\)、方差为 \\(2\\)，得 \\(\\mathbb E Q=5\\)，\\(\\mathrm{Var}(Q)=2(1+16)=34\\)。匹配均值的 \\(2.5\\chi^2_2\\) 只有方差 \\(25\\)，分布不同。"
+            },
+            {
+              "prompt": "固定二维坐标，取 \\(n=11\\)。回查距离平方能达到 \\(10\\) 吗？对独立新点呢？",
+              "solution": "回查距离平方上界为 \\(100/11<10\\)，贝塔参数为 \\(1,4\\)。新点距离平方服从 \\((80/33)F_{2,9}\\)，支持集无上界，可能超过 \\(10\\)。"
+            },
+            {
+              "prompt": "每图各给 \\(5\\%\\) 的单次误报预算。图中 \\(19\\) 个校准值够用吗？若两图独立且实际各为 \\(5\\%\\)，合起来呢？",
+              "solution": "每图取第 \\(19\\) 个即最大值，新分数只有排在第 \\(20\\) 位才严格超限。例如残差校准最大值为 \\(1.6\\)，新值等于 \\(1.6\\) 时不报，达到 \\(1.7\\) 时报警。两图独立时任一触发的概率为 \\(1-0.95^2=9.75\\%\\)。若要在任意依赖下按均分法控制总计 \\(5\\%\\)，每图分 \\(2.5\\%\\)，至少需要 \\(39\\) 个校准值才能给有限秩上限。"
+            }
+          ],
+          "example": "已知正态模型中，若保留前例中的两根主轴，得分图的误报率取 \\(5\\%\\)，应取多大的得分上限？另一个模型中，舍弃方差为 \\(1\\) 和 \\(4\\)。能否用均值匹配后的一条缩放卡方曲线精确代替？",
+          "mistake": "用训练分数的经验分位数描述历史数据可以，直接把它写成未来的保证则缺少依据。即使单次误报只有 \\(1\\%\\)，独立判定 \\(100\\) 次也约有 \\(63.4\\%\\) 的机会至少误报一次。"
+        },
+        {
+          "id": "feature-engineering-monitoring-anomaly-monitor",
+          "title": "两类统计量的互补与报警诊断",
+          "english": "Joint monitoring with T-squared and SPE",
+          "number": "05.04",
+          "definition": "回到管线。两表同时升高并保持比例，点沿模型平面外移；两表失配，点从平面抬起。把两张图的报警规则合在一起，称为**联合监控**（joint monitoring）。图中蓝色椭圆沿残差轴上下延伸，橙色边界限制高度。正常判定区是两项约束的交集。",
+          "diagram": "fe05-joint",
+          "formula": "为方便手算，沿用前面的三维模型，示范上限取 \\(h_T=4\\)、\\(h_Q=1\\)。这两个数只用于说明几何边界，不代表已校准的误报率。两图都未报警等价于\\[t_1^2/4+t_2^2\\le4,\\]\\[-1\\le r\\le1.\\]椭圆柱的截面由得分决定，高度由残差决定。观测在任一方向越界都值得调查。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "两个反例与一个同时超限的点",
+              "body": "点 \\(A=(3,4,0)^\\top\\) 落在保留平面内，得分 \\((5,0)^\\top\\)，故 \\(Q=0\\) 而 \\(T^2=6.25\\)。只看重构就会漏掉它。点 \\(B=2u\\) 完全沿舍弃方向，故 \\(T^2=0\\) 而 \\(Q=4\\)。只看得分就会漏掉它。第一节的点 \\(C=(2,6,2)^\\top\\) 给出 \\(T^2=13\\)、\\(Q=4\\)，两图都会报警。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "从报警组合回到设备记录",
+              "body": "仅得分越界时先对照负载指令，检查是否进入基准期未覆盖的高产工况。仅残差越界时先看各路时间戳、量程和符号，沿 \\(e\\) 的方向追查失配。两图都响时同时核查过程和采集链。两图都静默时也须留意持续的小偏移，单点规则可能一直漏报。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "批量处理与模型更替",
+              "body": "每批 \\(b\\) 行可先求 \\(T=ZW\\)，再算 \\(E=Z-TW^\\top\\)。按行求和即可输出两列分数，乘法工作量为 \\(O(bpk)\\)，无需构造 \\(p\\) 阶投影矩阵。历史记录保留模型版本、两项原始分数和上限。若工况长期变化，隔离疑似故障段，在新正常段上另行拟合、校准并回放比较，避免把持续故障纳入正常中心。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "若 \\(z=(-0.8,0.6,2)^\\top\\)，两张图会怎样判定？保持前两项不变，把第三项改成 \\(2.01\\) 呢？",
+              "solution": "原读数为 \\(u+2w_2\\)，其中 \\(w_2\\) 是第二根保留轴。\\(r=1\\)、\\(t=(0,2)^\\top\\)，两项恰好在边界，严格大于才报警。改后 \\(Q=1\\) 不变，\\(T^2=4.0401\\)，仅得分报警。"
+            },
+            {
+              "prompt": "第一路传感器单独多报 \\(5\\) 个模型单位，其余两路正好处于中心。能从残差断定两只表都坏了吗？",
+              "solution": "得分为 \\((3,0)^\\top\\)，残差为 \\((3.2,-2.4,0)^\\top\\)。虽然只有一路受扰，投影把偏移分配到两路，得到 \\(Q=16\\)、\\(T^2=2.25\\)。残差贡献能提示核查次序，不能单独定位根因。"
+            }
+          ],
+          "example": "若 \\(z=(-0.8,0.6,2)^\\top\\)，两张图会怎样判定？保持前两项不变，把第三项改成 \\(2.01\\) 呢？",
+          "mistake": "报警意味着当前记录与参照关系不够相符。它既不能直接证明设备故障，也不能把未报警的样本自动当作下一版模型的合格训练数据。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "按批计算三通道读数的两项统计量",
+          "language": "Python",
+          "intro": "使用 Python 3 和 NumPy。将代码以 UTF-8 保存为 monitor.py，在已安装 NumPy 的环境中运行 python monitor.py。六行依次复算两种单项报警、双项报警、两个边界读数以及单路偏移。",
+          "code": "import numpy as np\n\n# 固定模型，输入每行已按基准中心和尺度变换\nW = np.array([[0.6, 0.0],\n              [0.8, 0.0],\n              [0.0, 1.0]])\nlam = np.array([4.0, 1.0])\n\ndef score(z):\n    z = np.asarray(z, dtype=float)\n    if z.ndim != 2 or z.shape[1] != 3:\n        raise ValueError(\"每行需要三路读数\")\n    if not np.isfinite(z).all():\n        raise ValueError(\"请先处理缺测或无穷值\")\n    if not np.all(np.isfinite(lam) & (lam > 0)):\n        raise ValueError(\"保留方差必须有限且为正\")\n    # 直接计算残差，避免两个大数相减求平方和\n    with np.errstate(over=\"raise\", invalid=\"raise\"):\n        t = z @ W\n        e = z - t @ W.T\n        t2 = (t**2 / lam).sum(axis=1)\n        q = (e**2).sum(axis=1)\n    return t2, q\n\n# 示范上限，等于上限时不报警\ndef report(rows):\n    t2, q = score(rows)\n    names = [\"未超限\", \"仅得分\", \"仅残差\", \"双超限\"]\n    for a, b in zip(t2, q):\n        flag = int(a > 4) + 2 * int(b > 1)\n        print(f\"{a:7.4f} {b:6.4f} {names[flag]}\")\n\nif __name__ == \"__main__\":\n    print(\"     T2      Q 判定\")\n    report([[3, 4, 0], [-1.6, 1.2, 0],\n            [2, 6, 2], [-0.8, 0.6, 2],\n            [-0.8, 0.6, 2.01], [5, 0, 0]])",
+          "output": "     T2      Q 判定\n 6.2500 0.0000 仅得分\n 0.0000 4.0000 仅残差\n13.0000 4.0000 双超限\n 4.0000 1.0000 未超限\n 4.0401 1.0000 仅得分\n 2.2500 16.0000 仅残差",
+          "explanation": [
+            "矩阵的列依次为两根保留轴。每行与两列做内积，得到两项得分。再乘转置，回到三路输入坐标。",
+            "按行累加时，得分平方要除以对应方差，残差平方则直接相加。程序拒绝非有限输入，实际监控须为这类记录另设数据质量告警。",
+            "先用原值比较，再保留四位小数显示。两个布尔判定分别贡献一和二，和为三代表同时超限。临界读数可能受浮点舍入影响，工程实现需按仪器精度预先约定边界规则，并用同一规则校准。"
+          ]
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -9105,6 +9293,22 @@ window.ATLAS_FOCUS = {
     "multicore-cxl": {
       "caption": "传统CXL设备类型与协议关系：Type 1为.io和.cache，Type 2包含全部三个，Type 3为.io和.mem。新版本的互连拓扑、点对点路径等额外能力需检查具体设备和协议支持。",
       "body": "<text x=\"70\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">类型</text><text x=\"153\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.io</text><text x=\"219\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.cache</text><text x=\"288\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.mem</text><text x=\"70\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 1</text><rect x=\"127\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"261\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"70\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 2</text><rect x=\"127\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"261\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"70\" y=\"148\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 3</text><rect x=\"127\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">—</text><rect x=\"261\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text>"
+    },
+    "fe05-residual": {
+      "caption": "前两路采用相同刻度。观测点为（2，6），垂足为（3.6，4.8）。从蓝线到观测点的橙色线段长两单位，平方预测误差为四。",
+      "body": "<path d=\"M100 14V150H297M95 21L100 14L105 21M290 145L297 150L290 155\" stroke=\"#71859c\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M100 30H140V150M100 54H172V150\" stroke=\"#71859c\" stroke-width=\"1.1\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M100 150L202 14\" stroke=\"#135798\" stroke-width=\"2.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M172 54L140 30\" stroke=\"#b54412\" stroke-width=\"3.2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M166 62L158 56L164 48\" stroke=\"#243e58\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"140\" cy=\"30\" r=\"4.5\" fill=\"#b54412\"/><circle cx=\"172\" cy=\"54\" r=\"4.5\" fill=\"#135798\"/><text x=\"45\" y=\"20\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">第二路</text><text x=\"268\" y=\"140\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">第一路</text><text x=\"88\" y=\"36\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">6</text><text x=\"80\" y=\"60\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">4.8</text><text x=\"140\" y=\"169\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">2</text><text x=\"175\" y=\"169\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">3.6</text><text x=\"139\" y=\"19\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">观测</text><text x=\"200\" y=\"63\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">垂足</text><text x=\"244\" y=\"28\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">同步方向</text><text x=\"88\" y=\"164\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">0</text>"
+    },
+    "fe05-ellipse": {
+      "caption": "横向是第一得分，纵向是第二得分。蓝线上的霍特林统计量等于四。蓝点与橙点离原点一样远，只有橙点在椭圆外。",
+      "body": "<ellipse cx=\"158\" cy=\"95\" rx=\"88\" ry=\"44\" stroke=\"#135798\" stroke-width=\"2.2\" fill=\"#d7eafa\" fill-opacity=\"0.6\"/><path d=\"M27 95H302M158 12V158M297 91L302 95L297 99M154 18L158 12L162 18\" stroke=\"#71859c\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"224\" cy=\"95\" r=\"4.5\" fill=\"#135798\"/><circle cx=\"158\" cy=\"29\" r=\"4.5\" fill=\"#b54412\"/><text x=\"183\" y=\"27\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">3</text><text x=\"224\" y=\"85\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">3</text><text x=\"260\" y=\"116\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">4</text><text x=\"53\" y=\"117\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">−4</text><text x=\"141\" y=\"43\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">2</text><text x=\"135\" y=\"163\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">−2</text><text x=\"145\" y=\"114\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">0</text><text x=\"267\" y=\"164\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">第一得分</text><text x=\"98\" y=\"22\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">第二得分</text>"
+    },
+    "fe05-rank": {
+      "caption": "十九个校准分数按从小到大排成蓝点。横轴是秩，间距不表示分差。上限取最大校准值，无并列时新点只有插到最右侧才触发报警。",
+      "body": "<text x=\"22\" y=\"28\" text-anchor=\"start\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">校准样本</text><text x=\"264\" y=\"28\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">上限</text><path d=\"M18 84H314M308 79L314 84L308 89\" stroke=\"#71859c\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M264 36V89\" stroke=\"#b54412\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"34.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"48.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"61.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"75.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"88.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"102.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"115.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"129.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"142.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"156.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"169.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"183.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"196.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"210.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"223.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"237.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"250.5\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><circle cx=\"264.0\" cy=\"66\" r=\"4.7\" fill=\"#135798\"/><text x=\"21\" y=\"107\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">1</text><text x=\"142.5\" y=\"107\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">10</text><text x=\"264\" y=\"107\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">19</text><text x=\"313\" y=\"112\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">秩</text><path d=\"M265 130H288V65M283 71L288 65L293 71\" stroke=\"#b54412\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"256\" y=\"137\" text-anchor=\"end\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">新点比所有校准值都大</text><text x=\"163\" y=\"163\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">二十个可能位置中占一个</text>"
+    },
+    "fe05-joint": {
+      "caption": "三维斜视图。水平与纵深分别表示两根得分轴，竖直方向表示有符号的残差。蓝色截面限制得分，橙色端面把残差限制在负一至正一之间。虚线表示背面。",
+      "body": "<path d=\"M48.03 56.1L233.97 41.9V121.9L48.03 136.1Z\" fill=\"#e1effa\"/><g transform=\"matrix(1 0 -1.363636 1 141 129)\"><path d=\"M-83.29 7.1A88 22 0 0 1 83.29 -7.1\" stroke=\"#b54412\" stroke-width=\"1.9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M-83.29 7.1A88 22 0 0 0 83.29 -7.1\" stroke=\"#b54412\" stroke-width=\"2.3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><path d=\"M48.03 56.1V136.1M233.97 41.9V121.9\" stroke=\"#135798\" stroke-width=\"2.3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -1.363636 1 141 89)\"><ellipse cx=\"0\" cy=\"0\" rx=\"88\" ry=\"22\" stroke=\"#135798\" stroke-width=\"2.2\" fill=\"#98c6ea\" fill-opacity=\"0.5\"/></g><g transform=\"matrix(1 0 -1.363636 1 141 49)\"><ellipse cx=\"0\" cy=\"0\" rx=\"88\" ry=\"22\" stroke=\"#b54412\" stroke-width=\"2.2\" fill=\"#ffe7ce\" fill-opacity=\"0.5\"/></g><path d=\"M141 89H313M306 84L313 89L306 94M141 89V9M136 16L141 9L146 16\" stroke=\"#243e58\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M141 89L186 56M178 57L186 56L183 64\" stroke=\"#135798\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"112\" y=\"17\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">残差</text><text x=\"258\" y=\"50\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">+1</text><text x=\"258\" y=\"135\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">−1</text><text x=\"279\" y=\"79\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">得分一</text><text x=\"199\" y=\"50\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">得分二</text><text x=\"141\" y=\"171\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">两项均未超限</text>"
     }
   }
 };
