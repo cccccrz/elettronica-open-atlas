@@ -908,6 +908,148 @@ window.ATLAS_FOCUS = {
           "diagram": "estimation-risk"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-os-model",
+      "chapterTitle": "操作系统接口与资源管理",
+      "intro": "操作系统在受保护的硬件之上调度和分配资源。先理解应用请求内核服务的边界，再理解执行流与资源的区别，最后从状态和创建接口观察进程生命周期；后续章节再展开调度、通信和同步。",
+      "lessons": [
+        {
+          "id": "os-concurrency-os-model-kernel",
+          "title": "用户态、内核态与系统调用",
+          "english": "User mode, kernel mode and system calls",
+          "number": "01.01",
+          "definition": "**操作系统**（Operating system）负责管理 CPU、内存、存储和设备等资源，并为应用提供抽象接口及隔离保护。其核心受特权保护的代码称为**内核**（Kernel）。在典型具备硬件保护的通用计算机中，应用在**用户态**（User mode）执行，不能任意操作受保护的资源；内核在**内核态**（Kernel mode）执行，能够使用受保护硬件功能。应用通过**系统调用**（System call）请求内核执行操作。",
+          "formula": "一次典型系统调用涉及用户代码进入受控内核入口、检查参数/权限、执行服务、返回结果或错误。若调用不阻塞且没有被调度切换，则可由原线程返回用户代码。这与切换到另一个进程不是同一件事。",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "资源抽象和访问保护",
+              "body": "CPU 可由操作系统分时给多个执行流；内存映射使应用通常使用独立虚拟地址空间；文件抽象将存储对象统一为可打开、读取、写入的接口；设备通过驱动和接口提供访问。保护机制包括处理器特权级和虚拟内存权限检查等。用户态的管理员进程仍执行用户态代码，只拥有系统所定义的额外授权；管理员身份并不等于 CPU 处于内核态。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "系统调用如何跨越边界",
+              "body": "以应用读取文件为例：调用 read(fd, buf, count) 的库封装按体系结构 ABI 准备参数并进入内核。内核验证描述符、访问条件与用户内存范围，读取可用数据或等待 I/O；最终向调用线程返回结果。CPU 使用受控入口和特权级切换，而不是允许程序任意调用内核地址。若操作等待，调度器可在此期间运行其他执行流；若无需等待，通常不要求切换到另一进程。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "接口类别与典型操作",
+              "body": "常见内核服务包括进程管理（创建执行、等待、终止，例如 fork、execve、waitpid）、文件管理（open、read、write、close）、设备访问（read、write、ioctl）、系统信息（getpid、clock_gettime）、通信（pipe、socket）和保护（chmod 等）。这些是功能类别，不代表每个系统有完全相同的调用名或实现。同一调用也可能涉及多个类别，例如 open 同时涉及文件及访问保护。"
+            },
+            {
+              "number": "01.01.04",
+              "title": "库函数、异常与中断",
+              "body": "系统调用一般由应用同步请求；处理器异常（Exception）可能源于当前指令，例如非法访问；硬件中断（Interrupt）可以由设备异步触发。三者通常经受控入口交由内核处理，但触发原因不同。C 标准库的 strlen、printf、malloc 等是库函数：strlen 可完全在用户态执行，printf 可能先缓冲再通过写入接口调用内核，malloc 也可能使用已有的内存池。不能单凭 C 函数名或一次 API 调用判断进入内核的次数。POSIX read 在常见情况下返回实际字节数，错误返回 -1 并设置 errno；应按具体接口检查，不能将这一规则任意套给全部函数。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "应用通过 strlen 计算字符串长度，然后调用 read 请求从已打开的文件读取8字节。若读取立即成功且未发生调度切换，哪些步骤必然需要内核服务？是否必须切换进程？",
+              "solution": "strlen 不需要内核服务即可完成；read 的文件服务由内核提供（典型 POSIX 系统库封装进入内核）。即使 CPU 从用户态切换到内核态再返回，也不必切换到另一个进程。实际 read 返回值仍须检查。"
+            },
+            {
+              "prompt": "某次 I/O 读取请求进入内核后发现设备尚未完成操作，原线程等待；另一线程获得 CPU。请区分这里的两类切换。",
+              "solution": "进入内核是特权模式切换；让原线程停止、保存其状态并恢复另一线程状态是上下文切换。设备完成事件后原线程通常变成可运行，仍需等到调度后才能继续。"
+            }
+          ],
+          "example": "应用通过 strlen 计算字符串长度，然后调用 read 请求从已打开的文件读取8字节。若读取立即成功且未发生调度切换，哪些步骤必然需要内核服务？是否必须切换进程？",
+          "mistake": "系统调用不等于普通函数调用；用户态不是“程序没有管理员权限”的同义词；模式切换不一定改变正在执行的线程。设备中断也不是由应用主动发起的系统调用。",
+          "diagram": "os-model-mode"
+        },
+        {
+          "id": "os-concurrency-os-model-process-thread",
+          "title": "进程、线程与上下文切换",
+          "english": "Processes, threads and context switching",
+          "number": "01.02",
+          "definition": "**进程**（Process）是正在执行的程序实例及其受操作系统管理的资源环境。程序文件是静态代码，同一个文件可启动多个独立进程。**线程**（Thread）是进程内的一条执行流，拥有自己的执行位置、栈和寄存器状态；同进程各线程通常共享地址空间及打开的文件。这里讨论典型 POSIX 内核调度线程，其他运行时可能另有用户级线程模型。",
+          "formula": "若一个简化单核系统每轮执行任务 \\(q\\) 时间，再发生一次代价为 \\(s\\) 的上下文切换，忽略其他开销并且持续有任务就绪：\\[\\eta=\\frac{q}{q+s}\\]\\[U_{\\mathrm{switch}}=\\frac{s}{q+s}\\]\\(\\eta\\) 为这一定义下有用任务执行时间占比，并不等同含内核执行的所有 CPU 繁忙时间比例。",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "进程资源与线程私有执行状态",
+              "body": "进程通常包含虚拟地址空间、程序代码、数据、堆、打开的文件描述符及进程级权限等。操作系统为进程保存控制信息（Process control block, PCB）；线程有执行位置、寄存器、栈指针、私有栈及线程级控制信息（Thread control block, TCB）。具体内核的数据结构名与布局不一定如此划分。不同线程的栈通常在同一进程地址空间内，所以“线程私有栈”是用途与约定，不必然对其他线程实施硬件访问隔离。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "共享内存与隔离的代价",
+              "body": "同一进程的线程可以共享全局变量和堆对象，创建或通信通常比完全隔离的进程更方便；但是共同访问可变状态时需要正确同步。不同进程一般拥有独立虚拟地址空间，但可有显式共享映射；两个进程的某个虚拟地址数值相同，不意味着它们访问同一个物理对象。共享地址与进程间通信的机制见后续 IPC 章节。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "保存与恢复执行流",
+              "body": "**上下文切换**（Context switch）是处理器停止执行一个可恢复的执行流，并保存其必要状态，再恢复另一执行流的状态，使后者从适当位置继续。常见触发包括时间片到期、阻塞或就绪事件引起的调度。处理器状态可能包括程序计数器、栈指针和寄存器；切换不同进程时还可能切换地址空间上下文。缓存、TLB 等微体系结构影响可能增加实际成本，并非所有切换都清空全部缓存或 TLB。"
+            },
+            {
+              "number": "01.02.04",
+              "title": "并发与并行及其开销",
+              "body": "**并发**（Concurrency）表示多个任务在重叠时间段内推进，单核也可通过交替执行实现；**并行**（Parallelism）表示多个执行单元同时工作，多核可同时运行不同线程。切换不是任务自身的业务计算，过于频繁可能降低有效执行占比。示例公式只用于每轮恰好一次切换的理想模型；真实代价依具体硬件、调度、缓存和负载而变化，不能用固定数字推断实际系统性能。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在单核教学模型中，持续就绪的任务每轮执行 \\(q=4\\,\\mathrm{ms}\\)，再花 \\(s=0.1\\,\\mathrm{ms}\\) 做切换。求有效执行时间占比。若把时间片减半、其余假设不变，结果如何？",
+              "solution": "原占比 \\(4/(4+0.1)\\approx97.56\\%\\)，切换占比约2.44%。减为2 ms 后占比 \\(2/(2+0.1)\\approx95.24\\%\\)。这个比较只说明假定切换次数增加时比例降低，不能单独决定真实调度策略。"
+            },
+            {
+              "prompt": "进程 P 中的线程 A、B 都访问同一个堆对象；进程 Q 中也有数值相同的虚拟地址。三者是否一定共享该对象？若 A 让出 CPU 给 B，是否一定更换地址空间？",
+              "solution": "A 与 B 属于同一进程，可通过有效引用访问同一对象，但需同步修改。Q 的地址空间通常独立，相同数值不表示相同对象，除非明确建立共享映射。A 到 B 是线程上下文切换，通常无需切换到另一个进程的地址空间。"
+            }
+          ],
+          "example": "在单核教学模型中，持续就绪的任务每轮执行 \\(q=4\\,\\mathrm{ms}\\)，再花 \\(s=0.1\\,\\mathrm{ms}\\) 做切换。求有效执行时间占比。若把时间片减半、其余假设不变，结果如何？",
+          "mistake": "线程不是程序的另一份完整独立内存；单核并发不等于同时执行；上下文切换不是所有系统调用的必经步骤，也不能认定所有 CPU 忙碌时间都是应用有效工作。",
+          "diagram": "os-model-process"
+        },
+        {
+          "id": "os-concurrency-os-model-process-state",
+          "title": "进程状态与进程创建",
+          "english": "Process states and process creation",
+          "number": "01.03",
+          "definition": "进程生命周期可用简单状态模型描述。**就绪**（Ready）表示已具备执行条件但等待 CPU；**运行**（Running）表示正占有 CPU；**阻塞**（Blocked）表示等待某个事件而暂不可执行。创建和终止也是生命周期中的状态。多线程操作系统的调度状态常具体归属于线程或任务；以下先用单线程进程理解。",
+          "formula": "在简化单核状态模型中，调度：就绪→运行；被抢占：运行→就绪；发起需等待的 I/O：运行→阻塞；事件完成：阻塞→就绪。终止：运行→终止。实际 OS 还可能区分挂起、停止和可等待的终止状态。",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "就绪与阻塞的区别",
+              "body": "就绪任务缺少的是 CPU，可进入就绪队列；阻塞任务缺少的是完成事件，例如等待 I/O，而不是单纯 CPU 时间。阻塞期间事件完成只使任务具备可运行条件，一般先成为就绪，由调度器选择后再运行。若 CPU 当时空闲或优先级规则允许，接下来的调度可能立即选中它。此状态模型是后续 CPU 调度时间线的基础。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "fork：创建子进程并区分路径",
+              "body": "POSIX fork 成功时在子进程中返回 0，在父进程中返回新子进程的 PID；失败时仅在调用者返回 -1，不创建子进程。成功后两条执行流都从 fork 返回位置继续，但普通私有内存写入相互隔离。Linux 通常以写时复制（Copy-on-write）避免立即复制所有私有内存页；已经明确建立的共享映射仍可共享。继承的文件描述符可能引用同一个打开文件描述（Open file description），所以文件偏移等状态可能共享。两进程随后由调度器安排，不能从 fork 语句次序推断打印先后。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "exec：替换程序而非新建 PID",
+              "body": "POSIX exec 系列将调用进程当前程序映像替换为另一个程序；通常从新的入口代码开始运行，进程 PID 保持不变。成功的 execve 不返回旧代码；失败返回 -1 并设置 errno。参数数组与环境数组需要正确终止；标有 close-on-exec 的文件描述符在成功 exec 时关闭，其他符合条件的描述符可保留。多线程进程 fork 后，子进程只有调用 fork 的线程；到 exec 前须遵守 POSIX 对异步信号安全操作的限制。普通教材中的 fork→exec 通常假设单线程父进程。"
+            },
+            {
+              "number": "01.03.04",
+              "title": "wait：取得子进程退出状态",
+              "body": "父进程可用 wait 或 waitpid 等待子进程状态变化；通常 waitpid(pid, &status, 0) 等待指定子进程终止并回收退出状态。正常退出用 WIFEXITED 判断，再用 WEXITSTATUS 取退出码；若因信号结束，应使用相应状态宏。若子进程终止却仍未被等待回收，在典型 Unix 模型会留下僵尸进程（Zombie process）记录，不再运行用户程序；某些明确的信号处理设置可使系统自动回收，具体依接口。waitpid 的 WNOHANG 允许不阻塞检查，返回0表示当前没有可报告的状态变化。"
+            },
+            {
+              "number": "01.03.05",
+              "title": "把三条接口连成一次运行",
+              "body": "典型单线程父进程启动工具：先 fork 检查结果；父进程在大于0的返回分支继续工作，或稍后 waitpid 取得子进程退出结果；子进程在返回0的分支调用 execve。若 execve 失败，子进程应报告或按既定协议结束，通常使用 _exit 避免重复执行父进程后续逻辑及重复刷新继承的标准库缓冲。父进程不能通过等待直接获得子进程所有内存数据，进程间数据交换另需 IPC。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
+              "solution": "fork 后有 P 与一个子进程，共两个。execve 仅替换子进程程序映像，不会再新建第三个 PID。成功 waitpid 后，先使用 WIFEXITED(status) 检查正常退出，再以 WEXITSTATUS(status) 读取当前退出码。"
+            },
+            {
+              "prompt": "单线程任务在 \\(t=0\\) 进入就绪，\\(t=2\\) 被调度运行，\\(t=4\\) 发起必须等待的 I/O，\\(t=7\\) I/O 完成，但 \\(t=9\\) 才再次获 CPU。指出各时段状态。",
+              "solution": "\\([0,2)\\) 就绪，\\([2,4)\\) 运行，\\([4,7)\\) 阻塞，\\([7,9)\\) 就绪，9时刻再次运行。I/O 完成不是必然直接运行；阻塞段不属于就绪等待。"
+            }
+          ],
+          "example": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
+          "mistake": "fork 的父进程返回值不是0，失败也不会新增子进程；exec 成功不返回旧代码且通常保留 PID。wait 获取子进程状态而不是把子进程内存复制给父进程。阻塞与就绪等待不同，僵尸不是仍在执行的进程。",
+          "diagram": "os-model-states"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -966,6 +1108,18 @@ window.ATLAS_FOCUS = {
     "estimation-risk": {
       "caption": "标量线性估计的均方误差随系数变化。纵轴显示 3 至约 7.3 的局部范围，最小点为系数 0.4、误差 3.2。",
       "body": "<path d=\"M36 131L306 131\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131L36 20\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131.0L306 131.0\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"135.0\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><path d=\"M36 105.18604651162791L306 105.18604651162791\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"109.18604651162791\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">4</text><path d=\"M36 79.37209302325581L306 79.37209302325581\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"83.37209302325581\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">5</text><path d=\"M36 53.55813953488372L306 53.55813953488372\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"57.55813953488372\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">6</text><path d=\"M36 27.74418604651163L306 27.74418604651163\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"31.74418604651163\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">7</text><text x=\"36.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">−0.5</text><text x=\"111.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0</text><text x=\"171.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0.4</text><text x=\"261.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"306.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1.3</text><polyline points=\"36.00,21.29 37.69,23.89 39.38,26.45 41.06,28.98 42.75,31.48 44.44,33.95 46.12,36.38 47.81,38.79 49.50,41.15 51.19,43.49 52.88,45.79 54.56,48.06 56.25,50.30 57.94,52.51 59.62,54.68 61.31,56.82 63.00,58.93 64.69,61.00 66.38,63.04 68.06,65.05 69.75,67.03 71.44,68.97 73.12,70.88 74.81,72.76 76.50,74.61 78.19,76.42 79.88,78.20 81.56,79.95 83.25,81.67 84.94,83.35 86.62,85.00 88.31,86.62 90.00,88.20 91.69,89.75 93.38,91.27 95.06,92.76 96.75,94.21 98.44,95.63 100.12,97.02 101.81,98.38 103.50,99.70 105.19,100.99 106.88,102.25 108.56,103.47 110.25,104.67 111.94,105.83 113.62,106.95 115.31,108.05 117.00,109.11 118.69,110.14 120.38,111.14 122.06,112.10 123.75,113.03 125.44,113.93 127.12,114.79 128.81,115.63 130.50,116.43 132.19,117.20 133.88,117.93 135.56,118.63 137.25,119.30 138.94,119.94 140.62,120.54 142.31,121.12 144.00,121.66 145.69,122.16 147.38,122.64 149.06,123.08 150.75,123.48 152.44,123.86 154.12,124.20 155.81,124.51 157.50,124.79 159.19,125.04 160.88,125.25 162.56,125.43 164.25,125.58 165.94,125.69 167.62,125.77 169.31,125.82 171.00,125.84 172.69,125.82 174.38,125.77 176.06,125.69 177.75,125.58 179.44,125.43 181.12,125.25 182.81,125.04 184.50,124.79 186.19,124.51 187.88,124.20 189.56,123.86 191.25,123.48 192.94,123.08 194.62,122.64 196.31,122.16 198.00,121.66 199.69,121.12 201.38,120.54 203.06,119.94 204.75,119.30 206.44,118.63 208.12,117.93 209.81,117.20 211.50,116.43 213.19,115.63 214.88,114.79 216.56,113.93 218.25,113.03 219.94,112.10 221.62,111.14 223.31,110.14 225.00,109.11 226.69,108.05 228.38,106.95 230.06,105.83 231.75,104.67 233.44,103.47 235.12,102.25 236.81,100.99 238.50,99.70 240.19,98.38 241.88,97.02 243.56,95.63 245.25,94.21 246.94,92.76 248.62,91.27 250.31,89.75 252.00,88.20 253.69,86.62 255.37,85.00 257.06,83.35 258.75,81.67 260.44,79.95 262.12,78.20 263.81,76.42 265.50,74.61 267.19,72.76 268.88,70.88 270.56,68.97 272.25,67.03 273.94,65.05 275.62,63.04 277.31,61.00 279.00,58.93 280.69,56.82 282.38,54.68 284.06,52.51 285.75,50.30 287.44,48.06 289.12,45.79 290.81,43.49 292.50,41.15 294.19,38.79 295.88,36.38 297.56,33.95 299.25,31.48 300.94,28.98 302.63,26.45 304.31,23.89 306.00,21.29\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.2\"/><circle cx=\"171.0\" cy=\"125.83720930232558\" r=\"4\" fill=\"#0f766e\"/><text x=\"183.0\" y=\"116.83720930232558\" text-anchor=\"start\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">最优点</text><text x=\"5\" y=\"18\" text-anchor=\"start\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">MSE</text><text x=\"170\" y=\"165\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">系数 a</text>"
+    },
+    "os-model-mode": {
+      "caption": "一次不阻塞且不发生任务切换的系统调用示意：原线程经受控入口使用内核服务并返回用户态。",
+      "body": "<defs><marker id=\"model-mode-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"4\" y=\"5\" width=\"322\" height=\"65\" rx=\"8\" fill=\"#eef5fb\" stroke=\"#90a4b8\"/><rect x=\"4\" y=\"108\" width=\"322\" height=\"64\" rx=\"8\" fill=\"#e1f1e7\" stroke=\"#90a4b8\"/><text x=\"45\" y=\"21\" text-anchor=\"middle\" font-size=\"14\">用户态</text><rect x=\"18\" y=\"30\" width=\"112\" height=\"29\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"74.0\" y=\"48.5\" text-anchor=\"middle\" font-size=\"13\">应用 / 库</text><rect x=\"198\" y=\"30\" width=\"112\" height=\"29\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"254.0\" y=\"48.5\" text-anchor=\"middle\" font-size=\"13\">同一线程</text><text x=\"164\" y=\"87\" text-anchor=\"middle\" font-size=\"13\">受控入口 / 返回</text><path class=\"axis\" d=\"M64 59L64 118\" marker-end=\"url(#model-mode-arr)\"/><path class=\"axis\" d=\"M266 118L266 59\" marker-end=\"url(#model-mode-arr)\"/><text x=\"45\" y=\"158\" text-anchor=\"middle\" font-size=\"14\">内核态</text><rect x=\"105\" y=\"135\" width=\"125\" height=\"29\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"167.5\" y=\"153.5\" text-anchor=\"middle\" font-size=\"13\">检查、处理请求</text><path class=\"axis\" d=\"M75 143L105 143\" marker-end=\"url(#model-mode-arr)\"/><path class=\"axis\" d=\"M230 143L266 143\" marker-end=\"url(#model-mode-arr)\"/>"
+    },
+    "os-model-process": {
+      "caption": "同进程 P 的两个线程共享资源，但各执行流拥有寄存器与栈；进程 Q 通常拥有独立地址空间。",
+      "body": "<defs><marker id=\"model-proc-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"4\" y=\"8\" width=\"202\" height=\"164\" rx=\"8\" fill=\"#eef5fb\" stroke=\"#90a4b8\"/><rect x=\"224\" y=\"8\" width=\"102\" height=\"164\" rx=\"8\" fill=\"#fff3db\" stroke=\"#90a4b8\"/><text x=\"105\" y=\"25\" text-anchor=\"middle\" font-size=\"15\">进程 P</text><text x=\"275\" y=\"25\" text-anchor=\"middle\" font-size=\"15\">进程 Q</text><rect x=\"15\" y=\"35\" width=\"180\" height=\"40\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"105.0\" y=\"59.0\" text-anchor=\"middle\" font-size=\"13\">共享代码 / 数据 / 堆</text><rect x=\"15\" y=\"95\" width=\"85\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.5\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">线程 A</text><rect x=\"110\" y=\"95\" width=\"85\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"152.5\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">线程 B</text><text x=\"57\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text><text x=\"152\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text><path class=\"axis\" d=\"M57 95L57 75\" marker-end=\"url(#model-proc-arr)\"/><path class=\"axis\" d=\"M152 95L152 75\" marker-end=\"url(#model-proc-arr)\"/><rect x=\"231\" y=\"36\" width=\"88\" height=\"40\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"275.0\" y=\"60.0\" text-anchor=\"middle\" font-size=\"13\">独立资源</text><rect x=\"234\" y=\"95\" width=\"82\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"275.0\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">执行流</text><text x=\"275\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text>"
+    },
+    "os-model-states": {
+      "caption": "简化单线程状态机：运行者可能被抢占、等待事件或结束；事件完成先回到就绪。",
+      "body": "<defs><marker id=\"model-state-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"47.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">创建</text><rect x=\"126\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">就绪</text><rect x=\"245\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">运行</text><rect x=\"245\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">终止</text><rect x=\"126\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">阻塞</text><path class=\"axis\" d=\"M85 34L126 34\" marker-end=\"url(#model-state-arr)\"/><path class=\"axis\" d=\"M201 29L245 29\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"17\" text-anchor=\"middle\" font-size=\"11\">调度</text><path class=\"axis\" d=\"M245 46L201 46\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"62\" text-anchor=\"middle\" font-size=\"11\">抢占</text><path class=\"axis\" d=\"M282 52L282 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"302\" y=\"96\" text-anchor=\"middle\" font-size=\"11\">结束</text><path class=\"axis\" d=\"M255 52 Q217 66 206 90 L181 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"212\" y=\"91\" text-anchor=\"middle\" font-size=\"12\">等待事件</text><path class=\"axis\" d=\"M163 130L163 52\" marker-end=\"url(#model-state-arr)\"/><text x=\"111\" y=\"87\" text-anchor=\"middle\" font-size=\"12\">事件完成</text><text x=\"10\" y=\"167\" text-anchor=\"start\" font-size=\"11\">单线程简化状态</text>"
     }
   }
 };
