@@ -626,6 +626,288 @@ window.ATLAS_FOCUS = {
           "diagram": "random-lti-factor"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-ipc",
+      "chapterTitle": "进程通信",
+      "intro": "进程之间可以通过消息传递或共享内存协作。本章先比较通信模型，再从描述符生命周期理解单向管道，最后比较双向套接字与共享缓冲区的应用方式。",
+      "lessons": [
+        {
+          "id": "os-concurrency-ipc-pipe",
+          "title": "管道、文件描述符与 EOF",
+          "english": "Pipes, file descriptors and EOF",
+          "number": "03.02",
+          "definition": "**管道**（Pipe）是内核管理的单向进程间字节流。调用 pipe(fd) 成功后，fd[0] 引用读端，fd[1] 引用写端。**文件描述符**（File descriptor, FD）是进程用于访问打开资源的整数句柄，不是管道缓冲区本身。普通管道适合一个方向的通信，例如父进程生成数据、子进程消费；反向通信需要另一条管道或合适的双向通信接口。",
+          "formula": "令 \\(B\\) 为内核缓冲区尚未读出的字节数，\\(W\\) 为仍引用写端的打开描述符数量。对于普通阻塞式管道、请求读取正数字节且不考虑信号等错误：\\[B>0:\\quad \\text{读取若干可用字节}\\]\\[B=0,\\ W>0:\\quad \\text{等待}\\]\\[B=0,\\ W=0:\\quad \\texttt{read}=0\\]最后一种返回值代表文件结束（End-of-file, EOF）。",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "创建管道与 fork 继承",
+              "body": "相关进程间的普通匿名管道：先调用 pipe 建立一对描述符，检查创建成功，再调用 fork 并检查返回值。子进程继承父进程中的已打开描述符，两边的对应描述符引用同一内核管道。若两个进程各自在 fork 之后独立调用 pipe，得到的是两个不同管道，不能直接互通；提前创建并继承或显式传递描述符才可共享同一个匿名管道。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "按方向关闭未使用的端",
+              "body": "单向父→子通信，父进程关闭自身的读端 fd[0]，写入 fd[1]；子进程关闭自身的写端 fd[1]，从 fd[0] 读取。双方的 close 只移除各自持有的引用，不能把对方的描述符一并关闭。关闭未用端通常尽早进行，但父进程并不必须等子进程关闭写端才能写入；关键是最终关闭所有无用引用。数据写完后父进程关闭自己的写端，子进程持续读取至 EOF 后关闭读端。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "空管道、EOF 与阻塞",
+              "body": "只要仍有任意进程保留写端，空管道的普通阻塞 read（读取长度大于0）通常等待新数据。只有缓冲区已排空且所有写端引用关闭，read 才以 0 返回 EOF。若缓冲还有数据，即便全部写端已关，仍需先读完。非阻塞模式下，缓冲为空而仍有写端通常返回 -1 并设置 EAGAIN；无写端且无数据则依然 EOF。反之，若所有读端已关，写入可能引发 SIGPIPE；若进程忽略该信号，write 返回 -1 且 errno 为 EPIPE。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "字节流、短读与容量",
+              "body": "write 发送的字节序列可能被多次 read 分段取得，也可能多个 write 的数据被一次 read 合并读出。须用固定长度、长度前缀或分隔符定义应用层帧，不能把一次 read 当一个消息。准确处理 read/write 返回值并处理 EINTR、短写等。管道容量有限，阻塞写入可能等待接收方腾出空间；多写者时不超过 PIPE_BUF 的单次写入具有原子连续性保证（正常成功情形且满足接口条件），但这不意味着单次读能收到整个写入。PIPE_BUF 不是管道总容量。"
+            },
+            {
+              "number": "03.02.05",
+              "title": "等待多个描述符就绪",
+              "body": "若程序需同时读取多个管道，可让 select 或 poll 等 I/O 多路复用（I/O multiplexing）机制报告哪些 FD 当前可执行相应操作。select 就绪意味着对应操作可立即取得结果，包括 EOF，并非一定有正长度数据；仍须检查 read 的返回值。select 使用的描述符集合在返回时会被修改，循环中需重新构建；较多描述符可根据平台选择 poll 等机制。若有竞争读取者，不能仅依赖一次就绪判断保证后续阻塞操作永不等待。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "父 P 在 fork 前创建管道。P 关闭读端，子 C 未关闭自己的写端；P 写入3字节后关闭写端。C 读完3字节后再次调用阻塞 read（长度1），预期是什么？如何修复？",
+              "solution": "C 自身仍持有写端，此时缓冲已空但尚有写端引用，read 会等待而非返回 EOF。应在 C 进入读取路径后立即关闭其未使用写端；消除所有写端引用后，再次 read 返回0。P 的 close 不能替 C 关闭。"
+            },
+            {
+              "prompt": "生产者依次写入字节组合 ABCD 和 EFG，消费者成功 read 了 2、4、1 个字节，然后第4次读取返回0。假设只有一个写者、无错误，求三次接收数据；第4次表示什么？",
+              "solution": "按单向流顺序，三次得到 AB、CDEF、G；总数据长度 \\(2+4+1=7\\) 字节。第4次返回0表示数据已排空且所有写端已关闭（读取请求长度为正）。原始两次 write 的消息边界无法由这三次 read 的返回长度直接恢复。"
+            }
+          ],
+          "example": "父 P 在 fork 前创建管道。P 关闭读端，子 C 未关闭自己的写端；P 写入3字节后关闭写端。C 读完3字节后再次调用阻塞 read（长度1），预期是什么？如何修复？",
+          "mistake": "先 pipe 后 fork 是典型共享匿名管道的方法，不是说所有 IPC 必须先 fork。关闭未使用端是为正确的引用计数和 EOF/SIGPIPE 语义，不是发送必须等待对方关闭写端的同步协议。read 返回0必须结合正长度请求理解；不要错把 EAGAIN 当 EOF。",
+          "diagram": "os-ipc-pipe-fds"
+        },
+        {
+          "id": "os-concurrency-ipc-socket-shm",
+          "title": "套接字与共享内存的使用场景",
+          "english": "Sockets and shared memory",
+          "number": "03.03",
+          "definition": "**套接字**（Socket）是通信端点；可以在同一主机进程之间通信，也可通过网络协议连接不同主机。**共享内存**（Shared memory）允许多个进程把同一个内存对象映射到各自地址空间。前者侧重传输消息或字节流，后者侧重共同访问存储内容。两者均需要定义数据协议、错误处理和生命周期。",
+          "formula": "若一个应用帧由 \\(H\\) 字节固定头部与 \\(L\\) 字节有效数据构成，则总长 \\(F=H+L\\)。\\[\\eta=\\frac{L}{H+L}\\]\\(\\eta\\) 是这里仅考虑该应用帧的有效载荷比例，不含操作系统/网络其他开销；共享缓冲区的同步成本同样不能忽略。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "本地双向连接与网络端点",
+              "body": "对于同一主机中的亲缘进程，可先调用 socketpair(AF_UNIX, SOCK_STREAM, 0, sv)，再 fork；两个连接端点 sv[0] 和 sv[1] 都支持读写。父子各保留一个端点并关闭自己继承的另一端。AF_UNIX 可用于本地通信，其他地址族如 AF_INET 可构成网络连接。socketpair 是创建成对连接的便捷接口，不等同于建立任意 TCP 网络连接。常规服务器可使用 bind、listen、accept，客户端 connect；具体操作取决于地址族与套接字类型。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "字节流与数据报的边界",
+              "body": "SOCK_STREAM（如 TCP、UNIX 流套接字）传输有序字节流，应用须自行确定帧边界。接收方可先累积固定长度的头，再解读长度并累计有效数据，检查最大可接受长度、异常和不完整帧。SOCK_DGRAM 在接收时通常保留数据报边界，但可靠性、排序和丢包行为由地址族及协议决定，不能把 UDP 的特性套用到所有本地数据报。接收缓冲不足可能发生数据报截断。流套接字可通过 shutdown(SHUT_WR) 告知不再发送，同时保留接收方向；对端先取完数据，随后读到该方向的 EOF。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "POSIX 共享内存的建立与清理",
+              "body": "POSIX 共享内存通常由创建者调用 shm_open 建立命名对象，使用 ftruncate 设置所需长度，再用 mmap 的 MAP_SHARED 将对象映射到地址空间；其他获授权参与者以兼容权限打开并映射同一区域，须协调创建、长度设置和初始状态，不能使用未初始化对象。映射成功后可关闭原 FD 而不影响已有映射。使用完毕 munmap 回收当前映射，shm_unlink 删除对象名称，仍存在的映射通常继续有效，直到对象所有引用消失。只存可跨进程解释的数据，例如长度、数组、偏移，不能假定不同进程的虚拟地址或指针值相同。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "数据发布与缓冲区所有权",
+              "body": "共享内存仅提供共享区域，不自动提供同步。以单槽传递为例，初始表示空槽的进程间信号量 empty=1，表示满槽的 full=0；生产者先 wait(empty)，写全部数据，post(full)；消费者先 wait(full)，读数据，post(empty)。这样读者只在数据发布后读取，生产者只在数据消费完成后再写。信号量须为进程共享对象（如在共享映射内按 POSIX sem_init 的 pshared 非零参数正确初始化并检查平台支持及返回值，或使用命名进程间信号量）。多生产者、多消费者的单槽方案在 empty/full 许可已保证槽独占时不一定需要额外互斥；多槽索引或额外共享元数据需要另行同步。异常退出还需考虑所有权回收和恢复协议。"
+            },
+            {
+              "number": "03.03.05",
+              "title": "工程方案选择与边界",
+              "body": "少量控制命令与双向请求响应常适合套接字，单向流可用管道；大块本地数据重复交换可考虑共享内存加消息通知。如果大量数据已在同一共享区域，消费者可能直接读取而不必每次通过消息接口复制完整载荷，但锁竞争、缓存一致性、页映射、序列化和生命周期均有成本。共享内存不保证更快，也不能自然跨主机分享同一个物理映射。选择与测量应基于同一负载、正确性、延迟、吞吐和可靠性条件。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某流套接字应用使用4字节长度头和12字节载荷。头用明确约定的网络字节序表示数据长度，不含头部。接收方第一次读2字节，第二次读8字节，第三次读6字节，三次共16字节。何时能解析头？何时能得到完整帧？求有效载荷比例。",
+              "solution": "第一次只有2字节，不够完整头；第二次累计10字节，可解析4字节头，并保留6字节载荷；第三次累计16字节，得到全部12字节载荷。有效载荷比例 \\(\\eta=12/(4+12)=0.75\\)。若中途 EOF 且帧未完整，应报告截断而非当作完整帧。"
+            },
+            {
+              "prompt": "单槽共享缓冲区，进程共享信号量 empty=1、full=0。生产者取得 empty 后写入一帧并 post(full)，消费者取得 full 开始读；此时生产者又要写下一帧，会发生什么？",
+              "solution": "初始生产者把 empty 减为0，写完后 full 变成1。消费者取得 full 后，full 回到0，尚未阅读完成时 empty 仍为0，第二次生产等待。消费者读完并 post(empty)，归还空槽；生产者才可取得该许可并重写。整个顺序避免了读取一半时被覆盖。"
+            }
+          ],
+          "example": "某流套接字应用使用4字节长度头和12字节载荷。头用明确约定的网络字节序表示数据长度，不含头部。接收方第一次读2字节，第二次读8字节，第三次读6字节，三次共16字节。何时能解析头？何时能得到完整帧？求有效载荷比例。",
+          "mistake": "流套接字不是按 send 调用次数分消息；数据报边界与可靠性应区分。mmap 共享区域并不等于任意进程可以安全并发写，也不保证共享地址相同。不能用仅适用于线程共享的默认同步设置保护跨进程共享区。",
+          "diagram": "os-ipc-socket-shm"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "stat-signal-estimation",
+      "chapterTitle": "随机向量估计与最小均方",
+      "intro": "随机观测常常只提供一部分关于目标的信息。本章从条件均值建立最小均方原则，再把问题限制为线性组合，用正交条件得到可计算的正规方程，最后讨论联合高斯条件估计和误差性能。",
+      "lessons": [
+        {
+          "id": "stat-signal-estimation-mmse-lmmse",
+          "title": "最小均方估计、线性最小均方估计与条件期望",
+          "english": "MMSE and LMMSE estimation",
+          "number": "04.01",
+          "definition": "测量带噪电压或接收信号时，我们根据已观察的随机向量 \\(\\mathbf X\\) 估计未知的随机标量 \\(Y\\)。**均方误差**（Mean squared error, MSE）是误差平方模的期望。假设 \\(Y\\) 具有有限二阶矩，定义的 **最小均方估计**（Minimum mean square error estimation, MMSE）在所有有限均方误差的可测估计函数中选择最优者。若进一步限制估计器为仿射函数，则得到 **线性最小均方估计**（Linear minimum mean square error estimation, LMMSE）；这里的“线性”通常包含常数偏置。",
+          "formula": "\\[J(g)=E[|Y-g(\\mathbf X)|^2]\\]\\[\\hat Y_{\\mathrm{MMSE}}=E[Y\\mid\\mathbf X]\\]\\[\\hat Y_{\\mathrm{LMMSE}}=b+\\mathbf w^H\\mathbf X\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "条件均值为何最优",
+              "body": "固定观察后，记条件均值 \\(m=E[Y\\mid\\mathbf X]\\)。由于 \\(E[Y-m\\mid\\mathbf X]=0\\)，把误差拆成 \\((Y-m)+(m-g(\\mathbf X))\\)，求平方模期望时交叉项为零，得到 \\[J(g)=E[|Y-m|^2]\\]\\[\\phantom{J(g)=}+E[|m-g(\\mathbf X)|^2].\\] 第二项非负，所以在几乎处处意义下令 \\(g(\\mathbf X)=m\\) 时最优。条件均值不一定取目标变量可能值中的某一个。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "从任意函数限制到仿射模型",
+              "body": "当观测向量也有有限二阶矩时，可写仿射估计 \\(\\hat Y=\\mu_Y+\\mathbf w^H(\\mathbf X-\\boldsymbol\\mu_X)\\)。\\(H\\) 是共轭转置（实值情况为普通转置）。LMMSE 只需要均值、协方差及互协方差来求系数，而 MMSE 一般需要条件分布信息。由于候选函数集缩小，\\(J_{\\mathrm{MMSE}}\\le J_{\\mathrm{LMMSE}}\\)。当条件均值本身已是此类仿射函数时，两个最优值相同。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "低相关不意味着没有可估计信息",
+              "body": "若某随机目标与观察之间具有非线性关系，协方差甚至可为零，而条件均值仍能完全恢复目标。对于复值观察，允许 \\(\\mathbf X^*\\) 等额外特征会扩展仿射模型类别；本章默认只用 \\(\\mathbf X\\)，不能把适合实值或联合中心化向量伪协方差为零的复高斯（proper complex Gaussian）的等价结论无条件用于所有复值模型。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "随机变量 \\(X\\) 等概率取 \\(-2,-1,1,2\\)，令 \\(Y=X^2\\)。求 MMSE 及最佳实值仿射 LMMSE 的估计与均方误差。",
+              "solution": "观察 \\(X\\) 后 \\(Y=X^2\\) 确定，故 \\(\\hat Y_{\\mathrm{MMSE}}=X^2\\)，均方误差为 0。由于分布对称，\\(E[X]=0\\)，\\(E[X^3]=0\\)，故 \\(\\mathrm{Cov}(X,Y)=0\\)，最佳仿射系数为零。均值 \\(E[X^2]=(4+1+1+4)/4=5/2\\)。LMMSE 恒取 \\(5/2\\)，且 \\(Y\\) 等概率为 1 或 4，故误差平方均为 \\(9/4\\)。"
+            }
+          ],
+          "example": "随机变量 \\(X\\) 等概率取 \\(-2,-1,1,2\\)，令 \\(Y=X^2\\)。求 MMSE 及最佳实值仿射 LMMSE 的估计与均方误差。",
+          "mistake": "MMSE 估计不是最可能值判决；LMMSE 中的“最小”只相对于指定仿射函数类。零相关不意味着无依赖。",
+          "diagram": "estimation-models"
+        },
+        {
+          "id": "stat-signal-estimation-orthogonality",
+          "title": "估计误差的正交性原理",
+          "english": "Orthogonality principle",
+          "number": "04.02",
+          "definition": "对于随机变量的有限均方函数空间，可使用复内积 \\(\\langle U,V\\rangle=E[UV^*]\\)。**正交性原理**（Orthogonality principle）要求最优估计的残差与可用于估计的每个方向正交。这相当于在线性代数中将目标向量投影到观测张成的子空间；这里只是普通点积换成随机变量的内积。",
+          "formula": "\\[e=Y-\\hat Y\\]\\[E[e]=0,\\qquad E[\\mathbf X e^*]=\\mathbf0\\]\\[E[|e|^2]=E[|Y|^2]-E[|\\hat Y|^2]\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "误差为何与可用方向垂直",
+              "body": "若估计空间包含某个平方可积方向 \\(U\\)，可考虑把候选移为 \\(\\hat Y+\\alpha U\\)，其中 \\(\\alpha\\) 是复数。其均方误差变化为 \\[|\\alpha|^2 E[|U|^2]\\]\\[\\quad-2\\operatorname{Re}(\\alpha^*E[eU^*]).\\] 若 \\(E[eU^*]\\ne0\\)，选择合适的相位和小幅系数即可降低误差，这与最优矛盾。反过来，若残差与整个候选空间正交，则任何其他候选都只加入一个非负平方项，因此最优。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "MMSE 与 LMMSE 的正交范围",
+              "body": "MMSE 的残差满足 \\(E[e\\mid\\mathbf X]=0\\)，因此与所有平方可积的观测函数正交。仿射 LMMSE 只保证与常数、各个观测分量的张成空间正交：常数方向给出 \\(E[e]=0\\)，观测方向给出 \\(E[\\mathbf Xe^*]=0\\)。估计本身在这个空间，所以 \\(E[e\\hat Y^*]=0\\)，展开平方模可得到上方的能量分解。它不要求观测或误差服从高斯分布。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "正交与独立不是同一件事",
+              "body": "正交只说明某个二阶乘积期望为零。在仿射估计含常数时，误差均值为零，正交便也意味着误差与各观测分量不相关。但这通常不代表统计独立；联合高斯的特殊条件下才可用去相关推出独立。有限个观测方向上的正交也不代表误差在其他时刻必然白化。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令实值随机变量 \\(X\\) 等概率取 \\(-1,0,1\\)，\\(Y=2X+X^2\\)。验证 \\(\\hat Y=2X+2/3\\) 是仿射 LMMSE，计算误差方差，并判断误差和观测是否独立。",
+              "solution": "\\(e=X^2-2/3\\)；\\(E[e]=0\\)，\\(E[Xe]=E[X^3]-(2/3)E[X]=0\\)，满足所需正交条件。误差值等概率为 \\(1/3,-2/3,1/3\\)，方差 \\((1/9+4/9+1/9)/3=2/9\\)。误差由 \\(X^2\\) 决定且不为常量，所以与 \\(X\\) 不独立。"
+            }
+          ],
+          "example": "令实值随机变量 \\(X\\) 等概率取 \\(-1,0,1\\)，\\(Y=2X+X^2\\)。验证 \\(\\hat Y=2X+2/3\\) 是仿射 LMMSE，计算误差方差，并判断误差和观测是否独立。",
+          "mistake": "误差正交不意味着每次估计误差都为零，也不保证独立或白化。图中的几何垂直表示统计内积为零，而非每次随机样本取值向量普通点积为零。",
+          "diagram": "estimation-projection"
+        },
+        {
+          "id": "stat-signal-estimation-normal-equations",
+          "title": "正规方程、秩亏与伪逆",
+          "english": "Normal equations and pseudoinverse",
+          "number": "04.03",
+          "definition": "对含常数的仿射 LMMSE，先中心化 \\(\\mathbf X_c=\\mathbf X-\\boldsymbol\\mu_X\\)、\\(Y_c=Y-\\mu_Y\\)。令 \\(\\mathbf C=E[\\mathbf X_c\\mathbf X_c^H]\\) 为观测协方差矩阵，\\(\\mathbf p=E[\\mathbf X_cY_c^*]\\) 为互协方差列向量。将估计 \\(\\hat Y_c=\\mathbf w^H\\mathbf X_c\\) 代入正交条件得到 **正规方程**（Normal equations）。这里 \\(\\mathbf C\\) 是 Hermitian 半正定矩阵，\\(\\mathbf w,\\mathbf p\\) 均为列向量。",
+          "formula": "\\[\\mathbf C\\mathbf w=\\mathbf p\\]\\[\\mathbf w=\\mathbf C^{-1}\\mathbf p\\quad(\\mathbf C\\succ0)\\]\\[\\mathbf w_0=\\mathbf C^\\dagger\\mathbf p\\]\\[J_{\\min}=\\sigma_Y^2-\\mathbf p^H\\mathbf C^\\dagger\\mathbf p\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "由正交条件推出矩阵方程",
+              "body": "\\(e=Y_c-\\mathbf w^H\\mathbf X_c\\)，其共轭为 \\(Y_c^*-\\mathbf X_c^H\\mathbf w\\)。乘 \\(\\mathbf X_c\\) 后求期望：\\(E[\\mathbf X_ce^*]=\\mathbf p-\\mathbf C\\mathbf w=0\\)。若协方差正定则解唯一。将解代回 MSE 展开，交叉项为 \\(-2\\operatorname{Re}(\\mathbf w^H\\mathbf p)\\)，二次项是 \\(\\mathbf w^H\\mathbf C\\mathbf w\\)，由正规方程两者化简成上方最小均方误差。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "观测重复时为什么仍然有最优解",
+              "body": "如两个测量量线性相关，\\(\\mathbf C\\) 可能奇异。若 \\(\\mathbf v\\) 在 \\(\\mathbf C\\) 的零空间，\\(E[|\\mathbf v^H\\mathbf X_c|^2]=0\\)，故该随机变量几乎处处为零，于是 \\(\\mathbf v^H\\mathbf p=0\\)。因此真实协方差构造的 \\(\\mathbf p\\) 位于 \\(\\mathbf C\\) 的值域，正规方程相容。**Moore–Penrose 伪逆**（Moore–Penrose pseudoinverse）给出最小欧氏范数的系数解；加任意零空间向量仍然得到同一估计随机变量（几乎处处）。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "病态矩阵与数值实现",
+              "body": "对于正定协方差，实际计算应解线性系统而非显式求逆；若矩阵近奇异，可用分解或奇异值分解（Singular value decomposition, SVD）检查小特征值，报告采用的阈值及有效秩。将 \\(\\mathbf C+\\lambda\\mathbf I\\) 用于求解属于正则化，改变了最小化目标，不能称为精确的未正则化最优解。由有限数据估计的协方差若非半正定或与互协方差不一致，也需要检查估计方案。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设 \\(U,W\\) 零均值、彼此不相关且方差均为 1。观测 \\(\\mathbf X=(U,2U)^T\\)，目标 \\(Y=3U+W\\)。写出正规方程，求最小范数系数与最小误差。",
+              "solution": "\\[\\mathbf C=\\begin{bmatrix}1&2\\\\2&4\\end{bmatrix}\\]\\[\\mathbf p=\\begin{bmatrix}3\\\\6\\end{bmatrix}.\\] 矩阵秩为 1，两个方程等价于 \\(w_1+2w_2=3\\)。最小范数系数沿 \\((1,2)^T\\) 方向，故 \\(\\mathbf w_0=(3/5,6/5)^T\\)。任何相容系数均给出 \\(\\hat Y=3U\\)，误差是 \\(W\\)，MSE 为 1。也可用 \\(\\sigma_Y^2=10\\) 与 \\(\\mathbf p^T\\mathbf w_0=9\\) 得到 1。"
+            }
+          ],
+          "example": "设 \\(U,W\\) 零均值、彼此不相关且方差均为 1。观测 \\(\\mathbf X=(U,2U)^T\\)，目标 \\(Y=3U+W\\)。写出正规方程，求最小范数系数与最小误差。",
+          "mistake": "奇异协方差时不能机械套普通逆。系数不唯一并不等于最优估计不唯一。伪逆不是逐元素倒数；秩亏与近秩亏的数值处理也需要区分。",
+          "diagram": ""
+        },
+        {
+          "id": "stat-signal-estimation-gaussian-estimation",
+          "title": "高斯向量条件均值、协方差与线性估计",
+          "english": "Gaussian conditional estimation",
+          "number": "04.04",
+          "definition": "若实值随机向量 \\((Y,\\mathbf X)\\) 联合高斯， 则其条件分布具有可计算的均值和协方差。**条件高斯估计**（Gaussian conditional estimation）在观测协方差正定时，可用已有协方差分块直接求最优仿射估计；因为此时条件均值就是该仿射函数，MMSE 等于 LMMSE。仅知道各分量边缘服从高斯不保证联合高斯。以下公式先限实值联合高斯；对联合中心化向量伪协方差为零的复高斯应使用相应共轭记号。",
+          "formula": "\\[E[Y\\mid\\mathbf X=\\mathbf x]=\\mu_Y\\]\\[\\quad+\\mathbf p^T\\mathbf C^{-1}(\\mathbf x-\\boldsymbol\\mu_X)\\]\\[\\mathrm{Var}(Y\\mid\\mathbf X)=\\sigma_Y^2-\\mathbf p^T\\mathbf C^{-1}\\mathbf p\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "为何条件均值是仿射函数",
+              "body": "用前节正规方程构造 \\(\\hat Y=\\mu_Y+\\mathbf w^T(\\mathbf X-\\boldsymbol\\mu_X)\\)，取 \\(\\mathbf w=\\mathbf C^{-1}\\mathbf p\\)。残差 \\(e=Y-\\hat Y\\) 和观测向量仍联合高斯，因为都是原联合高斯的线性组合；又因正交条件得残差与观测不相关。联合高斯条件使两者独立，故 \\(E[e\\mid\\mathbf X]=E[e]=0\\)。因此 \\(E[Y\\mid\\mathbf X]=\\hat Y\\)，得到条件均值。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "条件方差为何不依赖观测值",
+              "body": "残差与观测独立，故 \\(\\mathrm{Var}(Y\\mid\\mathbf X)=\\mathrm{Var}(e\\mid\\mathbf X)=\\mathrm{Var}(e)\\)。后一项等于上式的最小误差方差。若目标也是向量 \\(\\mathbf Y\\)，设 \\(\\mathbf C_{YX}=E[(\\mathbf Y-\\boldsymbol\\mu_Y)(\\mathbf X-\\boldsymbol\\mu_X)^T]\\)，则 \\[\\boldsymbol\\mu_{Y|X}=\\boldsymbol\\mu_Y\\]\\[+\\mathbf C_{YX}\\mathbf C_{XX}^{-1}(\\mathbf x-\\boldsymbol\\mu_X)\\]\\[\\mathbf C_{Y|X}=\\mathbf C_{YY}\\]\\[-\\mathbf C_{YX}\\mathbf C_{XX}^{-1}\\mathbf C_{XY}.\\] 此为联合高斯条件协方差的分块形式，对称半正定。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "秩亏观测与条件支持",
+              "body": "若观测协方差奇异，冗余观测的线性组合在其零空间方向无随机变化。可删除冗余方向，或在实际观测联合支持上用伪逆替代普通逆得到同样的有效条件均值与协方差。对概率为零、且不在观测支持内的假想数值，不能无条件套用公式声称得到了唯一实际条件分布。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设 \\(Y\\) 服从均值 3、方差 4 的高斯分布；观测 \\(X=Y+N\\)，噪声 \\(N\\) 独立于 \\(Y\\)，为零均值单位方差高斯。观测到 \\(X=5\\) 时求 MMSE 估计和条件方差。",
+              "solution": "\\(\\mu_X=3\\)，\\(\\mathrm{Var}(X)=4+1=5\\)，\\(\\mathrm{Cov}(X,Y)=4\\)。由条件均值 \\(3+(4/5)(5-3)=23/5=4.6\\)，条件方差 \\(4-16/5=4/5\\)。联合高斯使误差与观测独立，所以这一条件方差不随此次具体观测值而改变。"
+            }
+          ],
+          "example": "设 \\(Y\\) 服从均值 3、方差 4 的高斯分布；观测 \\(X=Y+N\\)，噪声 \\(N\\) 独立于 \\(Y\\)，为零均值单位方差高斯。观测到 \\(X=5\\) 时求 MMSE 估计和条件方差。",
+          "mistake": "高斯边缘不等价于联合高斯；只有联合高斯（复值还需相应条件）等特定结构，才能保证 MMSE 等于指定仿射 LMMSE、残差独立及条件协方差与观测值无关。",
+          "diagram": ""
+        },
+        {
+          "id": "stat-signal-estimation-mse-bounds",
+          "title": "误差方差、偏差与估计性能比较",
+          "english": "Bias-variance decomposition and estimation risk",
+          "number": "04.05",
+          "definition": "估计器的性能需要指定目标、观测条件与损失函数。定义估计误差 \\(e=Y-\\hat Y\\)；**误差方差**（Error variance）描述误差绕其均值的波动；**偏差**（Bias）在随机目标总体意义下可定义为 \\(E[\\hat Y-Y]=-E[e]\\)。这里统一使用平方模，因此均方误差同时包含误差波动与系统性偏差。",
+          "formula": "\\[J=E[|e|^2]=\\mathrm{Var}(e)+|E[e]|^2\\]\\[0\\le J_{\\mathrm{MMSE}}\\le J_{\\mathrm{LMMSE}}\\]\\[J_{\\mathrm{LMMSE}}\\le\\mathrm{Var}(Y)\\]",
+          "sections": [
+            {
+              "number": "04.05.01",
+              "title": "常数均值建立可比较基准",
+              "body": "在没有利用观测且只允许常数估计时，最佳常数是 \\(\\mu_Y\\)，均方误差等于 \\(\\sigma_Y^2\\)。包含常数项的仿射 LMMSE 不会比它更差，MMSE 又不劣于 LMMSE；这是由候选集的包含关系得到的边界。全期望方差分解给出 \\[\\mathrm{Var}(Y)=E[\\mathrm{Var}(Y\\mid\\mathbf X)]\\]\\[+\\mathrm{Var}(E[Y\\mid\\mathbf X]).\\] MMSE 就是右侧第一项，描述有观察后仍不能解释的平均波动。"
+            },
+            {
+              "number": "04.05.02",
+              "title": "同一模型比较不同系数",
+              "body": "实值零均值标量情况下，若 \\(\\mathrm{Var}(Y)=4\\)，\\(\\mathrm{Var}(X)=5\\)，\\(E[XY]=2\\)，估计器 \\(\\hat Y=aX\\) 的误差为 \\(J(a)=4-4a+5a^2\\)。配方得 \\(J(a)=5(a-0.4)^2+3.2\\)，最佳系数为 0.4，误差为 3.2；不使用观测时 \\(a=0\\)，MSE 为 4。图中的凸二次曲线展示为何增加或减少系数都会偏离最优点。"
+            },
+            {
+              "number": "04.05.03",
+              "title": "固定未知参数与随机目标要分开",
+              "body": "对固定未知参数 \\(\\theta\\) 和随机观测数据，偏差通常写成 \\(b(\\theta)=E_\\theta[\\hat\\theta]-\\theta\\)，期望是数据在该固定参数下的重复测量。\\[\\mathrm{MSE}_\\theta=\\mathrm{Var}_\\theta(\\hat\\theta)+b(\\theta)^2\\]（实值参数）。这与把随机 \\(Y\\) 视为总体分布并对该分布平均的贝叶斯 MSE 不同。即使贝叶斯 MMSE 或含常数的 LMMSE 的总体偏差为零，也不意味着对每个固定真实参数值都无偏。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "固定未知参数 \\(\\theta\\) 的测量 \\(Z=\\theta+N\\)，实值噪声零均值、方差 4。比较 \\(\\hat\\theta_1=Z\\) 和 \\(\\hat\\theta_2=Z/2\\) 在 \\(\\theta=2\\) 及 \\(\\theta=6\\) 下的 MSE。",
+              "solution": "第一个估计器无偏，方差 4，任意参数 MSE 均为 4。第二个估计器均值 \\(\\theta/2\\)，偏差 \\(-\\theta/2\\)，方差 \\(4/4=1\\)，故 MSE 为 \\(1+\\theta^2/4\\)。在 \\(\\theta=2\\) 时为 2，优于第一个；在 \\(\\theta=6\\) 时为 10，劣于第一个。这表明较小方差不总表示较小 MSE。"
+            }
+          ],
+          "example": "固定未知参数 \\(\\theta\\) 的测量 \\(Z=\\theta+N\\)，实值噪声零均值、方差 4。比较 \\(\\hat\\theta_1=Z\\) 和 \\(\\hat\\theta_2=Z/2\\) 在 \\(\\theta=2\\) 及 \\(\\theta=6\\) 下的 MSE。",
+          "mistake": "不同估计器必须使用相同数据、目标和损失比较。总体无偏、逐参数无偏和条件误差均值为零是不同性质；不能只比较方差忽略偏差。",
+          "diagram": "estimation-risk"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -664,6 +946,26 @@ window.ATLAS_FOCUS = {
     "random-lti-factor": {
       "caption": "成形改变白噪声谱；若谱因子存在稳定因果逆，白化可恢复平坦谱。图中右侧白化器的输出为白噪声。",
       "body": "<rect x=\"8\" y=\"50\" width=\"59\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"94\" y=\"50\" width=\"61\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><rect x=\"182\" y=\"50\" width=\"56\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"263\" y=\"50\" width=\"51\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><path d=\"M67 74L94 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M94 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M155 74L182 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M182 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M238 74L263 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M263 74l-6 -4v8z\" fill=\"#64748b\"/><text x=\"37\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白噪声</text><text x=\"37\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">W[n]</text><text x=\"124\" y=\"68\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形</text><text x=\"124\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">G(z)</text><text x=\"210\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">有色</text><text x=\"210\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">X[n]</text><text x=\"288\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化</text><text x=\"288\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">Q(z)</text><text x=\"160\" y=\"29\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形与白化</text><text x=\"160\" y=\"128\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化后得到平坦功率谱</text>"
+    },
+    "os-ipc-pipe-fds": {
+      "caption": "先创建同一管道再 fork 后的父写子读路径；双方关闭未使用的描述符。EOF 与写端引用和缓冲剩余数据有关。",
+      "body": "<defs><marker id=\"ipc-pipe-arrow\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">父进程</text><rect x=\"250\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">子进程</text><text x=\"165\" y=\"13\" text-anchor=\"middle\" font-size=\"13\">内核管道</text><rect x=\"115\" y=\"22\" width=\"100\" height=\"32\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"42.0\" text-anchor=\"middle\" font-size=\"13\">缓冲字节</text><path class=\"axis\" d=\"M80 38L115 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><path class=\"axis\" d=\"M215 38L250 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><text x=\"96\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[1]</text><text x=\"233\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[0]</text><text x=\"45\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭读端</text><text x=\"285\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭写端</text><text x=\"165\" y=\"104\" text-anchor=\"middle\" font-size=\"14\">父进程写完后关闭写端</text><path d=\"M98 112H232\" stroke=\"#90a4b8\" stroke-dasharray=\"4 3\"/><text x=\"165\" y=\"135\" text-anchor=\"middle\" font-size=\"14\">数据排空 + 所有写端关闭</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" font-size=\"15\">read 返回 0（EOF）</text>"
+    },
+    "os-ipc-socket-shm": {
+      "caption": "上：套接字通过通信端点双向交换；下：共享缓冲区通过同步协调数据生产、消费和再次写入。箭头表示逻辑数据流。",
+      "body": "<defs><marker id=\"ipc-shm-arrow\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"7\" y=\"14\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">进程 A</text><rect x=\"247\" y=\"14\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">进程 B</text><rect x=\"118\" y=\"14\" width=\"94\" height=\"45\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">套接字</text><path class=\"axis\" d=\"M83 27L118 27\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M118 45L83 45\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M212 27L247 27\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M247 45L212 45\" marker-end=\"url(#ipc-shm-arrow)\"/><rect x=\"7\" y=\"105\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"131.5\" text-anchor=\"middle\" font-size=\"13\">生产者</text><rect x=\"247\" y=\"105\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"131.5\" text-anchor=\"middle\" font-size=\"13\">消费者</text><rect x=\"112\" y=\"96\" width=\"106\" height=\"62\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"131.0\" text-anchor=\"middle\" font-size=\"13\">共享缓冲区</text><path class=\"axis\" d=\"M83 127L112 127\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M218 127L247 127\" marker-end=\"url(#ipc-shm-arrow)\"/><text x=\"165\" y=\"84\" text-anchor=\"middle\" font-size=\"13\">许可与数据所有权协调</text>"
+    },
+    "estimation-models": {
+      "caption": "离散观测例：绿色点表示条件均值，蓝线表示最佳仿射常数 2.5；横轴为观察值，纵轴为目标值。",
+      "body": "<path d=\"M42 143L307 143\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M160 20L160 143\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M54 143L54 43\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 3\"/><circle cx=\"54\" cy=\"43\" r=\"4\" fill=\"#0f766e\"/><text x=\"54\" y=\"156\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">-2</text><path d=\"M107 143L107 118\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 3\"/><circle cx=\"107\" cy=\"118\" r=\"4\" fill=\"#0f766e\"/><text x=\"107\" y=\"156\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">-1</text><path d=\"M213 143L213 118\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 3\"/><circle cx=\"213\" cy=\"118\" r=\"4\" fill=\"#0f766e\"/><text x=\"213\" y=\"156\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><path d=\"M266 143L266 43\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 3\"/><circle cx=\"266\" cy=\"43\" r=\"4\" fill=\"#0f766e\"/><text x=\"266\" y=\"156\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><text x=\"151\" y=\"122\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"151\" y=\"97\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><text x=\"151\" y=\"72\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><text x=\"151\" y=\"47\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">4</text><path d=\"M42 80.5L307 80.5\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><text x=\"228\" y=\"74\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">最佳仿射：常数</text><text x=\"166\" y=\"24\" text-anchor=\"middle\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">条件均值（绿点）</text><text x=\"310\" y=\"157\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">X</text><text x=\"170\" y=\"169\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">最佳仿射估计无法恢复非线性关系</text>"
+    },
+    "estimation-projection": {
+      "caption": "随机变量空间中的正交投影示意：估计在候选空间，残差与该空间正交；并非单次样本数据的普通几何投影。",
+      "body": "<path d=\"M30 142H300L285 86H15Z\" fill=\"#dbeafe\" stroke=\"#94a3b8\"/><path d=\"M52 126L185 126\" stroke=\"#2563eb\" stroke-width=\"3\" fill=\"none\"/><path d=\"M52 126L185 38\" stroke=\"#0f766e\" stroke-width=\"3\" fill=\"none\"/><path d=\"M185 38L185 126\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 3\"/><path d=\"M185 116h-10v10\" fill=\"none\" stroke=\"#dc7622\" stroke-width=\"1.5\"/><circle cx=\"52\" cy=\"126\" r=\"3\" fill=\"#334155\"/><circle cx=\"185\" cy=\"126\" r=\"4\" fill=\"#2563eb\"/><circle cx=\"185\" cy=\"38\" r=\"4\" fill=\"#0f766e\"/><text x=\"220\" y=\"35\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">目标 Y</text><text x=\"231\" y=\"117\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">估计 Ŷ</text><text x=\"216\" y=\"80\" text-anchor=\"middle\" font-size=\"11\" fill=\"#b45309\" font-family=\"math, Cambria Math, serif\">残差 e</text><text x=\"158\" y=\"161\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">仿射估计空间（示意）</text>"
+    },
+    "estimation-risk": {
+      "caption": "标量线性估计的均方误差随系数变化。纵轴显示 3 至约 7.3 的局部范围，最小点为系数 0.4、误差 3.2。",
+      "body": "<path d=\"M36 131L306 131\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131L36 20\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131.0L306 131.0\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"135.0\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><path d=\"M36 105.18604651162791L306 105.18604651162791\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"109.18604651162791\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">4</text><path d=\"M36 79.37209302325581L306 79.37209302325581\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"83.37209302325581\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">5</text><path d=\"M36 53.55813953488372L306 53.55813953488372\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"57.55813953488372\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">6</text><path d=\"M36 27.74418604651163L306 27.74418604651163\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"31.74418604651163\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">7</text><text x=\"36.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">−0.5</text><text x=\"111.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0</text><text x=\"171.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0.4</text><text x=\"261.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"306.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1.3</text><polyline points=\"36.00,21.29 37.69,23.89 39.38,26.45 41.06,28.98 42.75,31.48 44.44,33.95 46.12,36.38 47.81,38.79 49.50,41.15 51.19,43.49 52.88,45.79 54.56,48.06 56.25,50.30 57.94,52.51 59.62,54.68 61.31,56.82 63.00,58.93 64.69,61.00 66.38,63.04 68.06,65.05 69.75,67.03 71.44,68.97 73.12,70.88 74.81,72.76 76.50,74.61 78.19,76.42 79.88,78.20 81.56,79.95 83.25,81.67 84.94,83.35 86.62,85.00 88.31,86.62 90.00,88.20 91.69,89.75 93.38,91.27 95.06,92.76 96.75,94.21 98.44,95.63 100.12,97.02 101.81,98.38 103.50,99.70 105.19,100.99 106.88,102.25 108.56,103.47 110.25,104.67 111.94,105.83 113.62,106.95 115.31,108.05 117.00,109.11 118.69,110.14 120.38,111.14 122.06,112.10 123.75,113.03 125.44,113.93 127.12,114.79 128.81,115.63 130.50,116.43 132.19,117.20 133.88,117.93 135.56,118.63 137.25,119.30 138.94,119.94 140.62,120.54 142.31,121.12 144.00,121.66 145.69,122.16 147.38,122.64 149.06,123.08 150.75,123.48 152.44,123.86 154.12,124.20 155.81,124.51 157.50,124.79 159.19,125.04 160.88,125.25 162.56,125.43 164.25,125.58 165.94,125.69 167.62,125.77 169.31,125.82 171.00,125.84 172.69,125.82 174.38,125.77 176.06,125.69 177.75,125.58 179.44,125.43 181.12,125.25 182.81,125.04 184.50,124.79 186.19,124.51 187.88,124.20 189.56,123.86 191.25,123.48 192.94,123.08 194.62,122.64 196.31,122.16 198.00,121.66 199.69,121.12 201.38,120.54 203.06,119.94 204.75,119.30 206.44,118.63 208.12,117.93 209.81,117.20 211.50,116.43 213.19,115.63 214.88,114.79 216.56,113.93 218.25,113.03 219.94,112.10 221.62,111.14 223.31,110.14 225.00,109.11 226.69,108.05 228.38,106.95 230.06,105.83 231.75,104.67 233.44,103.47 235.12,102.25 236.81,100.99 238.50,99.70 240.19,98.38 241.88,97.02 243.56,95.63 245.25,94.21 246.94,92.76 248.62,91.27 250.31,89.75 252.00,88.20 253.69,86.62 255.37,85.00 257.06,83.35 258.75,81.67 260.44,79.95 262.12,78.20 263.81,76.42 265.50,74.61 267.19,72.76 268.88,70.88 270.56,68.97 272.25,67.03 273.94,65.05 275.62,63.04 277.31,61.00 279.00,58.93 280.69,56.82 282.38,54.68 284.06,52.51 285.75,50.30 287.44,48.06 289.12,45.79 290.81,43.49 292.50,41.15 294.19,38.79 295.88,36.38 297.56,33.95 299.25,31.48 300.94,28.98 302.63,26.45 304.31,23.89 306.00,21.29\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.2\"/><circle cx=\"171.0\" cy=\"125.83720930232558\" r=\"4\" fill=\"#0f766e\"/><text x=\"183.0\" y=\"116.83720930232558\" text-anchor=\"start\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">最优点</text><text x=\"5\" y=\"18\" text-anchor=\"start\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">MSE</text><text x=\"170\" y=\"165\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">系数 a</text>"
     }
   }
 };
