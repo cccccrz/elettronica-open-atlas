@@ -246,3 +246,12 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#7a8492;font-si
 .chapter-paging a{color:#2457a9;font-weight:650;overflow-wrap:anywhere}
 .chapter-paging a:hover{text-decoration:underline}
 @media(max-width:730px){.chapter-subsection{scroll-margin-top:75px}.chapter-subsection.subsection-current{scroll-margin-top:75px}.subsection-title{gap:7px}.subsection-number{font-size:12px}.chapter-paging{font-size:12px}}
+.pilot-intro{margin:0 0 15px;color:#425875;line-height:1.75}
+.pilot-explanation{margin:18px 0}
+.pilot-explanation h3{margin:0 0 7px;font-size:15px;color:#2a476d}
+.pilot-examples h3{margin:0 0 10px}
+.pilot-examples .chapter-example{margin:8px 0 12px;background:#fff}
+.pilot-examples .example-prompt{margin:6px 0}
+.distribution-lab{max-width:100%;overflow-wrap:anywhere}
+/* Avoid a wrapped two-character phase label in the original compact hero. */
+.phasor-controls label{white-space:nowrap;flex:none}

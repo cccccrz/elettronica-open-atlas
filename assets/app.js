@@ -1,6 +1,8 @@
 "use strict";
 
-const cards = window.PUBLIC_LESSONS;
+const pilotContent=window.ATLAS_PILOT||{lessons:[]};
+const pilotById=new Map(pilotContent.lessons.map(c=>[c.id,c]));
+const cards = [...window.PUBLIC_LESSONS,...pilotContent.lessons];
 const byId = new Map(cards.map(x => [x.id,x]));
 const $ = id=>document.getElementById(id);
 const el=(tag,cls="",content="")=>{
@@ -25,7 +27,7 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
    const ch=register({id:chapterRaw.id,title:chapterRaw.title,number:seq(ci),kind:"chapter",parent:field,children:[],prerequisites:chapterRaw.prereqKey||[],related:chapterRaw.relatedKey||[]},chapterRaw);
    ch.children=chapterRaw.topics.map((topic,ti)=>{
     const number=ch.number+"."+seq(ti),id=topic.id,c=byId.get(topic.existingId||id);
-    if(topic.status==="existing"){
+    if(topic.status==="existing"||pilotById.has(id)){
      if(!c||canonical.has(c.id))throw Error("Invalid canonical "+id);
      const entry={id:c.id,title:c.title,number,kind:"topic",parent:ch,alias:false,c,refs:topic.refsKey||[]};
      canonical.set(c.id,entry);if(!entries.has(c.id))entries.set(c.id,[]);entries.get(c.id).push(entry);typed.set(topic.nodeKey,entry);return entry;
@@ -210,9 +212,12 @@ function appendLessonCore(body,c,inline=false){
  if(inline)body.append(el("p","subsection-definition",c.definition));else body.append(makeSection("定义与直觉",c.definition));
  const d=makeFigure(c.diagram);if(d)body.append(d);
  const formula=el("section","formula-block");formula.append(el(inline?"h3":"h2","","核心公式与条件"),el("div","formula",c.formula));body.append(formula);
- if(inline){const ex=el("details","example chapter-example");ex.append(el("summary","","算例与应用 · 展开讲解"),el("p","",c.example));body.append(ex);}
+ if(pilotById.has(c.id)){for(const s of c.sections||[]){const sec=el("section","pilot-explanation");sec.append(el("h3","",s.title),el("p","",s.body));body.append(sec);}}
+ if(pilotById.has(c.id)){const examples=el("section","example pilot-examples");examples.append(el("h3","","算例与应用"));for(const row of c.examples||[]){examples.append(el("p","example-prompt",row.prompt));const answer=el("details","chapter-example");answer.append(el("summary","","展开题解"),el("p","",row.solution));examples.append(answer);}body.append(examples);}
+ else if(inline){const ex=el("details","example chapter-example");ex.append(el("summary","","算例与应用 · 展开讲解"),el("p","",c.example));body.append(ex);}
  else body.append(makeSection("算例与应用",c.example,"example"));
  if(window.ATLAS_DEMOS&&window.ATLAS_DEMOS[c.id])body.append(window.ATLAS_DEMOS[c.id]());
+ if(!inline&&window.ATLAS_PILOT_DEMOS?.[c.id])body.append(window.ATLAS_PILOT_DEMOS[c.id]());
  if(inline){const caution=el("section","mistake chapter-mistake");caution.append(el("h3","","容易混淆的点"),el("p","",c.mistake));body.append(caution);}
  else body.append(makeSection("容易混淆的点",c.mistake,"mistake"));
 }
@@ -269,13 +274,15 @@ function showChapter(ch,section=null){
   a.append(box,el("span",t.kind==="planned"?"lesson-state planned":"lesson-state available",t.kind==="planned"?"待建":"定位 →"));lessons.append(a);
  }
  body.append(lessons);
+ if(ch.id===pilotContent.chapterId&&pilotContent.intro)body.append(el("p","pilot-intro",pilotContent.intro));
+ let labMounted=false;
  for(const t of ch.children.filter(n=>!n.alias)){
   const sub=el("section",t.kind==="planned"?"chapter-subsection subsection-planned":"chapter-subsection subsection-written");
   sub.dataset.topic=t.id;sub.id="section-"+t.id;sub.setAttribute("tabindex","-1");
   const heading=el("h2","subsection-title");heading.append(el("span","subsection-number",t.number),el("span","",t.title));
   sub.append(heading);
   if(t.kind==="planned")sub.append(el("p","plan-placeholder","正文待建设"));
-  else{ sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true); }
+  else{ sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true);if(ch.id===pilotContent.chapterId&&!labMounted&&window.ATLAS_PILOT_DEMOS?.["probability-distribution-lab"]){sub.append(window.ATLAS_PILOT_DEMOS["probability-distribution-lab"]());labMounted=true;} }
   body.append(sub);
  }
  if(ch.children.some(n=>n.alias)){
