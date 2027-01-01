@@ -347,7 +347,8 @@ function appendChapterCodeExamples(body,examples){
   const article=el("article","chapter-code-example");article.append(el("h3","",demo.title));
   if(demo.intro)article.append(el("p","",demo.intro));
   const pre=el("pre","chapter-code-source"),code=el("code","",demo.code);pre.tabIndex=0;pre.setAttribute("aria-label",demo.title+" · "+demo.language);pre.append(code);article.append(pre);
-  if(demo.explanation)article.append(el("p","chapter-code-explanation",demo.explanation));
+  if(Array.isArray(demo.explanation)){const list=el("ol","chapter-code-explanation");for(const item of demo.explanation)list.append(el("li","",item));article.append(list);}
+  else if(demo.explanation)article.append(el("p","chapter-code-explanation",demo.explanation));
   if(demo.output){const output=el("pre","chapter-code-output",demo.output);output.tabIndex=0;output.setAttribute("aria-label","示例输出");article.append(el("h4","","示例输出"),output);}
   section.append(article);
  }

@@ -332,3 +332,6 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#7a8492;font-si
 .chapter-code-output{background:#f0f5fa;color:#243f62;border:1px solid #cfdfec}
 .chapter-code-source:focus-visible,.chapter-code-output:focus-visible{outline:2px solid #3975ce;outline-offset:2px}
 @media(max-width:730px){.chapter-code-source,.chapter-code-output{padding:10px 12px;font-size:12px}}
+
+.chapter-code-explanation{line-height:1.75;overflow-wrap:anywhere}
+.chapter-code-explanation li{margin:6px 0}
