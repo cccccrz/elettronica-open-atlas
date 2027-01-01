@@ -626,6 +626,110 @@ window.ATLAS_FOCUS = {
           "diagram": "random-lti-factor"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-ipc",
+      "chapterTitle": "进程通信",
+      "intro": "进程之间可以通过消息传递或共享内存协作。本章先比较通信模型，再从描述符生命周期理解单向管道，最后比较双向套接字与共享缓冲区的应用方式。",
+      "lessons": [
+        {
+          "id": "os-concurrency-ipc-pipe",
+          "title": "管道、文件描述符与 EOF",
+          "english": "Pipes, file descriptors and EOF",
+          "number": "03.02",
+          "definition": "**管道**（Pipe）是内核管理的单向进程间字节流。调用 pipe(fd) 成功后，fd[0] 引用读端，fd[1] 引用写端。**文件描述符**（File descriptor, FD）是进程用于访问打开资源的整数句柄，不是管道缓冲区本身。普通管道适合一个方向的通信，例如父进程生成数据、子进程消费；反向通信需要另一条管道或合适的双向通信接口。",
+          "formula": "令 \\(B\\) 为内核缓冲区尚未读出的字节数，\\(W\\) 为仍引用写端的打开描述符数量。对于普通阻塞式管道、请求读取正数字节且不考虑信号等错误：\\[B>0:\\quad \\text{读取若干可用字节}\\]\\[B=0,\\ W>0:\\quad \\text{等待}\\]\\[B=0,\\ W=0:\\quad \\texttt{read}=0\\]最后一种返回值代表文件结束（End-of-file, EOF）。",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "创建管道与 fork 继承",
+              "body": "相关进程间的普通匿名管道：先调用 pipe 建立一对描述符，检查创建成功，再调用 fork 并检查返回值。子进程继承父进程中的已打开描述符，两边的对应描述符引用同一内核管道。若两个进程各自在 fork 之后独立调用 pipe，得到的是两个不同管道，不能直接互通；提前创建并继承或显式传递描述符才可共享同一个匿名管道。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "按方向关闭未使用的端",
+              "body": "单向父→子通信，父进程关闭自身的读端 fd[0]，写入 fd[1]；子进程关闭自身的写端 fd[1]，从 fd[0] 读取。双方的 close 只移除各自持有的引用，不能把对方的描述符一并关闭。关闭未用端通常尽早进行，但父进程并不必须等子进程关闭写端才能写入；关键是最终关闭所有无用引用。数据写完后父进程关闭自己的写端，子进程持续读取至 EOF 后关闭读端。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "空管道、EOF 与阻塞",
+              "body": "只要仍有任意进程保留写端，空管道的普通阻塞 read（读取长度大于0）通常等待新数据。只有缓冲区已排空且所有写端引用关闭，read 才以 0 返回 EOF。若缓冲还有数据，即便全部写端已关，仍需先读完。非阻塞模式下，缓冲为空而仍有写端通常返回 -1 并设置 EAGAIN；无写端且无数据则依然 EOF。反之，若所有读端已关，写入可能引发 SIGPIPE；若进程忽略该信号，write 返回 -1 且 errno 为 EPIPE。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "字节流、短读与容量",
+              "body": "write 发送的字节序列可能被多次 read 分段取得，也可能多个 write 的数据被一次 read 合并读出。须用固定长度、长度前缀或分隔符定义应用层帧，不能把一次 read 当一个消息。准确处理 read/write 返回值并处理 EINTR、短写等。管道容量有限，阻塞写入可能等待接收方腾出空间；多写者时不超过 PIPE_BUF 的单次写入具有原子连续性保证（正常成功情形且满足接口条件），但这不意味着单次读能收到整个写入。PIPE_BUF 不是管道总容量。"
+            },
+            {
+              "number": "03.02.05",
+              "title": "等待多个描述符就绪",
+              "body": "若程序需同时读取多个管道，可让 select 或 poll 等 I/O 多路复用（I/O multiplexing）机制报告哪些 FD 当前可执行相应操作。select 就绪意味着对应操作可立即取得结果，包括 EOF，并非一定有正长度数据；仍须检查 read 的返回值。select 使用的描述符集合在返回时会被修改，循环中需重新构建；较多描述符可根据平台选择 poll 等机制。若有竞争读取者，不能仅依赖一次就绪判断保证后续阻塞操作永不等待。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "父 P 在 fork 前创建管道。P 关闭读端，子 C 未关闭自己的写端；P 写入3字节后关闭写端。C 读完3字节后再次调用阻塞 read（长度1），预期是什么？如何修复？",
+              "solution": "C 自身仍持有写端，此时缓冲已空但尚有写端引用，read 会等待而非返回 EOF。应在 C 进入读取路径后立即关闭其未使用写端；消除所有写端引用后，再次 read 返回0。P 的 close 不能替 C 关闭。"
+            },
+            {
+              "prompt": "生产者依次写入字节组合 ABCD 和 EFG，消费者成功 read 了 2、4、1 个字节，然后第4次读取返回0。假设只有一个写者、无错误，求三次接收数据；第4次表示什么？",
+              "solution": "按单向流顺序，三次得到 AB、CDEF、G；总数据长度 \\(2+4+1=7\\) 字节。第4次返回0表示数据已排空且所有写端已关闭（读取请求长度为正）。原始两次 write 的消息边界无法由这三次 read 的返回长度直接恢复。"
+            }
+          ],
+          "example": "父 P 在 fork 前创建管道。P 关闭读端，子 C 未关闭自己的写端；P 写入3字节后关闭写端。C 读完3字节后再次调用阻塞 read（长度1），预期是什么？如何修复？",
+          "mistake": "先 pipe 后 fork 是典型共享匿名管道的方法，不是说所有 IPC 必须先 fork。关闭未使用端是为正确的引用计数和 EOF/SIGPIPE 语义，不是发送必须等待对方关闭写端的同步协议。read 返回0必须结合正长度请求理解；不要错把 EAGAIN 当 EOF。",
+          "diagram": "os-ipc-pipe-fds"
+        },
+        {
+          "id": "os-concurrency-ipc-socket-shm",
+          "title": "套接字与共享内存的使用场景",
+          "english": "Sockets and shared memory",
+          "number": "03.03",
+          "definition": "**套接字**（Socket）是通信端点；可以在同一主机进程之间通信，也可通过网络协议连接不同主机。**共享内存**（Shared memory）允许多个进程把同一个内存对象映射到各自地址空间。前者侧重传输消息或字节流，后者侧重共同访问存储内容。两者均需要定义数据协议、错误处理和生命周期。",
+          "formula": "若一个应用帧由 \\(H\\) 字节固定头部与 \\(L\\) 字节有效数据构成，则总长 \\(F=H+L\\)。\\[\\eta=\\frac{L}{H+L}\\]\\(\\eta\\) 是这里仅考虑该应用帧的有效载荷比例，不含操作系统/网络其他开销；共享缓冲区的同步成本同样不能忽略。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "本地双向连接与网络端点",
+              "body": "对于同一主机中的亲缘进程，可先调用 socketpair(AF_UNIX, SOCK_STREAM, 0, sv)，再 fork；两个连接端点 sv[0] 和 sv[1] 都支持读写。父子各保留一个端点并关闭自己继承的另一端。AF_UNIX 可用于本地通信，其他地址族如 AF_INET 可构成网络连接。socketpair 是创建成对连接的便捷接口，不等同于建立任意 TCP 网络连接。常规服务器可使用 bind、listen、accept，客户端 connect；具体操作取决于地址族与套接字类型。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "字节流与数据报的边界",
+              "body": "SOCK_STREAM（如 TCP、UNIX 流套接字）传输有序字节流，应用须自行确定帧边界。接收方可先累积固定长度的头，再解读长度并累计有效数据，检查最大可接受长度、异常和不完整帧。SOCK_DGRAM 在接收时通常保留数据报边界，但可靠性、排序和丢包行为由地址族及协议决定，不能把 UDP 的特性套用到所有本地数据报。接收缓冲不足可能发生数据报截断。流套接字可通过 shutdown(SHUT_WR) 告知不再发送，同时保留接收方向；对端先取完数据，随后读到该方向的 EOF。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "POSIX 共享内存的建立与清理",
+              "body": "POSIX 共享内存通常由创建者调用 shm_open 建立命名对象，使用 ftruncate 设置所需长度，再用 mmap 的 MAP_SHARED 将对象映射到地址空间；其他获授权参与者以兼容权限打开并映射同一区域，须协调创建、长度设置和初始状态，不能使用未初始化对象。映射成功后可关闭原 FD 而不影响已有映射。使用完毕 munmap 回收当前映射，shm_unlink 删除对象名称，仍存在的映射通常继续有效，直到对象所有引用消失。只存可跨进程解释的数据，例如长度、数组、偏移，不能假定不同进程的虚拟地址或指针值相同。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "数据发布与缓冲区所有权",
+              "body": "共享内存仅提供共享区域，不自动提供同步。以单槽传递为例，初始表示空槽的进程间信号量 empty=1，表示满槽的 full=0；生产者先 wait(empty)，写全部数据，post(full)；消费者先 wait(full)，读数据，post(empty)。这样读者只在数据发布后读取，生产者只在数据消费完成后再写。信号量须为进程共享对象（如在共享映射内按 POSIX sem_init 的 pshared 非零参数正确初始化并检查平台支持及返回值，或使用命名进程间信号量）。若有多生产者、多消费者或异常退出，还需要相应的所有权管理、互斥和恢复协议。"
+            },
+            {
+              "number": "03.03.05",
+              "title": "工程方案选择与边界",
+              "body": "少量控制命令与双向请求响应常适合套接字，单向流可用管道；大块本地数据重复交换可考虑共享内存加消息通知。如果大量数据已在同一共享区域，消费者可能直接读取而不必每次通过消息接口复制完整载荷，但锁竞争、缓存一致性、页映射、序列化和生命周期均有成本。共享内存不保证更快，也不能自然跨主机分享同一个物理映射。选择与测量应基于同一负载、正确性、延迟、吞吐和可靠性条件。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某流套接字应用使用4字节长度头和12字节载荷。头用明确约定的网络字节序表示数据长度，不含头部。接收方第一次读2字节，第二次读8字节，第三次读6字节，三次共16字节。何时能解析头？何时能得到完整帧？求有效载荷比例。",
+              "solution": "第一次只有2字节，不够完整头；第二次累计10字节，可解析4字节头，并保留6字节载荷；第三次累计16字节，得到全部12字节载荷。有效载荷比例 \\(\\eta=12/(4+12)=0.75\\)。若中途 EOF 且帧未完整，应报告截断而非当作完整帧。"
+            },
+            {
+              "prompt": "单槽共享缓冲区，进程共享信号量 empty=1、full=0。生产者取得 empty 后写入一帧并 post(full)，消费者取得 full 开始读；此时生产者又要写下一帧，会发生什么？",
+              "solution": "初始生产者把 empty 减为0，写完后 full 变成1。消费者取得 full 后，full 回到0，尚未阅读完成时 empty 仍为0，第二次生产等待。消费者读完并 post(empty)，归还空槽；生产者才可取得该许可并重写。整个顺序避免了读取一半时被覆盖。"
+            }
+          ],
+          "example": "某流套接字应用使用4字节长度头和12字节载荷。头用明确约定的网络字节序表示数据长度，不含头部。接收方第一次读2字节，第二次读8字节，第三次读6字节，三次共16字节。何时能解析头？何时能得到完整帧？求有效载荷比例。",
+          "mistake": "流套接字不是按 send 调用次数分消息；数据报边界与可靠性应区分。mmap 共享区域并不等于任意进程可以安全并发写，也不保证共享地址相同。不能用仅适用于线程共享的默认同步设置保护跨进程共享区。",
+          "diagram": "os-ipc-socket-shm"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -664,6 +768,14 @@ window.ATLAS_FOCUS = {
     "random-lti-factor": {
       "caption": "成形改变白噪声谱；若谱因子存在稳定因果逆，白化可恢复平坦谱。图中右侧白化器的输出为白噪声。",
       "body": "<rect x=\"8\" y=\"50\" width=\"59\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"94\" y=\"50\" width=\"61\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><rect x=\"182\" y=\"50\" width=\"56\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"263\" y=\"50\" width=\"51\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><path d=\"M67 74L94 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M94 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M155 74L182 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M182 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M238 74L263 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M263 74l-6 -4v8z\" fill=\"#64748b\"/><text x=\"37\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白噪声</text><text x=\"37\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">W[n]</text><text x=\"124\" y=\"68\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形</text><text x=\"124\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">G(z)</text><text x=\"210\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">有色</text><text x=\"210\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">X[n]</text><text x=\"288\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化</text><text x=\"288\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">Q(z)</text><text x=\"160\" y=\"29\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形与白化</text><text x=\"160\" y=\"128\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化后得到平坦功率谱</text>"
+    },
+    "os-ipc-pipe-fds": {
+      "caption": "先创建同一管道再 fork 后的父写子读路径；双方关闭未使用的描述符。EOF 与写端引用和缓冲剩余数据有关。",
+      "body": "<defs><marker id=\"ipc-pipe-arrow\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">父进程</text><rect x=\"250\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">子进程</text><text x=\"165\" y=\"13\" text-anchor=\"middle\" font-size=\"13\">内核管道</text><rect x=\"115\" y=\"22\" width=\"100\" height=\"32\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"42.0\" text-anchor=\"middle\" font-size=\"13\">缓冲字节</text><path class=\"axis\" d=\"M80 38L115 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><path class=\"axis\" d=\"M215 38L250 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><text x=\"96\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[1]</text><text x=\"233\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[0]</text><text x=\"45\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭读端</text><text x=\"285\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭写端</text><text x=\"165\" y=\"104\" text-anchor=\"middle\" font-size=\"14\">父进程写完后关闭写端</text><path d=\"M98 112H232\" stroke=\"#90a4b8\" stroke-dasharray=\"4 3\"/><text x=\"165\" y=\"135\" text-anchor=\"middle\" font-size=\"14\">数据排空 + 所有写端关闭</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" font-size=\"15\">read 返回 0（EOF）</text>"
+    },
+    "os-ipc-socket-shm": {
+      "caption": "上：套接字通过通信端点双向交换；下：共享缓冲区通过同步协调数据生产、消费和再次写入。箭头表示逻辑数据流。",
+      "body": "<defs><marker id=\"ipc-shm-arrow\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"7\" y=\"14\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">进程 A</text><rect x=\"247\" y=\"14\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">进程 B</text><rect x=\"118\" y=\"14\" width=\"94\" height=\"45\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"40.5\" text-anchor=\"middle\" font-size=\"13\">套接字</text><path class=\"axis\" d=\"M83 27L118 27\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M118 45L83 45\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M212 27L247 27\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M247 45L212 45\" marker-end=\"url(#ipc-shm-arrow)\"/><rect x=\"7\" y=\"105\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"131.5\" text-anchor=\"middle\" font-size=\"13\">生产者</text><rect x=\"247\" y=\"105\" width=\"76\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"131.5\" text-anchor=\"middle\" font-size=\"13\">消费者</text><rect x=\"112\" y=\"96\" width=\"106\" height=\"62\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"131.0\" text-anchor=\"middle\" font-size=\"13\">共享缓冲区</text><path class=\"axis\" d=\"M83 127L112 127\" marker-end=\"url(#ipc-shm-arrow)\"/><path class=\"axis\" d=\"M218 127L247 127\" marker-end=\"url(#ipc-shm-arrow)\"/><text x=\"165\" y=\"84\" text-anchor=\"middle\" font-size=\"13\">许可与数据所有权协调</text>"
     }
   }
 };
