@@ -3269,6 +3269,197 @@ window.ATLAS_FOCUS = {
           "mistake": "各时刻边缘均为高斯不是高斯过程的充分条件；协方差核半正定即可，不要求每个有限矩阵可逆。"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-markov-processes",
+      "chapterTitle": "Markov 过程、计数与排队基础",
+      "intro": "由一般随机过程进一步研究具有马尔可夫性的离散链和连续计数模型，再将转移流平衡用于简单排队系统。重点是正确区分条件概率、时间速率、平稳分布与长期等待。",
+      "lessons": [
+        {
+          "id": "probability-markov-processes-markov-chain",
+          "title": "Markov 性与转移矩阵",
+          "english": "Markov property and transition matrices",
+          "number": "07.01",
+          "definition": "离散时间、离散状态的**马尔可夫链**（Markov chain）具有马尔可夫性：已知当前状态后，下一状态的条件分布不再依赖更早的状态历史。这里以有限状态的一阶、时间齐次模型为主。时间齐次表示单步转移规则不显式依赖时间编号。",
+          "formula": "\\[P(X_{n+1}=j\\mid X_n=i,\\ldots,X_0=i_0)\\]\\[=P(X_{n+1}=j\\mid X_n=i)=p_{ij}.\\]\\[p_{ij}\\geq0,\\qquad\\sum_j p_{ij}=1.\\] 条件历史及当前状态需具有正概率；矩阵的状态行给定相应条件转移规则。",
+          "sections": [
+            {
+              "number": "07.01.01",
+              "title": "充分状态不是独立样本",
+              "body": "马尔可夫性是给定当前状态的条件独立结构，不是说相邻样本独立。比如两状态设备在时刻 n 为正常状态 0 时，下步保持 0 的概率为 0.8；而处于告警状态 1 时，下步回到 0 的概率为 0.4。两概率不同，说明未来状态确实仍受当前状态影响，但无需额外历史即可使用同一转移规则。如果某个模型的下一状态还依赖前两拍，就可能需要把当前、前一拍合并为新的状态才能满足一阶马尔可夫性；不是任意缩减状态都可行。"
+            },
+            {
+              "number": "07.01.02",
+              "title": "行随机矩阵与状态分布传播",
+              "body": "**转移矩阵**（Transition matrix）\\(P=(p_{ij})\\) 的第 i 行表示从 i 出发的条件概率分布。图中的两状态例子对应 \\[P=\\begin{bmatrix}0.8&0.2\\\\0.4&0.6\\end{bmatrix}.\\] 采用行向量分布 \\(\\pi_n\\)，根据全概率公式，下一时刻分布满足 \\(\\pi_{n+1}=\\pi_nP\\)。若初始状态确定为 0，则 \\(\\pi_0=(1,0)\\)，一步后的分布为 (0.8,0.2)。若用列向量来记分布，传播矩阵应写成 \\(P^{\\mathsf T}\\)，不可混用两种约定。"
+            },
+            {
+              "number": "07.01.03",
+              "title": "多步转移与 Chapman–Kolmogorov 方程",
+              "body": "若链时间齐次，则从 i 到 j 经过两步，所有可能的一步中间状态 k 构成互斥路径。因此 \\[p_{ij}^{(2)}=\\sum_k p_{ik}p_{kj}.\\] 更一般的 **Chapman–Kolmogorov 方程**（Chapman–Kolmogorov equation）为 \\[p_{ij}^{(r+s)}=\\sum_k p_{ik}^{(r)}p_{kj}^{(s)}.\\] 它对应矩阵乘法 \\(P^{r+s}=P^rP^s\\)，由此 \\(\\pi_n=\\pi_0P^n\\)。矩阵幂是矩阵乘积而不是对单个元素取幂。非齐次链需要按顺序乘各时刻的转移矩阵，不能直接使用同一矩阵幂。"
+            }
+          ],
+          "example": "从图示状态 0 出发，求两步后仍处于 0，以及第二步处于 1 的概率。",
+          "examples": [
+            {
+              "prompt": "从图示状态 0 出发，求两步后仍处于 0，以及第二步处于 1 的概率。",
+              "solution": "\\(p_{00}^{(2)}=0.8^2+0.2\\cdot0.4=0.72\\)，\\(p_{01}^{(2)}=0.8\\cdot0.2+0.2\\cdot0.6=0.28\\)。两概率之和为 1。"
+            },
+            {
+              "prompt": "图示两状态链初始状态为 0 或 1 的概率各为 1/2，求一步后的状态 0 概率。",
+              "solution": "利用全概率公式得 \\(0.5\\cdot0.8+0.5\\cdot0.4=0.6\\)，故状态分布为 (0.6,0.4)。"
+            }
+          ],
+          "mistake": "马尔可夫性是条件独立，不是相邻时刻独立；P 的行列约定必须与分布向量传播方向一致。",
+          "diagram": "markov-two-state"
+        },
+        {
+          "id": "probability-markov-processes-stationary",
+          "title": "平稳分布与状态分类",
+          "english": "Stationary distributions and state classification",
+          "number": "07.02",
+          "definition": "**平稳分布**（Stationary distribution）是经过一次转移保持不变的概率向量。若链以这个分布为初始分布，则其边缘分布在每一步保持相同；对于时间齐次链，整个过程也严格平稳。但平稳分布的存在不等于任意初始状态的分布必然收敛到它。",
+          "formula": "\\[\\pi P=\\pi,\\qquad \\sum_i\\pi_i=1,\\quad\\pi_i\\geq0.\\]",
+          "sections": [
+            {
+              "number": "07.02.01",
+              "title": "解不变概率向量",
+              "body": "对 07.01 的两状态链，平稳条件可化为跨状态的概率流相抵：\\(0.2\\pi_0=0.4\\pi_1\\)，再用 \\(\\pi_0+\\pi_1=1\\) 得 \\(\\pi=(2/3,1/3)\\)。该向量不是一条固定样本路径，也不表示每两步必定有一次状态 1；它是平稳状态概率。对任意初始分布，有 \\(q_{n+1}=0.4+0.4q_n\\)（\\(q_n=P(X_n=0)\\)），减去不动点 \\(2/3\\) 得 \\(q_n-2/3=0.4^n(q_0-2/3)\\)，所以此模型从任何初始分布都收敛至该分布。"
+            },
+            {
+              "number": "07.02.02",
+              "title": "可达、互通与常返性",
+              "body": "若存在非负步数使从 i 到 j 的多步转移概率大于零，就称 j 从 i 可达；双方互相可达称为**互通**（Communication）。全体状态互通称为不可约（Irreducible）。状态 i 从 i 出发在正步数内最终返回 i 的概率若为 1，称为**常返状态**（Recurrent state）；若小于 1，称为暂留状态（Transient state）。吸收状态（Absorbing state）满足 \\(p_{ii}=1\\)，一旦进入就无法退出。有限不可约链的每个状态均为正常返状态（Positive recurrent，即常返且平均返回时间有限），并有唯一平稳分布；可约链情况需要区分各闭互通类及暂留类，不能无条件套用该结论。"
+            },
+            {
+              "number": "07.02.03",
+              "title": "周期为何影响转移概率的极限",
+              "body": "状态 i 的周期为所有可能正返回步数的最大公约数：\\[d(i)=\\gcd\\{n\\geq1:p_{ii}^{(n)}>0\\}.\\] 若周期等于 1，称非周期（Aperiodic）；这一分类针对有正返回步数的状态。有限不可约且非周期的链从任意初始分布收敛至唯一平稳分布。例：在 \\(P=\\begin{bmatrix}0&1\\\\1&0\\end{bmatrix}\\) 中，两状态交替出现，均有周期 2；它仍有唯一平稳分布 (1/2,1/2)，但从状态 0 出发，边缘分布在两个确定状态之间振荡，不收敛到平稳分布。平稳初始即保持不变的性质与任意初始收敛是不同命题。"
+            }
+          ],
+          "example": "两状态图示链求平稳分布，并判断从任意初始分布是否收敛。",
+          "examples": [
+            {
+              "prompt": "两状态图示链求平稳分布，并判断从任意初始分布是否收敛。",
+              "solution": "解 \\(0.2\\pi_0=0.4\\pi_1\\) 以及归一性，得 \\(\\pi=(2/3,1/3)\\)。两状态互达，且各有自环，故有限不可约且非周期，从任意初始分布收敛。"
+            },
+            {
+              "prompt": "链的转移矩阵为 2 阶单位矩阵。是否有唯一平稳分布？从状态 0 出发是否趋于 (1/2,1/2)？",
+              "solution": "任意概率向量满足 \\(\\pi I=\\pi\\)，所以不唯一。两个状态均为吸收状态，初始状态 0 永远保持，分布为 (1,0)，不趋于 (1/2,1/2)。"
+            }
+          ],
+          "mistake": "平稳分布不保证从任意初始状态收敛；有限不可约性与非周期条件分别解决不同问题。"
+        },
+        {
+          "id": "probability-markov-processes-poisson-process",
+          "title": "Poisson 过程与独立增量",
+          "english": "Poisson process and independent increments",
+          "number": "07.03",
+          "definition": "常数速率 \\(\\lambda>0\\) 的**齐次泊松过程**（Homogeneous Poisson process）是连续时间计数过程 \\(N(t)\\)，从 \\(N(0)=0\\) 开始。它在不重叠时间区间具有独立增量，且任意相同长度的区间拥有相同的增量分布：长度为 \\(h\\) 的区间内事件数服从参数 \\(\\lambda h\\) 的泊松分布。",
+          "formula": "\\[P(N(t+h)-N(t)=k)\\]\\[=e^{-\\lambda h}\\frac{(\\lambda h)^k}{k!},\\quad k=0,1,\\ldots\\]",
+          "sections": [
+            {
+              "number": "07.03.01",
+              "title": "计数过程与泊松分布不是一回事",
+              "body": "典型泊松过程的样本路径是从零开始、非降、整数值、右连续的阶梯函数，跳变对应一次事件。第 03 章介绍的泊松分布给出固定区间的事件总数；泊松过程还额外规定了不同区间之间的联合关系。独立增量指不相交时间段的计数独立，不代表 \\(N(s)\\) 与 \\(N(t)\\) 独立（后者包含前一段计数）。平稳增量也不等于过程本身平稳，因为 \\(E[N(t)]=\\lambda t\\) 随时间增长。"
+            },
+            {
+              "number": "07.03.02",
+              "title": "事件计数与等待时间互相连接",
+              "body": "设从任意确定起点直到下一事件的时间为 \\(T\\)。没有事件发生到时刻 u 等价于等待超过 u，所以对 \\(u\\geq0\\) 有 \\[P(T>u)=P(N(u)=0)=e^{-\\lambda u}.\\] 因而下一事件等待时间服从指数分布。泊松过程还具有到达时刻的重启性质（可由其独立平稳增量结构证明），所以相邻事件间隔为 IID 指数随机变量（Exponential random variable），均值 \\(1/\\lambda\\)。第 r 个事件的到达时刻是前 r 个独立指数间隔的和，均值 \\(r/\\lambda\\)、方差 \\(r/\\lambda^2\\)。对确定的观察时刻，尚未出现的下一事件等待时间仍具有指数分布（无记忆性）。"
+            },
+            {
+              "number": "07.03.03",
+              "title": "速率与小区间近似",
+              "body": "对于很短的 \\(h>0\\)，泊松质量函数的展开给出 \\(P(\\Delta N=0)=1-\\lambda h+o(h)\\)、\\(P(\\Delta N=1)=\\lambda h+o(h)\\) 和 \\(P(\\Delta N\\geq2)=o(h)\\)。这里 \\(o(h)/h\\to0\\)。速率 \\(\\lambda\\) 是每单位时间期望事件数，而不是概率；它可以大于 1。连续时间模型允许很短区间内多个事件，但几乎必然不在同一时刻发生多个事件。若事件速率随时间变化或存在突发相关性，需要不同模型，不能仅凭固定区间的计数似乎服从泊松分布就认为所有增量独立。"
+            }
+          ],
+          "example": "某理想请求流每分钟平均 3 个事件，满足齐次泊松过程。求下一分钟恰有 2 个事件的概率，以及连续 30 秒无事件的概率。",
+          "examples": [
+            {
+              "prompt": "某理想请求流每分钟平均 3 个事件，满足齐次泊松过程。求下一分钟恰有 2 个事件的概率，以及连续 30 秒无事件的概率。",
+              "solution": "参数分别为 3 与 1.5。恰有两个的概率 \\(e^{-3}3^2/2!\\approx0.22404\\)。30 秒无事件的概率 \\(e^{-1.5}\\approx0.22313\\)。"
+            },
+            {
+              "prompt": "同一请求流的前 20 秒和随后 40 秒恰各有一个事件的联合概率是多少？两个时段怎样处理？",
+              "solution": "两时段不相交，增量独立，参数为 1 与 2。故联合概率 \\((e^{-1})(2e^{-2})=2e^{-3}\\approx0.09957\\)。这不是把两段合成一分钟后恰有两个事件的概率，因为合成事件未限制各段计数。"
+            }
+          ],
+          "mistake": "N(t) 的值通常相互相关，独立的是不重叠区间的增量；平稳增量不表示 N(t) 本身平稳。"
+        },
+        {
+          "id": "probability-markov-processes-birth-death",
+          "title": "生灭过程",
+          "english": "Birth–death processes",
+          "number": "07.04",
+          "definition": "**生灭过程**（Birth–death process）是状态为非负整数的连续时间马尔可夫链，状态每次跳变仅增一或减一。处于状态 n 时，状态增加的速率记为 \\(\\lambda_n\\)，状态减少的速率记为 \\(\\mu_n\\)（\\(\\mu_0=0\\)）。状态可表示系统中的请求数、占用数等。",
+          "formula": "\\[q_{n,n+1}=\\lambda_n,\\quad q_{n,n-1}=\\mu_n\\]\\[q_{nn}=-(\\lambda_n+\\mu_n).\\]",
+          "sections": [
+            {
+              "number": "07.04.01",
+              "title": "连续时间速率不是一步概率",
+              "body": "在有限速率、非爆炸（有限时间内几乎必然只有有限次跳变）的经典齐次 CTMC 模型中，生成矩阵（Generator matrix）Q 的非对角元素为转移速率，对角是离开速率的负值，每行和为 0。若当前状态 n 的总离开率 \\(r_n=\\lambda_n+\\mu_n>0\\)，停留时间服从参数 \\(r_n\\) 的指数分布；发生下一次跳变时，上升概率为 \\(\\lambda_n/r_n\\)，下降概率为 \\(\\mu_n/r_n\\)。若 \\(r_n=0\\)，则该状态吸收。对于小时间 h，转移至相邻状态的概率为对应速率乘 h 加 \\(o(h)\\)，而不是直接把速率作为概率。"
+            },
+            {
+              "number": "07.04.02",
+              "title": "平稳分布的相邻概率流平衡",
+              "body": "对于以 0 为左边界的无爆炸生灭链，若平稳分布存在，则边界与整体平衡递推给出相邻状态间的概率流相抵：\\[\\pi_n\\lambda_n=\\pi_{n+1}\\mu_{n+1}.\\] 如果各可达相邻状态间速率为正，递推有 \\[\\pi_n=\\pi_0\\prod_{i=0}^{n-1}\\frac{\\lambda_i}{\\mu_{i+1}}.\\] 用所有状态的概率和为 1 确定 \\(\\pi_0\\)。有限不可约链有唯一平稳分布；无限状态、不可约且非爆炸时，只有当上述权重可求和归一化才给出平稳概率分布。图示三状态生灭链为有限情况，右端状态不能再增加，左端状态不能再减少。"
+            }
+          ],
+          "example": "图示三状态模型 n=0,1,2：λ₀=2，λ₁=1，μ₁=1，μ₂=2，且两端其他速率为 0。求平稳分布。",
+          "examples": [
+            {
+              "prompt": "图示三状态模型 n=0,1,2：λ₀=2，λ₁=1，μ₁=1，μ₂=2，且两端其他速率为 0。求平稳分布。",
+              "solution": "由相邻平衡 \\(2\\pi_0=\\pi_1\\)、\\(\\pi_1=2\\pi_2\\)，得 \\((\\pi_0,\\pi_1,\\pi_2)\\) 比例为 (1,2,1)，归一化得到 (1/4,1/2,1/4)。"
+            },
+            {
+              "prompt": "同一三状态模型，处于状态 1 时的平均停留时间是多少？下次上升概率是多少？假设速率单位为每分钟。",
+              "solution": "离开总速率为 \\(\\lambda_1+\\mu_1=2\\,\\mathrm{min}^{-1}\\)，故平均停留 \\(1/2\\) 分钟。上升概率为 \\(1/2\\)，下降也为 \\(1/2\\)。"
+            }
+          ],
+          "mistake": "离散转移矩阵的行和为 1，但 CTMC 生成矩阵的行和为 0；无限状态递推权重必须能归一化。",
+          "diagram": "markov-birth-death"
+        },
+        {
+          "id": "probability-markov-processes-queueing",
+          "title": "排队模型与等待时间",
+          "english": "Queueing models and waiting time",
+          "number": "07.05",
+          "definition": "**排队模型**（Queueing model）研究顾客或任务的到达、等待和服务。常用的 M/M/1 模型假设齐次泊松到达速率 \\(\\lambda\\)、IID 指数服务时间（服务速率 \\(\\mu\\)）、到达与服务机制独立、单服务器、无限等待空间，采用非抢占的先到先服务（FCFS）且有任务即服务。这里分析稳定的稳态平均量，不讨论实时截止期保证。",
+          "formula": "\\[\\rho=\\frac{\\lambda}{\\mu}<1\\]\\[L=\\lambda W,\\qquad L_q=\\lambda W_q.\\]",
+          "sections": [
+            {
+              "number": "07.05.01",
+              "title": "系统人数状态与稳定性",
+              "body": "状态 \\(N(t)\\) 表示系统人数，包括正服务者；若系统人数大于零，则等待队列人数为 \\(N(t)-1\\)，否则为零。M/M/1 是生灭过程，所有状态的出生速率为 \\(\\lambda\\)，非空状态的死亡速率为 \\(\\mu\\)，空状态死亡速率为零。由 07.04 的相邻平衡，稳态概率 \\(\\pi_n=\\pi_0\\rho^n\\)。只有 \\(\\rho<1\\) 时几何级数可归一化，得到 \\[\\pi_n=(1-\\rho)\\rho^n.\\] \\(\\rho\\) 同时等于稳定时服务器忙碌的时间比例。若 \\(\\lambda\\geq\\mu\\)，无限容量 M/M/1 不存在这种平稳概率分布，不能套用下面的有限均值公式。"
+            },
+            {
+              "number": "07.05.02",
+              "title": "从人数到等待时间：Little 定律",
+              "body": "在相应长期平均量存在且到达、离开速率稳定一致的条件下，**利特尔定律**（Little’s law）给出 \\(L=\\lambda_{\\mathrm{eff}}W\\)。这里 L 是平均系统人数，W 是平均逗留时间（排队加服务），有效到达率为 \\(\\lambda_{\\mathrm{eff}}=\\lambda\\)。队列单独也可应用：平均排队人数 \\(L_q\\) 与平均纯等待时间 \\(W_q\\) 满足 \\(L_q=\\lambda W_q\\)。稳定 M/M/1 给出 \\[L=\\frac{\\rho}{1-\\rho},\\qquad L_q=L-\\rho\\]\\[W=\\frac1{\\mu-\\lambda},\\qquad W_q=W-\\frac1\\mu.\\] 第一行来自稳态几何分布的期望及平均服务中人数 \\(\\rho\\)；第二行来自 Little 定律及平均服务时间 \\(1/\\mu\\)。Little 定律本身不限于泊松或指数模型，后两式的具体形式却依赖 M/M/1 假设。"
+            },
+            {
+              "number": "07.05.03",
+              "title": "接近满负荷的等待代价",
+              "body": "例如理想单服务器每分钟平均到达 3 个请求、服务率 5 个请求，\\(\\rho=0.6\\)，平均逗留 0.5 分钟，纯排队 0.3 分钟。若到达率增到 4.5、服务率不变，利用率升至 0.9，平均逗留增至 2 分钟，纯排队 1.8 分钟。服务本身仍平均花费 0.2 分钟，额外时间来自排队。这说明平均服务能力略大于平均到达率，可能仍有较长延迟；对于有截止期的任务还需要尾部概率和调度分析，不能用平均等待代替实时保证。"
+            }
+          ],
+          "example": "稳定 M/M/1 到达率为每分钟 3 个、服务率为每分钟 5 个。求空系统概率、平均系统人数及平均排队人数。",
+          "examples": [
+            {
+              "prompt": "稳定 M/M/1 到达率为每分钟 3 个、服务率为每分钟 5 个。求空系统概率、平均系统人数及平均排队人数。",
+              "solution": "\\(\\rho=3/5\\)，故 \\(\\pi_0=1-3/5=2/5\\)。\\(L=(3/5)/(2/5)=1.5\\)，\\(L_q=1.5-0.6=0.9\\)。人数为时间平均，允许非整数。"
+            },
+            {
+              "prompt": "另一稳定 M/M/1 中 λ=4/min、μ=6/min。求平均逗留及纯排队时间，并验证 Little 定律。",
+              "solution": "\\(\\rho=2/3\\)，\\(W=1/(6-4)=1/2\\) 分钟，\\(W_q=1/2-1/6=1/3\\) 分钟。\\(L=\\lambda W=2\\)，\\(L_q=\\lambda W_q=4/3\\)，也等于 \\(L-\\rho=2-2/3\\)。"
+            }
+          ],
+          "mistake": "平均逗留时间 W 包含服务；ρ≥1 时不能继续使用稳定 M/M/1 的稳态均值；平均等待不是最坏等待。",
+          "diagram": "markov-queueing"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -3495,6 +3686,18 @@ window.ATLAS_FOCUS = {
     "process-ergodic-alternation": {
       "caption": "取交替过程 Y_n=Z(−1)^n 的实现 Z=+1：每两拍的正负值相抵。若 Z=−1，整个波形反向，结论相同；偶数长度平均为零，奇数长度平均仅为 Z/N。",
       "body": "<path d=\"M37 87H314M52 161V12\" stroke=\"#718aa5\" stroke-width=\"1.3\" fill=\"none\"/><text x=\"32\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px\">+1</text><text x=\"32\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">−1</text><text x=\"75\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"115\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"155\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"195\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">3</text><text x=\"235\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">4</text><text x=\"275\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">5</text><path d=\"M75 87V36\" stroke=\"#2d7bad\" stroke-width=\"2.8\"/><circle cx=\"75\" cy=\"36\" r=\"4.5\" fill=\"#2d7bad\"/><path d=\"M115 87V138\" stroke=\"#d28a43\" stroke-width=\"2.8\"/><circle cx=\"115\" cy=\"138\" r=\"4.5\" fill=\"#d28a43\"/><path d=\"M155 87V36\" stroke=\"#2d7bad\" stroke-width=\"2.8\"/><circle cx=\"155\" cy=\"36\" r=\"4.5\" fill=\"#2d7bad\"/><path d=\"M195 87V138\" stroke=\"#d28a43\" stroke-width=\"2.8\"/><circle cx=\"195\" cy=\"138\" r=\"4.5\" fill=\"#d28a43\"/><path d=\"M235 87V36\" stroke=\"#2d7bad\" stroke-width=\"2.8\"/><circle cx=\"235\" cy=\"36\" r=\"4.5\" fill=\"#2d7bad\"/><path d=\"M275 87V138\" stroke=\"#d28a43\" stroke-width=\"2.8\"/><circle cx=\"275\" cy=\"138\" r=\"4.5\" fill=\"#d28a43\"/>"
+    },
+    "markov-two-state": {
+      "caption": "图示两状态 Markov 链：自环为 0→0 的 0.8 及 1→1 的 0.6。跨状态转移从 0 到 1 为 0.2，反向为 0.4；每个状态的出边概率和为 1。",
+      "body": "<g fill=\"#e1edf7\" stroke=\"#7195b4\" stroke-width=\"1.7\"><circle cx=\"87\" cy=\"96\" r=\"30\"/><circle cx=\"243\" cy=\"96\" r=\"30\"/></g><g stroke=\"#547ba2\" stroke-width=\"1.8\" fill=\"none\"><path d=\"M66 74C18 8 130 8 108 74M106 63L108 74L97 69\"/><path d=\"M222 74C176 8 286 8 264 74M262 63L264 74L253 69\"/><path d=\"M117 84H213M203 78L213 84L203 90\"/><path d=\"M213 111H117M127 105L117 111L127 117\"/></g><text x=\"87\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px\">0.8</text><text x=\"243\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px\">0.6</text><text x=\"87\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"243\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"165\" y=\"76\" text-anchor=\"middle\" style=\"font-size:18px\">0.2</text><text x=\"165\" y=\"135\" text-anchor=\"middle\" style=\"font-size:18px\">0.4</text>"
+    },
+    "markov-birth-death": {
+      "caption": "三状态生灭链：从左到右的出生速率分别为 2、1，从右到左的死亡速率分别为 2、1（对应 μ₂、μ₁）。箭头标签的单位均为每分钟；并非转移概率。",
+      "body": "<g fill=\"#e1edf7\" stroke=\"#7195b4\" stroke-width=\"1.6\"><circle cx=\"47\" cy=\"86\" r=\"25\"/><circle cx=\"165\" cy=\"86\" r=\"25\"/><circle cx=\"283\" cy=\"86\" r=\"25\"/></g><g stroke=\"#407bac\" stroke-width=\"1.9\" fill=\"none\"><path d=\"M72 73H140M130 67L140 73L130 79\"/><path d=\"M190 73H258M248 67L258 73L248 79\"/></g><g stroke=\"#b37c3a\" stroke-width=\"1.9\" fill=\"none\"><path d=\"M140 99H72M82 93L72 99L82 105\"/><path d=\"M258 99H190M200 93L190 99L200 105\"/></g><text x=\"47\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"165\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"283\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"106\" y=\"59\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"224\" y=\"59\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"106\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"224\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">2</text>"
+    },
+    "markov-queueing": {
+      "caption": "单服务器 FCFS：到达流 λ 进入等待区，队首任务进入速率 μ 的服务器；图中三项等待、一项正服务，因此队列人数为 3、系统人数为 4。服务结束后任务离开系统。等待区容量在 M/M/1 理论模型中不设上限。",
+      "body": "<g stroke=\"#7296b6\" fill=\"#e6eff8\"><rect x=\"83\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/><rect x=\"123\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/><rect x=\"163\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/></g><rect x=\"226\" y=\"46\" width=\"72\" height=\"67\" rx=\"9\" fill=\"#dbede7\" stroke=\"#5b9383\" stroke-width=\"1.5\"/><g stroke=\"#547ba2\" stroke-width=\"1.9\" fill=\"none\"><path d=\"M8 80H83M72 74L83 80L72 86\"/><path d=\"M199 80H226M216 74L226 80L216 86\"/><path d=\"M298 80H322M312 74L322 80L312 86\"/><path d=\"M83 110V117H199V110\"/></g><text x=\"43\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">λ</text><text x=\"101\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">3</text><text x=\"141\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"181\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"262\" y=\"74\" text-anchor=\"middle\" style=\"font-size:18px\">服务</text><text x=\"262\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px\">μ</text><text x=\"141\" y=\"139\" text-anchor=\"middle\" style=\"font-size:18px\">等待区</text><text x=\"192\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">系统 4 项</text>"
     }
   }
 };
