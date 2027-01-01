@@ -29,7 +29,7 @@
 
 ## 本地阅读
 
-权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`release-focus-r24`](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r24)，已验证发布提交 [`4fe8f35099228e06d36d0ce600c3025c2e4200a2`](https://github.com/cccccrz/elettronica-open-atlas/commit/4fe8f35099228e06d36d0ce600c3025c2e4200a2)。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`release-focus-r25`](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r25)，已验证发布提交 [`c81be89fae747b5a46704b55f0171cb181fcc650`](https://github.com/cccccrz/elettronica-open-atlas/commit/c81be89fae747b5a46704b55f0171cb181fcc650)。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
 
 ## 参与贡献
 
