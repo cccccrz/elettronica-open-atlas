@@ -9,7 +9,7 @@ const el=(tag,cls="",content="")=>{
  const e=document.createElement(tag);if(cls)e.className=cls;if(content)e.textContent=content;return e;
 };
 const nodes=new Map(),canonical=new Map(),entries=new Map(),planned=new Map(),typed=new Map();
-const expanded=new Set();
+const expanded=new Set(),subtopicByKey=new Map();
 const seq=i=>String(i+1).padStart(2,"0");
 const labelOf=n=>n.number?n.number+" "+n.title:n.title;
 function register(n,raw){nodes.set(n.id,n);typed.set(raw.nodeKey,n);return n;}
@@ -30,6 +30,7 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
     if(topic.status==="existing"||pilotById.has(id)){
      if(!c||canonical.has(c.id))throw Error("Invalid canonical "+id);
      const entry={id:c.id,title:c.title,number,kind:"topic",parent:ch,alias:false,c,refs:topic.refsKey||[]};
+     if(pilotById.has(c.id))entry.subtopics=(c.sections||[]).map((part,i)=>{const number=part.number||entry.number+"."+seq(i),key=entry.id+":"+number,item={id:key,number,title:part.title,kind:"subtopic",parent:entry};subtopicByKey.set(key,item);return item;});
      canonical.set(c.id,entry);if(!entries.has(c.id))entries.set(c.id,[]);entries.get(c.id).push(entry);typed.set(topic.nodeKey,entry);return entry;
     }
     const entry={id,title:topic.title,number,kind:"planned",type:topic.kind,parent:ch,refs:topic.refsKey||[]};
@@ -50,7 +51,8 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
 if(canonical.size!==cards.length)throw Error("Canonical lesson coverage mismatch");
 const all=summarize({id:"all",title:"全部知识点",english:"All topics",kind:"all",children:roots});
 const topicNode=id=>canonical.get(id)||planned.get(id);
-let pendingTreeFocus=null;
+let pendingTreeFocus=null,currentSubtopic=null;
+const branchKeys=()=>[...nodes.keys(),...pilotById.keys()].filter(id=>nodes.has(id)||canonical.get(id)?.subtopics?.length);
 let scope=all,lastBrowseHash="",lastCard=null,currentTopic=null,search="",focusMain=false,sidebarCollapsed=false,currentChapter=null;
 const ancestors = n=>{let a=[];while(n){a.unshift(n);n=n.parent;}return a};
 const topicPath = c=>ancestors(canonical.get(c.id));
@@ -65,7 +67,8 @@ const topicMatches=(c,q)=>searchMatch([c.title,c.english,c.definition,c.formula,
 const nodeMatches=(n,q)=>searchMatch(ancestors(n).map(x=>x.title),q);
 function expandPath(n){for(const x of ancestors(n)){if(x.kind!=="topic"&&x.kind!=="planned"&&x.kind!=="all")expanded.add(x.id);}}
 const sectionHash=n=>"#chapter/"+n.parent.id+"/section/"+n.id;
-const targetFor=(n,cls)=>!n.alias&&(n.kind==="topic"||n.kind==="planned")&&(cls.includes("tree-topic")||cls.includes("chapter-section"))?sectionHash(n):nodeHash(n);
+const subtopicHash=n=>sectionHash(n.parent)+"/subtopic/"+n.number;
+const targetFor=(n,cls)=>n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==="topic"||n.kind==="planned")&&(cls.includes("tree-topic")||cls.includes("chapter-section"))?sectionHash(n):nodeHash(n);
 function navLink(n,cls=""){const a=el("a",cls,labelOf(n));a.href=targetFor(n,cls);a.dataset.nav=n.id;return a;}
 function setMobileOpen(open){
  $("sidebar").classList.toggle("mobile-open",open);$("nav-toggle").setAttribute("aria-expanded",String(open));$("nav-toggle").setAttribute("aria-label",open?"关闭目录":"打开目录");$("nav-toggle").title=open?"关闭目录":"打开目录";
@@ -78,8 +81,8 @@ function setSidebarCollapsed(closed){
  if(closed)$("show-sidebar").focus();else $("hide-sidebar").focus();
 }
 function updateTreeTools(){
- const allOpen=nodes.size>0&&[...nodes.keys()].every(id=>expanded.has(id));
- const allClosed=![...nodes.keys()].some(id=>expanded.has(id));
+ const keys=branchKeys(),allOpen=keys.length>0&&keys.every(id=>expanded.has(id));
+ const allClosed=!keys.some(id=>expanded.has(id));
  for(const [id,boundary] of [["expand-tree",allOpen],["collapse-tree",allClosed]]){
   const button=$(id);button.setAttribute("aria-disabled",String(boundary));
  }
@@ -96,7 +99,7 @@ function jump(hash,opts={}){
  if(location.hash===hash || (!location.hash&&hash==="#"))route();
  else location.hash=hash==="#"?"":hash;
 }
-function wireLink(a,n){a.addEventListener("click",ev=>{if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||ev.button!==0)return;ev.preventDefault();jump(targetFor(n,a.className),{card:n.kind==="topic"?n.id:null,clear:n.kind!=="topic"&&n.kind!=="planned"});});return a;}
+function wireLink(a,n){a.addEventListener("click",ev=>{if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||ev.button!==0)return;ev.preventDefault();jump(targetFor(n,a.className),{card:n.kind==="topic"?n.id:null,clear:n.kind!=="topic"&&n.kind!=="planned"&&n.kind!=="subtopic"});});return a;}
 function makeBranch(n,depth=0){
  const box=el("div","branch branch-"+n.kind),row=el("div","tree-row");
  box.dataset.depth=String(depth);row.style.setProperty("--depth",String(depth));
@@ -104,11 +107,12 @@ function makeBranch(n,depth=0){
  const open=expanded.has(n.id),toggle=el("button","tree-toggle tree-branch-button");toggle.type="button";toggle.dataset.nav=n.id;
  const icon=el("span","tree-chevron");icon.innerHTML=treeChevron(open);
  const title=el("span","tree-branch-label",labelOf(n));
- const count=el("span","tree-count"+(n.direct.size?"":" planned"),countText(n));count.title=countLong(n);
- toggle.append(icon,title,count);
+ toggle.append(icon,title);
+ if(n.kind==="topic"){const count=el("span","tree-count subtopic-count",String(n.subtopics.length));count.title="本节子主题 "+n.subtopics.length;toggle.append(count);}
+ else{const count=el("span","tree-count"+(n.direct.size?"":" planned"),countText(n));count.title=countLong(n);toggle.append(count);}
  toggle.setAttribute("aria-label",(open?"收起":"展开")+labelOf(n));toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-controls",children.id);
- const activePath=ancestors(currentTopic?topicNode(currentTopic):scope);
- if(!currentTopic&&scope.id===n.id)toggle.setAttribute("aria-current","page");else if(activePath.includes(n))toggle.classList.toggle("active-ancestor",true);
+ const activePath=ancestors(currentSubtopic|| (currentTopic?topicNode(currentTopic):scope));
+ if((!currentTopic&&scope.id===n.id)||(currentTopic===n.id&&!currentSubtopic))toggle.setAttribute("aria-current","page");else if(activePath.includes(n))toggle.classList.toggle("active-ancestor",true);
  children.hidden=!open;
  toggle.addEventListener("click",()=>{
   const next=!expanded.has(n.id);
@@ -118,7 +122,7 @@ function makeBranch(n,depth=0){
   icon.innerHTML=treeChevron(next);toggle.setAttribute("aria-expanded",String(next));toggle.setAttribute("aria-label",(next?"收起":"展开")+labelOf(n));
   updateTreeTools();
   // Expanding opens the matching chapter/subject; closing only affects the tree.
-  if(next){pendingTreeFocus=n.id;jump(nodeHash(n),{close:false,focus:false});}
+  if(next){pendingTreeFocus=n.id;jump(n.kind==="topic"?sectionHash(n):nodeHash(n),{close:false,focus:false});}
  });
  row.append(toggle);box.append(row,children);
  if(open)renderChildren(n,children,depth);
@@ -126,7 +130,9 @@ function makeBranch(n,depth=0){
 }
 function renderChildren(n,children,depth){
  children.replaceChildren();
- for(const child of n.children){
+ for(const child of (n.subtopics||n.children)){
+  if(child.kind==="subtopic"){const a=wireLink(navLink(child,"tree-subtopic"),child);a.style.setProperty("--depth",String(depth+1));if(currentSubtopic===child)a.setAttribute("aria-current","location");children.append(a);continue;}
+  if(child.subtopics?.length){children.append(makeBranch(child,depth+1));continue;}
   if(child.kind!=="topic"&&child.kind!=="planned"){children.append(makeBranch(child,depth+1));continue;}
   const leaf=wireLink(navLink(child,child.kind==="planned"?"tree-topic tree-planned-topic":"tree-topic"),child);
   leaf.style.setProperty("--depth",String(depth+1));
@@ -135,7 +141,7 @@ function renderChildren(n,children,depth){
   if(currentTopic===child.id){if(!child.alias)leaf.setAttribute("aria-current","page");else leaf.classList.toggle("related-current",true);}
   children.append(leaf);
  }
- if(!n.children.length)children.append(el("div","tree-planned","知识点待建设"));
+ if(!(n.subtopics||n.children).length)children.append(el("div","tree-planned","知识点待建设"));
 }
 function renderNav(){
  const nav=$("categories"),old=$("sidebar").scrollTop;
@@ -180,7 +186,7 @@ function makeScopeCard(n){
  return a;
 }
 function renderBrowse(){
- currentTopic=null;currentChapter=null;
+ currentTopic=null;currentChapter=null;currentSubtopic=null;
  $("browse").hidden=false;$("reader").hidden=true;$("reader").replaceChildren();
  const isHome=scope===all&&(!location.hash||location.hash==="#");
  $("home-hero").hidden=!isHome;
@@ -222,17 +228,39 @@ function renderBrowse(){
 
 }
 // MathML only: local KaTeX is the parser/serializer, native browser renders the math.
+function equation(tex,display=false,fallback=null){
+ const math=el("span",display?"math-display":"math-inline");
+ try{
+  if(!window.katex?.renderToString)throw Error("local renderer unavailable");
+  math.innerHTML=window.katex.renderToString(tex,{output:"mathml",displayMode:display,trust:false,strict:"error",throwOnError:true,maxExpand:100,maxSize:20}).replace(/<annotation encoding="application\/x-tex">[\s\S]*?<\/annotation>/g,"");
+ }catch(error){
+  math.classList.toggle("math-fallback",true);
+  // Plain text only; show the source locally so a reader can still inspect the formula.
+  math.textContent=(fallback||tex)+"［公式排版暂不可用］";
+  if(!window.ATLAS_MATH_DIAGNOSTICS)window.ATLAS_MATH_DIAGNOSTICS=[];
+  window.ATLAS_MATH_DIAGNOSTICS.push({message:String(error.message||error),source:tex});
+  console.warn("Local math rendering failed",String(error.message||error));
+ }
+ return math;
+}
+window.ATLAS_EQUATION=equation;
+function appendText(node,text){
+ let last=0;
+ for(const m of text.matchAll(/\*\*([^*\n]+)\*\*/g)){
+  if(m.index>last)node.append(el("span","",text.slice(last,m.index)));
+  node.append(el("strong","term-highlight",m[1]));last=m.index+m[0].length;
+ }
+ if(last<text.length)node.append(el("span","",text.slice(last)));
+}
 function mathText(tag,cls,text){
  const node=el(tag,cls);let last=0;
  const source=String(text||"");
  for(const m of source.matchAll(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)){
-  if(m.index>last)node.append(el("span","",source.slice(last,m.index)));
-  const display=m[2]!==undefined,tex=display?m[2]:m[1],math=el("span",display?"math-display":"math-inline");
-  // No trust mode, arbitrary HTML or external assets. Explicit aligned/cases for long equations.
-  math.innerHTML=window.katex.renderToString(tex,{output:"mathml",displayMode:display,trust:false,strict:"error",throwOnError:true,maxExpand:100,maxSize:20}).replace(/<annotation encoding="application\/x-tex">[\s\S]*?<\/annotation>/g,"");
-  node.append(math);last=m.index+m[0].length;
+  if(m.index>last)appendText(node,source.slice(last,m.index));
+  const display=m[2]!==undefined,tex=display?m[2]:m[1];
+  node.append(equation(tex,display));last=m.index+m[0].length;
  }
- if(last<source.length)node.append(el("span","",source.slice(last)));
+ if(last<source.length)appendText(node,source.slice(last));
  return node;
 }
 function excerpt(c){
@@ -241,6 +269,7 @@ function excerpt(c){
  const text=c.definition,limit=110;let end=Math.min(text.length,limit);
  const match=[...text.matchAll(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)].find(m=>m.index<end&&m.index+m[0].length>end);
  if(match)end=match.index;
+ const bold=[...text.matchAll(/\*\*([^*\n]+)\*\*/g)].find(m=>m.index<end&&m.index+m[0].length>end);if(bold)end=bold.index;
  return text.slice(0,end)+(end<text.length?"…":"");
 }
 function makeSection(title,body,cls=""){
@@ -252,7 +281,7 @@ function appendLessonCore(body,c,inline=false){
  else if(inline)body.append(el("p","subsection-definition",c.definition));else body.append(makeSection("定义与直觉",c.definition));
  const d=makeFigure(c.diagram);if(d)body.append(d);
  const formula=el("section","formula-block");formula.append(el(inline?"h3":"h2","","核心公式与条件"),isPilot?mathText("div","formula math-formula",c.formula):el("div","formula",c.formula));body.append(formula);
- if(isPilot){for(const [i,s] of (c.sections||[]).entries()){const sec=el("section","pilot-explanation"),number=s.number||(c.number?c.number+"."+String(i+1).padStart(2,"0"):"");if(number)sec.id="subtopic-"+c.id+"-"+number.replaceAll(".","-");const h=el("h3","pilot-subtopic-title");if(number)h.append(el("span","subtopic-number",number));h.append(el("span","",s.title));sec.append(h,mathText("p","",s.body));body.append(sec);}}
+ if(isPilot){for(const [i,s] of (c.sections||[]).entries()){const sec=el("section","pilot-explanation"),number=s.number||(c.number?c.number+"."+String(i+1).padStart(2,"0"):"");if(number){sec.id="subtopic-"+c.id+"-"+number.replaceAll(".","-");sec.dataset.subtopic=c.id+":"+number;sec.setAttribute("tabindex","-1");}const h=el("h3","pilot-subtopic-title");if(number)h.append(el("span","subtopic-number",number));h.append(el("span","",s.title));sec.append(h,mathText("p","",s.body));body.append(sec);}}
  if(pilotById.has(c.id)){const examples=el("section","example pilot-examples");examples.append(el("h3","","算例与应用"));for(const row of c.examples||[]){examples.append(mathText("p","example-prompt",row.prompt));const answer=el("details","chapter-example");answer.append(el("summary","","展开题解"),mathText("p","",row.solution));examples.append(answer);}body.append(examples);}
  else if(inline){const ex=el("details","example chapter-example");ex.append(el("summary","","算例与应用 · 展开讲解"),el("p","",c.example));body.append(ex);}
  else body.append(makeSection("算例与应用",c.example,"example"));
@@ -262,7 +291,7 @@ function appendLessonCore(body,c,inline=false){
  else body.append(makeSection("容易混淆的点",c.mistake,"mistake"));
 }
 function showLesson(id){
- currentChapter=null;const c=byId.get(id);if(!c){jump("#");return;}
+ currentChapter=null;currentSubtopic=null;const c=byId.get(id);if(!c){jump("#");return;}
  currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(canonical.get(id));renderNav();
  $("browse").hidden=true;
  const reader=$("reader");reader.hidden=false;reader.replaceChildren();
@@ -289,17 +318,17 @@ function showLesson(id){
  shell.append(header,body);reader.append(crumb,shell);document.title=c.title+" · Elettronica";
  window.scrollTo(0,0);reader.focus({preventScroll:true});focusMain=false;
 }
-function focusChapterSection(section,keepTreeFocus=false){
- const reader=$("reader"),old=reader.querySelector(".subsection-current");if(old)old.classList.toggle("subsection-current",false);
- if(section){const selected=reader.querySelector('[data-topic="'+section.id+'"]');if(selected){selected.classList.toggle("subsection-current",true);selected.focus({preventScroll:true});selected.scrollIntoView({block:"start"});}}
+function focusChapterSection(section,keepTreeFocus=false,part=null){
+ const reader=$("reader"),old=reader.querySelector(".subsection-current"),oldPart=reader.querySelector(".subtopic-current");if(old)old.classList.toggle("subsection-current",false);if(oldPart)oldPart.classList.toggle("subtopic-current",false);
+ if(section){const selected=reader.querySelector('[data-topic="'+section.id+'"]');if(selected){selected.classList.toggle("subsection-current",true);const target=part?reader.querySelector('[data-subtopic="'+part.id+'"]')||selected:selected;if(part)target.classList.toggle("subtopic-current",true);if(!keepTreeFocus)target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}
  else{window.scrollTo(0,0);if(!keepTreeFocus)reader.focus({preventScroll:true});}
  focusMain=false;
 }
-function showChapter(ch,section=null){
+function showChapter(ch,section=null,part=null){
  const keepTreeFocus=!!pendingTreeFocus;
- currentChapter=ch.id;currentTopic=section?.id||null;
+ currentChapter=ch.id;currentTopic=section?.id||null;currentSubtopic=part;
  document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");
- expandPath(section||ch);renderNav();$("browse").hidden=true;
+ expandPath(section||ch);if(part)expanded.add(section.id);renderNav();$("browse").hidden=true;
  const reader=$("reader");reader.hidden=false;reader.replaceChildren();
  const path=ancestors(ch),crumb=el("div","reader-crumb");
  const back=el("button","","← 返回二级方向");back.type="button";back.onclick=()=>jump(nodeHash(ch.parent));crumb.append(back);
@@ -329,10 +358,10 @@ function showChapter(ch,section=null){
  if(prev){const a=wireLink(navLink(prev,"previous-chapter"),prev);a.textContent="← 上一章 · "+labelOf(prev);paging.append(a);}else paging.append(el("span","","已是第一章"));
  if(next){const a=wireLink(navLink(next,"next-chapter"),next);a.textContent="下一章 · "+labelOf(next)+" →";paging.append(a);}else paging.append(el("span","","已是最后一章"));body.append(paging);
  shell.append(header,body);reader.append(crumb,shell);document.title=labelOf(ch)+" · "+ch.parent.title+" · Elettronica";
- focusChapterSection(section,keepTreeFocus);
+ focusChapterSection(section,keepTreeFocus,part);
 }
 function showPlanned(id){
- currentChapter=null;const t=planned.get(id);if(!t){jump("#");return;}
+ currentChapter=null;currentSubtopic=null;const t=planned.get(id);if(!t){jump("#");return;}
  currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(t);renderNav();
  $("browse").hidden=true;const reader=$("reader");reader.hidden=false;reader.replaceChildren();
  const path=ancestors(t),crumb=el("div","reader-crumb"),back=el("button","","← 返回章节");back.type="button";back.onclick=()=>jump(nodeHash(t.parent));crumb.append(back);
@@ -348,14 +377,14 @@ function showPlanned(id){
 function route(){
  const hash=location.hash;
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id))showPlanned(id);else showLesson(id);return;}
- const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+))?$/);
+ const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
  const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
- expandPath(scope);lastBrowseHash=scope===all?(hash==="#overview"?"#overview":"#"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&section.parent!==scope)section=null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;expandPath(section||scope);renderNav();focusChapterSection(section,keepTreeFocus);}else showChapter(scope,section);return;}renderBrowse();
+ expandPath(scope);lastBrowseHash=scope===all?(hash==="#overview"?"#overview":"#"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}renderBrowse();
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }
 $("nav-toggle").addEventListener("click",()=>setMobileOpen($("nav-toggle").getAttribute("aria-expanded")!=="true"));
-$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;for(const id of nodes.keys())expanded.add(id);renderNav();$("expand-tree").focus();});
+$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;for(const id of branchKeys())expanded.add(id);renderNav();$("expand-tree").focus();});
 $("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;expanded.clear();renderNav();$("collapse-tree").focus();});
 $("hide-sidebar").addEventListener("click",()=>setSidebarCollapsed(true));
 $("show-sidebar").addEventListener("click",()=>setSidebarCollapsed(false));
