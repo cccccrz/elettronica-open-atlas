@@ -1289,6 +1289,176 @@ window.ATLAS_FOCUS = {
           "diagram": ""
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "programming-abstraction",
+      "chapterTitle": "程序抽象与语言范式",
+      "intro": "程序不仅要能正确执行，还应该在接口、实现与资源生命周期之间保持清晰边界。本章从数据的行为约定出发，理解对象化与函数式表达，并用两个小程序来检验契约、数据变换和明确的资源释放。",
+      "lessons": [
+        {
+          "id": "programming-abstraction-adt",
+          "title": "抽象数据类型与接口",
+          "english": "Abstract data types and interfaces",
+          "number": "02.01",
+          "definition": "**抽象数据类型**（Abstract data type, ADT）用可观察的值、合法操作和操作行为来描述一类数据，而不指定内部存储结构。**接口**（Interface）约定使用者如何调用这些操作、传入什么参数以及如何理解结果或错误。实现可以调整，只要仍满足同一个接口契约。",
+          "formula": "以栈（Stack）为例，栈内序列为 \\(S=(s_1,\\ldots,s_n)\\)，末端是栈顶。push(x) 后 \\(S\\) 变为 \\((s_1,\\ldots,s_n,x)\\)；在满足非空前提时，pop() 返回栈顶 \\(x\\)，并恢复原栈 \\(S\\)。空栈 pop 的行为须由接口明确，例如抛出 IndexError。",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "什么叫表示与行为分离",
+              "body": "抽象栈的核心行为是后进先出（Last In, First Out, LIFO）：后压入的元素先被取出。内部可由动态数组、链式结构或其他容器实现，使用者只依赖 push、pop、判空等必要操作。接口还包含操作前置条件、后置条件和有效表示约束；例如不能通过对空栈取顶来获得有效元素。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "接口的约定比名字更重要",
+              "body": "两个对象即便都提供 pop，也未必实现相同接口：队列可能先进先出。契约应说明返回类型或语义、异常及是否修改状态。若应用仅使用栈的约定，更换实现可以不改变调用逻辑；但具体性能、容量限制和线程安全性可能不同，若这些属于使用条件，也必须写入契约。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "用小范围测试检查契约",
+              "body": "对于空栈、单项、多个元素与非法操作分别测试；应验证实际返回值、栈内状态和错误行为，而不仅是方法存在。内部表示可演进，测试以对外行为为主。例如向空栈压入 A、B 后，应先返回 B，再返回 A，随后判空为真。Python 的抽象基类（Abstract Base Class, ABC）或类型协议（Protocol）可表达接口；对象也可通过符合约定的方法支持该接口，不要求所有实现继承同一基类。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某对象有 push 和 pop 两个方法。依次压入 A、B 后，先返回 A，再返回 B。它是否符合约定后进先出的栈接口？若包装另一种内部结构但仍返回 B、A，又如何？",
+              "solution": "先返回 A 的对象不符合栈的 LIFO 契约；它更像队列。同一方法名并不足以证明接口一致。内部结构改变而可观察结果仍依次为 B、A，且其余契约不变，则可作为该栈接口的另一实现。"
+            }
+          ],
+          "example": "某对象有 push 和 pop 两个方法。依次压入 A、B 后，先返回 A，再返回 B。它是否符合约定后进先出的栈接口？若包装另一种内部结构但仍返回 B、A，又如何？",
+          "mistake": "ADT 不等于某一种容器实现，也不等于一个类声明。接口名相同不表示行为相同；不能只检查方法存在就断言满足契约。",
+          "diagram": "program-abstraction-stack"
+        },
+        {
+          "id": "programming-abstraction-oop",
+          "title": "封装、继承与多态",
+          "english": "Encapsulation, inheritance and polymorphism",
+          "number": "02.02",
+          "definition": "**封装**（Encapsulation）将对象状态和操作组织在一起，并通过受控接口维护内部约束。**继承**（Inheritance）使派生类继承或扩展已有类的属性与方法。**多态**（Polymorphism）则使同一调用逻辑可以处理满足同一行为约定的不同对象，在运行时根据对象提供的实现执行相应操作。",
+          "formula": "使用同一抽象接口的调用函数可写成 \\(F(x)=x.\\mathrm{operation}()\\)。实际方法由对象行为决定；这不意味着所有对象具有相同内部实现或性能。",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "用封装维护状态约束",
+              "body": "假设传感器对象记录量程。通过构造和设置方法验证范围，可防止用户直接写入非法状态。Python 的前导下划线惯例表示非公开实现细节；在类定义中，以至少两个下划线开头、且末尾至多一个下划线的私有标识符（例如 __value），通常会触发名称改写（Name mangling）；__init__ 两端均有双下划线，不满足这一规则。名称改写，主要防止派生类意外命名冲突，并非硬件权限或绝对隐私保护。封装的关键是约定调用入口并维护约束。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "继承从关系和行为出发",
+              "body": "继承可复用基类行为，并允许派生类覆盖（Override）方法。采用“是一种”关系时，派生类应仍符合使用者依赖的行为约定，例如不能以同一方法名偷偷改变返回语义。若对象只是持有并使用另一对象（“具有”关系），组合（Composition）往往更自然，也避免把内部依赖写成不恰当的类型关系。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "多态不必依赖共同父类",
+              "body": "Python 常根据对象实际支持的操作使用它（Duck typing）：只要两个对象均符合约定的 push、pop 等行为，调用代码就能同时处理它们，即使没有共同的显式用户定义基类。多态关注统一调用方式与不同实现，继承关注类之间的结构复用关系。可以通过抽象接口与测试使行为约定清楚，而不是仅从类型名做判断。章末两个栈实现将演示这一点。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两个不相关类均提供 area()，且都返回几何面积。函数 total_area(objects) 依次调用各对象的 area() 并求和。这体现了哪种性质？如果其中一个 area() 改为返回周长，调用还能否正确？",
+              "solution": "在共享面积行为契约时，同一调用适用于不同对象，是多态；两类不需要通过继承产生关系。返回周长即破坏契约，即便方法名仍相同，求和结果也不再代表总面积。"
+            }
+          ],
+          "example": "两个不相关类均提供 area()，且都返回几何面积。函数 total_area(objects) 依次调用各对象的 area() 并求和。这体现了哪种性质？如果其中一个 area() 改为返回周长，调用还能否正确？",
+          "mistake": "继承既不自动保证正确多态，也不是多态必要条件。封装和命名约定不能被理解为阻止任何人访问属性的安全机制。",
+          "diagram": ""
+        },
+        {
+          "id": "programming-abstraction-functional",
+          "title": "不可变数据与高阶函数",
+          "english": "Immutable data and higher-order functions",
+          "number": "02.03",
+          "definition": "**不可变数据**（Immutable data）表示对象创建后其自身的值或组成引用不能原地改变；如 Python 的整数、字符串和元组。**高阶函数**（Higher-order function）接收函数作为参数或返回函数。**纯函数**（Pure function）在相同输入下有相同输出且没有可观察副作用，但高阶函数不一定是纯函数。",
+          "formula": "给定序列 \\(X=(x_1,\\ldots,x_n)\\) 与变换函数 \\(f\\)，映射得到 \\[Y=(f(x_1),\\ldots,f(x_n))\\]筛选则保留满足谓词 \\(p(x)\\) 的项并维持迭代顺序；是否有副作用取决于实际数据与函数实现。",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "从共享引用理解修改与重新绑定",
+              "body": "Python 名称绑定到对象，两个名称可引用同一对象，称为别名（Aliasing）。例如 a=[1]，b=a，b.append(2) 修改双方指向的列表，因此 a 也观察到变化；若随后 b=[3]，只是 b 重新绑定，不改变 a 原来的列表。元组的元素引用不可被重新赋值，但若其元素本身为可变列表，列表内部仍可变；浅拷贝也可能共享内层对象。更完整的引用模型见程序设计基础章节。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "变换、筛选与惰性迭代",
+              "body": "map(f, xs) 将 f 应用于迭代中的元素，filter(p, xs) 保留谓词为真的元素；在 Python 3 中两者返回迭代器（Iterator），消费时才逐项计算。可以用 tuple 或 list 物化结果，一次迭代器消费完后通常不能直接再从头读取。创建独立结果不等于函数一定纯粹：如果回调记录日志、修改输入对象或读取可变外部状态，仍可能有副作用。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "可变默认参数与局部构造",
+              "body": "Python 的默认参数表达式在函数定义执行时计算一次，而不是每次调用时重新计算。若 def collect(x, items=[]) 中直接 append，多个省略 items 的调用将共享同一个默认列表。如果需要每次默认一个新列表，可用 items=None，再在函数体内检查并创建；若 None 本身是合法输入，可采用单独的哨兵对象。对调用者主动传入的可变对象，应说明是原地修改还是返回独立结果。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对序列 \\(X=(1,2,3,4)\\) 先筛选偶数，再把保留的数平方。求结果。若使用 tuple(map(f, filter(p, X)))，当 f 与 p 均为无副作用的算术函数时，X 是否被修改？",
+              "solution": "筛选得 \\((2,4)\\)，平方得 \\((4,16)\\)。原 X 是整数元组，算术回调不修改它；tuple 将惰性迭代器消费并物化为新结果。"
+            }
+          ],
+          "example": "对序列 \\(X=(1,2,3,4)\\) 先筛选偶数，再把保留的数平方。求结果。若使用 tuple(map(f, filter(p, X)))，当 f 与 p 均为无副作用的算术函数时，X 是否被修改？",
+          "mistake": "不可变容器不保证其中引用的所有对象都不可变；高阶函数不一定纯。默认参数不是每次调用都重新构造，不要用可变默认列表表示每次独立输入。",
+          "diagram": ""
+        },
+        {
+          "id": "programming-abstraction-memory",
+          "title": "对象生命周期与资源管理",
+          "english": "Object lifetimes and resource management",
+          "number": "02.04",
+          "definition": "**对象生命周期**（Object lifetime）描述对象从创建、可访问到不再可访问的过程。**垃圾回收**（Garbage collection, GC）是一类自动管理不可达对象内存的方法。文件、网络连接、锁等还具有外部资源生命周期；即使语言自动管理对象内存，程序仍应明确谁负责释放外部资源。",
+          "formula": "如果资源由当前操作负责创建并独占，则应把释放安排在成功获取后的所有正常和异常退出路径上。Python 中 with 使用**上下文管理器**（Context manager）的进入与退出协议表达这一约定。",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "名称消失不等于对象立刻销毁",
+              "body": "del x 删除名称 x 的绑定；若另一个名称 y 仍引用该对象，对象仍可能被访问。Python 的语言语义不保证不可达对象立即回收。CPython 当前通常采用引用计数配合循环垃圾检测（实现细节），但循环引用、调试环境或其他实现会改变回收时机；不能把资源关闭建立在对象立即析构的假设上。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "外部资源与明确的所有权",
+              "body": "调用者传入已打开文件时，通常由调用者继续负责关闭；函数若自己打开某资源，则应在规定边界关闭，除非明确转移所有权。关闭文件释放的系统资源与 Python 对象内存回收是两件不同的事。例如一个已关闭文件对象仍然可能被引用，但底层文件已不可继续按原方式读取或写入。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "上下文管理器和异常路径",
+              "body": "with EXPRESSION as resource 进入上下文，执行 __enter__ 获取或准备资源，再执行代码块；若进入成功，无论代码块正常结束还是抛出普通异常（以及 return、break 等退出），都会按语言规则调用 __exit__（退出时的异常信息可传入）。某些管理器可以抑制异常；文件上下文通常负责关闭文件。若进入本身失败、程序被强制终止或硬件故障，不应声称清理必然发生。可用 try/finally 表达相同的显式清理意图。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "函数 f 接受调用者已经打开的文件对象，读取一行后返回。函数 g 自己通过 with open(...) 打开文件，读取时发生异常。如果接口没有特别转移所有权，谁负责关闭两者资源？",
+              "solution": "f 使用借入的文件对象，调用者仍负责关闭，除非接口明确规定其他做法。g 自己获取文件并由上下文管理器管理；进入成功且发生普通异常时，退出协议仍会关闭文件。垃圾回收不应替代这些所有权约定。"
+            }
+          ],
+          "example": "函数 f 接受调用者已经打开的文件对象，读取一行后返回。函数 g 自己通过 with open(...) 打开文件，读取时发生异常。如果接口没有特别转移所有权，谁负责关闭两者资源？",
+          "mistake": "del 名称不保证文件关闭或对象立即回收；CPython 的引用计数不等于所有 Python 实现的语言保证。上下文管理器的资源清理约束依赖正确实现和正常语言退出语义。",
+          "diagram": "program-abstraction-resource"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：同一栈接口的两个实现",
+          "language": "python",
+          "intro": "两个独立的类分别以 list 与 deque 为内部容器，但遵守相同的 LIFO 操作约定。调用函数无需知道内部容器类型。",
+          "code": "from collections import deque\n\n\nclass ListStack:\n    def __init__(self):\n        self._data = []\n\n    def push(self, x):\n        self._data.append(x)\n\n    def pop(self):\n        return self._data.pop()\n\n\nclass DequeStack:\n    def __init__(self):\n        self._data = deque()\n\n    def push(self, x):\n        self._data.append(x)\n\n    def pop(self):\n        return self._data.pop()\n\n\ndef check_stack(stack):\n    # 调用者只使用栈接口，不关心内部容器。\n    stack.push(\"A\")\n    stack.push(\"B\")\n    return stack.pop(), stack.pop()\n\n\nprint(check_stack(ListStack()))\nprint(check_stack(DequeStack()))\n",
+          "explanation": [
+            "两个栈在初始化时分别建立自己的容器；下划线名称提示内部细节。",
+            "push 与 pop 使用容器实现细节，但 check_stack 只依赖抽象操作，因此同一函数适用于两个对象，体现多态。未定义共同用户基类并不妨碍一致行为。",
+            "两者在连续取出时均先得 B 再得 A；两者空栈 pop() 都会抛出 IndexError。演示只实现 push、pop 这两个操作及空栈异常，未实现完整栈接口中的判空等功能；容量、性能或并发保证需另行约定。"
+          ],
+          "output": "('B', 'A')\n('B', 'A')\n"
+        },
+        {
+          "title": "编程示例：独立默认参数、函数变换与资源退出",
+          "language": "python",
+          "intro": "用内存中的文本流模拟输入资源，不读取任何真实文件。先检查默认列表独立，再执行筛选、映射和不可变结果构造，并检查上下文退出时是否关闭流。",
+          "code": "from io import StringIO\n\n\ndef collect(value, items=None):\n    # 每次省略 items 都创建新列表。\n    if items is None:\n        items = []\n    items.append(value)\n    return items\n\n\ndef even_squares(source):\n    # 读取借来的流，但不替调用者关闭。\n    values = map(int, source.read().split())\n    evens = filter(lambda x: x % 2 == 0, values)\n    return tuple(map(lambda x: x * x, evens))\n\n\nprint(collect(1), collect(2))\nwith StringIO(\"1 2 3 4\") as source:\n    result = even_squares(source)\n    print(result)\n    print(\"Inside closed:\", source.closed)\n\nprint(\"Outside closed:\", source.closed)\n",
+          "explanation": [
+            "collect 用 None 作默认标记，函数每次省略参数时新建列表；若明确传入列表，本例会修改调用者的列表，属于契约的一部分。",
+            "even_squares 中 map、filter 延迟计算，tuple 消费迭代器并物化整数元组，得到 (4,16)。读取 source 本身推进流位置，所以整个 even_squares 并非纯函数；变换和筛选的算术回调没有副作用。",
+            "even_squares 接受借来的流，不替调用者关闭。with 创建并管理 StringIO，上下文内可以访问，正常退出后 source 名称仍绑定到已关闭流对象。真实文件也可按需要由上下文管理器管理。"
+          ],
+          "output": "[1] [2]\n(4, 16)\nInside closed: False\nOutside closed: True\n"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -1371,6 +1541,14 @@ window.ATLAS_FOCUS = {
     "prediction-wiener-time": {
       "caption": "非因果估计可离线利用未来观测；因果实时估计只能使用当前和过去。未来时刻被交叉标记为不可用。",
       "body": "<path d=\"M29 66L301 66\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M29 121L301 121\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"56\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−2</text><circle cx=\"56\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"56\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"117\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−1</text><circle cx=\"117\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"117\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"178\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n</text><circle cx=\"178\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"178\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"239\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n+1</text><circle cx=\"239\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"239\" cy=\"121\" r=\"4\" fill=\"#dc7622\"/><text x=\"165\" y=\"30\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">两类估计可使用哪些观测时刻？</text><text x=\"165\" y=\"53\" text-anchor=\"middle\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">非因果：可使用未来（绿）</text><text x=\"165\" y=\"108\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">因果：未来不可用（橙）</text><path d=\"M232 114L246 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/><path d=\"M246 114L232 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/>"
+    },
+    "program-abstraction-stack": {
+      "caption": "栈接口定义后进先出；不同内部容器可以实现同样的操作行为。",
+      "body": "<defs><marker id=\"adt-stack-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"8\" y=\"15\" width=\"104\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"60.0\" y=\"36.5\" text-anchor=\"middle\" font-size=\"13\">调用者</text><rect x=\"218\" y=\"15\" width=\"104\" height=\"35\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"270.0\" y=\"36.5\" text-anchor=\"middle\" font-size=\"13\">栈接口</text><path class=\"axis\" d=\"M112 32L218 32\" marker-end=\"url(#adt-stack-arr)\"/><text x=\"165\" y=\"24\" text-anchor=\"middle\" font-size=\"12\">push / pop</text><rect x=\"50\" y=\"84\" width=\"108\" height=\"32\" rx=\"7\" fill=\"#f7ddb7\" stroke=\"#8ba6bf\"/><text x=\"104.0\" y=\"104.0\" text-anchor=\"middle\" font-size=\"13\">栈顶 B</text><rect x=\"50\" y=\"116\" width=\"108\" height=\"32\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"104.0\" y=\"136.0\" text-anchor=\"middle\" font-size=\"13\">A</text><path class=\"axis\" d=\"M270 50L270 83\" marker-end=\"url(#adt-stack-arr)\"/><rect x=\"212\" y=\"84\" width=\"108\" height=\"32\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"266.0\" y=\"104.0\" text-anchor=\"middle\" font-size=\"13\">内部容器</text><text x=\"266\" y=\"139\" text-anchor=\"middle\" font-size=\"12\">list / deque</text><path class=\"axis\" d=\"M158 100L212 100\" marker-end=\"url(#adt-stack-arr)\"/><text x=\"101\" y=\"167\" text-anchor=\"middle\" font-size=\"13\">先取 B，再取 A</text>"
+    },
+    "program-abstraction-resource": {
+      "caption": "上下文进入成功后，正常或普通异常退出会调用清理协议；已关闭的资源对象仍可能有名称引用。",
+      "body": "<defs><marker id=\"resource-life-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"24\" width=\"90\" height=\"45\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"55.0\" y=\"50.5\" text-anchor=\"middle\" font-size=\"13\">创建资源</text><rect x=\"120\" y=\"24\" width=\"90\" height=\"45\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"50.5\" text-anchor=\"middle\" font-size=\"13\">使用资源</text><rect x=\"230\" y=\"24\" width=\"90\" height=\"45\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"275.0\" y=\"50.5\" text-anchor=\"middle\" font-size=\"13\">退出清理</text><path class=\"axis\" d=\"M100 46L120 46\" marker-end=\"url(#resource-life-arr)\"/><path class=\"axis\" d=\"M210 46L230 46\" marker-end=\"url(#resource-life-arr)\"/><text x=\"165\" y=\"90\" text-anchor=\"middle\" font-size=\"13\">正常返回 / 普通异常</text><path class=\"axis\" d=\"M275 69L275 116\" marker-end=\"url(#resource-life-arr)\"/><rect x=\"188\" y=\"117\" width=\"132\" height=\"40\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"254.0\" y=\"141.0\" text-anchor=\"middle\" font-size=\"13\">资源已关闭</text><rect x=\"10\" y=\"117\" width=\"152\" height=\"40\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"86.0\" y=\"141.0\" text-anchor=\"middle\" font-size=\"13\">对象仍可被引用</text><text x=\"165\" y=\"169\" text-anchor=\"middle\" font-size=\"11\">资源状态与对象可达性不是一回事</text>"
     }
   }
 };
