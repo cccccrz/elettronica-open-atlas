@@ -63,7 +63,7 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
 if(canonical.size!==cards.length)throw Error("Canonical lesson coverage mismatch");
 const all=summarize({id:"all",title:"全部知识点",english:"All topics",kind:"all",children:roots});
 const topicNode=id=>canonical.get(id)||planned.get(id);
-let pendingTreeFocus=null,currentSubtopic=null;
+let pendingTreeFocus=null,currentSubtopic=null,pendingPortalReveal=null;
 const visible=n=>devMode||n.kind==="subtopic"||n.kind==="topic"||(n.kind!=="planned"&&n.ids?.size>0);
 const visibleChildren=n=>(n.subtopics||n.children||[]).filter(visible);
 const branchKeys=()=>[...nodes.keys(),...pilotById.keys()].filter(id=>nodes.has(id)?visible(nodes.get(id)):canonical.get(id)?.subtopics?.length);
@@ -86,13 +86,14 @@ const targetFor=(n,cls)=>n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==
 function navLink(n,cls=""){const a=el("a",cls,labelOf(n));a.href=targetFor(n,cls);a.dataset.nav=n.id;return a;}
 function setMobileOpen(open){
  $("sidebar").classList.toggle("mobile-open",open);$("nav-toggle").setAttribute("aria-expanded",String(open));$("nav-toggle").setAttribute("aria-label",open?"关闭目录":"打开目录");$("nav-toggle").title=open?"关闭目录":"打开目录";
+ if(open)revealPortalDomain();
 }
 function setSidebarCollapsed(closed){
  sidebarCollapsed=closed;
  $("layout").classList.toggle("sidebar-collapsed",closed);
  $("show-sidebar").setAttribute("aria-expanded",String(!closed));
  $("hide-sidebar").setAttribute("aria-expanded",String(!closed));
- if(closed)$("show-sidebar").focus();else $("hide-sidebar").focus();
+ if(closed)$("show-sidebar").focus();else {$("hide-sidebar").focus();revealPortalDomain();}
 }
 function updateTreeTools(){
  const keys=branchKeys(),allOpen=keys.length>0&&keys.every(id=>expanded.has(id));
@@ -157,11 +158,21 @@ function renderChildren(n,children,depth){
  }
  if(devMode&&!visibleChildren(n).length)children.append(el("div","tree-planned","知识点待建设"));
 }
+// Only a transition out of the landing portal requests tree positioning.
+// Defer while the mobile drawer or collapsed desktop sidebar is hidden.
+function revealPortalDomain(){
+ if(!pendingPortalReveal||scope.id!==pendingPortalReveal||currentTopic)return;
+ const scroller=$("tree-scroll"),row=$("categories").querySelector('[data-nav="'+pendingPortalReveal+'"]');
+ if(!row||!scroller.clientHeight||!scroller.getClientRects().length)return;
+ const view=scroller.getBoundingClientRect(),item=row.getBoundingClientRect();
+ if(item.top<view.top+4||item.bottom>view.bottom-4)scroller.scrollTop+=(item.top+item.height/2)-(view.top+scroller.clientHeight/2);
+ pendingPortalReveal=null;
+}
 function renderNav(){
  const nav=$("categories"),scroller=$("tree-scroll"),old=scroller.scrollTop;
  const a=wireLink(navLink(all,"all-link"),all);if(devMode)a.append(el("span","tree-count",cards.length+"/"+(cards.length+planned.size)));
  if(!currentTopic&&scope.id==="all")a.setAttribute("aria-current","page");
- nav.replaceChildren(a,...roots.filter(visible).map(x=>makeBranch(x)));scroller.scrollTop=old;updateTreeTools();
+ nav.replaceChildren(a,...roots.filter(visible).map(x=>makeBranch(x)));scroller.scrollTop=old;updateTreeTools();revealPortalDomain();
  if(pendingTreeFocus){const button=nav.querySelector('[data-nav="'+pendingTreeFocus+'"]');pendingTreeFocus=null;if(button)button.focus({preventScroll:true});}
 }
 const diagrams = {
@@ -214,7 +225,7 @@ const portalDomainVisuals={
 const svgNS="http://www.w3.org/2000/svg";
 function portalSvg(tag,attrs={},label=""){const node=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(label)node.textContent=label;return node;}
 function showPortal(){
- scope=all;currentTopic=null;currentChapter=null;currentSubtopic=null;lastBrowseHash="#overview";
+ pendingPortalReveal=null;scope=all;currentTopic=null;currentChapter=null;currentSubtopic=null;lastBrowseHash="#overview";
  $("portal").hidden=false;$("layout").classList.add("portal-active");$("browse").hidden=true;$("reader").hidden=true;$("reader").replaceChildren();
  $("portal-query").value="";document.querySelector(".brand").setAttribute("aria-current","page");document.querySelector(".home-link").setAttribute("aria-current","false");
  document.title="电子工程知识图谱 · Elettronica";setMobileOpen(false);setHeroPlaying(false);window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
@@ -455,10 +466,14 @@ function showPlanned(id){
 function route(){
  const hash=location.hash;
  if(!hash||hash==="#"){showPortal();return;}
+ const fromPortal=$("layout").classList.contains("portal-active");
  $("portal").hidden=true;$("layout").classList.remove("portal-active");
+ if(!hash.startsWith("#domain/"))pendingPortalReveal=null;
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id)){if(devMode)showPlanned(id);else jump("#overview");}else showLesson(id);return;}
  const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
  const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);if(n&&!visible(n)&&n.kind!=="domain"){jump("#overview");return;}scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
+ if(fromPortal&&scope.kind==="domain")pendingPortalReveal=scope.id;
+ else if(pendingPortalReveal!==scope.id)pendingPortalReveal=null;
  expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
