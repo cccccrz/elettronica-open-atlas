@@ -386,6 +386,120 @@ window.ATLAS_FOCUS = {
           "example": "某电路板含主路 \\(V_1\\) 与辅路 \\(V_2\\) 两路稳压电源。单次上电自检中，两路均可能上报状态码 P（正常）、W（告警）或 F（故障），模型允许两路状态的全部 \\(9\\) 种有序对组合 \\((s_1, s_2)\\)，其中 \\(s_1, s_2 \\in \\{P, W, F\\}\\)，并取事件族 \\(\\mathcal{F} = 2^\\Omega\\)。定义三个事件：\\(A\\) 表示至少一路出现故障，\\(B\\) 表示主路处于非正常状态，\\(C\\) 表示两路均正常。试写出 \\(\\Omega\\)、\\(A\\)、\\(B\\) 与 \\(C\\)，求 \\(A \\cap B\\)、\\(A \\cup B\\)、\\((A \\cup B)^c\\) 与 \\(A \\setminus B\\)；验证德摩根律 \\((A \\cup B)^c = A^c \\cap B^c\\)；判断 \\(A\\) 与 \\(B\\)、\\(C\\) 与 \\(A\\) 是否互斥，并说明 \\(C\\) 与 \\((A \\cup B)^c\\) 的包含关系。",
           "mistake": "不要混淆样本点 \\(\\omega\\)（集合元素）与基本事件 \\(\\{\\omega\\}\\)（含单一元素的事件，且须满足 \\(\\{\\omega\\} \\in \\mathcal{F}\\)）；在一般可测空间中也不能默认 \\(\\Omega\\) 的每个子集都自动是事件。此外，集合上的“允许全部组合”仅描述样本空间的范围，不代表不同分量的状态相互独立——独立性须在后续定义概率后另行判定。",
           "diagram": "probability-sample-space-grid"
+        },
+        {
+          "id": "probability-events-axioms",
+          "title": "Kolmogorov 公理及基本运算",
+          "english": "Kolmogorov axioms and probability operations",
+          "number": "01.02",
+          "definition": "在已确定的可测空间 \\((\\Omega,\\mathcal F)\\) 上，**概率测度**（Probability measure）是函数 \\(P:\\mathcal F\\to[0,1]\\)，遵守非负性、归一性和对两两互斥事件的可数可加性。这三条要求称为**柯尔莫哥洛夫概率公理**（Kolmogorov axioms）。三元组 \\((\\Omega,\\mathcal F,P)\\) 构成概率空间。",
+          "formula": "\\[P(A)\\geq0,\\qquad P(\\Omega)=1\\]\\[P\\left(\\bigcup_{i=1}^{\\infty} A_i\\right)=\\sum_{i=1}^{\\infty}P(A_i)\\]\\(A_i\\in\\mathcal F\\)，且任意 \\(i\\ne j\\) 满足 \\(A_i\\cap A_j=\\emptyset\\)。",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "从公理到补事件和单调性",
+              "body": "由可数可加性可得 \\(P(\\emptyset)=0\\) 以及有限互斥事件的加法法则。因为 \\(\\Omega=A\\cup A^c\\) 且二者互斥，故 \\[P(A^c)=1-P(A).\\] 若 \\(A\\subseteq B\\)，则 \\(B=A\\cup(B\\setminus A)\\)，两部分互斥，因此 \\[P(B)-P(A)=P(B\\setminus A)\\geq0.\\] 这也说明概率上界不超过 1。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "并事件的重复计数",
+              "body": "图中把样本空间分成互不重叠的四个区域。分别计算 \\(P(A)\\) 与 \\(P(B)\\) 再相加时，交集区域会被计入两遍。只需减掉一次：\\[P(A\\cup B)=P(A)+P(B)-P(A\\cap B).\\] 若要求三事件的并概率，则两两交集都需减回，三重交集再加一次。对任意有限个事件，不要求互斥也有并集上界 \\[P\\left(\\bigcup_{i=1}^n A_i\\right)\\leq\\sum_{i=1}^n P(A_i).\\]"
+            },
+            {
+              "number": "01.02.03",
+              "title": "有限样本概率与零概率",
+              "body": "若有限样本空间中每个样本点有概率 \\(p_i\\geq0\\)，且 \\(\\sum_i p_i=1\\)，事件概率就是其样本点概率之和。只有各点等可能时才可直接用数量比。不同事件可能有相同概率，并不表示其集合相同。在连续均匀模型 \\(\\Omega=[0,1]\\) 中，区间概率为长度，单点 \\(\\{1/2\\}\\) 的概率为 0，却不是空集。因此零概率事件未必不可能，概率为 1 也未必等同全集。"
+            }
+          ],
+          "example": "某设备的告警 A、B 概率为 0.18、0.25，同时出现的概率为 0.06。求至少一个告警、恰好一个告警和都没有告警的概率。",
+          "examples": [
+            {
+              "prompt": "某设备的告警 A、B 概率为 0.18、0.25，同时出现的概率为 0.06。求至少一个告警、恰好一个告警和都没有告警的概率。",
+              "solution": "至少一个：\\(0.18+0.25-0.06=0.37\\)。恰好一个由互斥的两个部分组成：\\((0.18-0.06)+(0.25-0.06)=0.31\\)。都没有：\\(1-0.37=0.63\\)。"
+            },
+            {
+              "prompt": "已知事件 A、B 的概率分别为 0.8 和 0.5。若有人称二者交集概率为 0.1，是否符合公理？",
+              "solution": "则并事件概率为 \\(0.8+0.5-0.1=1.2\\)，超过 1，不符合公理。由并事件概率不超过 1，交集至少为 \\(0.8+0.5-1=0.3\\)。"
+            }
+          ],
+          "mistake": "可数可加性要求各事件两两互斥；不满足条件的并集不可直接把概率相加。",
+          "diagram": "probability-event-union"
+        },
+        {
+          "id": "probability-events-bayes",
+          "title": "全概率与 Bayes 定理",
+          "english": "Total probability and Bayes’ theorem",
+          "number": "01.04",
+          "definition": "如果若干事件 \\(B_1,\\ldots,B_n\\) 两两互斥且其并集为整个样本空间，则构成有限**划分**（Partition）。每次试验恰好落入其中一类。**全概率公式**（Law of total probability）将同一结果从所有类别的贡献相加，**贝叶斯定理**（Bayes’ theorem）则在观察结果后重新计算类别概率。",
+          "formula": "\\[P(A)=\\sum_{i=1}^{n}P(A\\mid B_i)P(B_i)\\]\\[P(B_j\\mid A)=\\frac{P(A\\mid B_j)P(B_j)}{\\sum_{i=1}^{n}P(A\\mid B_i)P(B_i)}.\\] 此写法假设 \\(P(B_i)>0\\)，反推还需 \\(P(A)>0\\)。",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "用划分解释全概率",
+              "body": "每一个结果只属于某个类别，所以 \\(A=\\bigcup_i(A\\cap B_i)\\)，其中各部分互斥。这给出 \\(P(A)=\\sum_i P(A\\cap B_i)\\)。对每个正概率类别，再应用 01.03 的乘法公式将其写成 \\(P(A\\mid B_i)P(B_i)\\)。若某类别概率为 0，其交集贡献为 0，应直接略去而非构造未定义的条件概率。用概率树时，沿一条路径相乘，再把互斥的目标路径加起来。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "观测结果后的重新归一化",
+              "body": "01.03 已给出反转条件方向的比值。本节进一步把分母视为所有能产生观测结果 \\(A\\) 的联合概率之和。类别的**先验概率**（Prior probability）是 \\(P(B_i)\\)，观测结果在该类别下的概率 \\(P(A\\mid B_i)\\) 称为本模型的似然（Likelihood）；两者乘积是类别与观测同时发生的概率。所有类别这类乘积相加后，用各乘积除以总和，得到**后验概率**（Posterior probability）\\(P(B_i\\mid A)\\)，其总和为 1。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "基准率如何影响告警判读",
+              "body": "考虑生产线故障筛查：故障率为 2%，故障件产生告警的概率为 90%，正常件也有 5% 的告警概率。按 1000 件等比例展示联合概率，模型对应故障告警 18 件、正常告警 49 件，图中节点数字是等比例的理论数量，不是实际检测数据。告警总概率为 \\(0.018+0.049=0.067\\)，告警后故障的概率却只有 \\(18/67\\approx26.87\\%\\)。原因是正常件的基数很大，低误报率乘上大基数仍可产生较多告警。条件方向不应颠倒。"
+            }
+          ],
+          "example": "两条产线分别生产 70% 和 30% 的组件，废品率分别为 1% 和 4%。随机取一件，求废品率及已知废品时来自第二条产线的概率。",
+          "examples": [
+            {
+              "prompt": "两条产线分别生产 70% 和 30% 的组件，废品率分别为 1% 和 4%。随机取一件，求废品率及已知废品时来自第二条产线的概率。",
+              "solution": "总废品概率为 \\(0.7\\times0.01+0.3\\times0.04=0.019\\)。其中第二条产线贡献 \\(0.012\\)，故反推概率为 \\(0.012/0.019=12/19\\approx63.16\\%\\)。这比其产量占比 30% 大。"
+            },
+            {
+              "prompt": "若全部正常件都不会告警，故障率仍是 2%，故障告警概率仍是 90%，则告警后故障概率是多少？",
+              "solution": "正常且告警的联合概率为 0，故障且告警的概率为 \\(0.02\\times0.9=0.018>0\\)。因此 \\(P(\\text{故障}\\mid\\text{告警})=0.018/0.018=1\\)。但有 10% 的故障仍不会告警，不能认为所有故障都能检测到。"
+            }
+          ],
+          "mistake": "似然 \\(P(A\\mid B)\\) 与后验 \\(P(B\\mid A)\\) 是不同的量；后验依赖各类别的先验概率和全部可能来源。",
+          "diagram": "probability-bayes-tree"
+        },
+        {
+          "id": "probability-events-counting",
+          "title": "计数概率与组合模型",
+          "english": "Counting and combinatorial probability",
+          "number": "01.05",
+          "definition": "在有限等可能模型中，**古典概率**（Classical probability）把事件概率表示为有利结果数与全部结果数之比。必须首先确定计数单位：同一个结果不能因不同的排列或命名方式被重复计入。",
+          "formula": "\\[P(A)=\\frac{|A|}{|\\Omega|}\\]\\[A_n^k=\\frac{n!}{(n-k)!}\\]\\[\\binom nk=\\frac{n!}{k!(n-k)!}.\\] 排列与组合均针对 \\(n\\) 个可区分对象中不放回选择 \\(k\\) 个，\\(0\\leq k\\leq n\\)，且 \\(0!=1\\)。",
+          "sections": [
+            {
+              "number": "01.05.01",
+              "title": "乘法原理与有序结果",
+              "body": "若按固定步骤逐层选择，且每个前一步结果均有同样多的后续选择，则总路径数等于各层选择数的乘积。例：5 个不同元件中不放回取 2 个，若先后顺序不同视为不同结果，则有 \\(5\\times4=20\\) 条路径。依此从 \\(n\\) 个对象依次取 \\(k\\) 个即得到排列（Permutation）数；若每次放回且总可再选择全部对象，则有序结果数为 \\(n^k\\)。这些计数法本身不要求概率独立，也不能替代等可能条件。"
+            },
+            {
+              "number": "01.05.02",
+              "title": "去掉排列重复与无放回抽样",
+              "body": "若只关注选中了哪一组对象，同一组 \\(k\\) 个不同对象共有 \\(k!\\) 种内部顺序，因此用排列数除以它，得到**组合数**（Combination）。例如 6 个模块中有 2 个故障、4 个正常，均匀地无放回选择 2 个：总组合数为 15，恰好一个故障的组合数为 \\(\\binom21\\binom41=8\\)，概率为 \\(8/15\\)。若改为每次均匀放回再抽，恰好一次故障概率变为 \\(2\\times(2/6)(4/6)=4/9\\)。两种抽样拥有不同的样本空间与依赖关系。"
+            },
+            {
+              "number": "01.05.03",
+              "title": "重复试验与多个事件的独立性",
+              "body": "独立、同概率的二值试验中，恰好 \\(k\\) 次成功的序列数为 \\(\\binom nk\\)，每个这类序列概率为 \\(p^k(1-p)^{n-k}\\)；这将在第 03 章导出二项分布。此处注意，三个以上事件的**两两独立**（Pairwise independence）不保证**相互独立**（Mutual independence）：相互独立要求任意至少含两个事件的子族，其交集概率等于各概率之积。例：两位独立等可能比特 \\(X,Y\\)，事件 \\(A=\\{X=0\\}\\)、\\(B=\\{Y=0\\}\\)、\\(C=\\{X=Y\\}\\)。四种比特组合等可能，每个事件概率都是 \\(1/2\\)，任意两事件交集为 \\(1/4\\)，但三事件交集 \\(\\{(0,0)\\}\\) 概率为 \\(1/4\\ne1/8\\)，故并非相互独立。"
+            }
+          ],
+          "example": "有 8 个不同的接口，其中 3 个是高速接口。均匀无放回抽查 3 个，不计顺序。求至少一个高速接口的概率。",
+          "examples": [
+            {
+              "prompt": "有 8 个不同的接口，其中 3 个是高速接口。均匀无放回抽查 3 个，不计顺序。求至少一个高速接口的概率。",
+              "solution": "总组数 \\(\\binom83=56\\)，无高速接口组数 \\(\\binom53=10\\)。用补事件得到 \\(1-10/56=23/28\\approx82.14\\%\\)。"
+            },
+            {
+              "prompt": "四位编号由四个二进制位组成，16 个字符串等可能。求恰有两个 1 以及第一位为 1 且恰有两个 1 的概率。",
+              "solution": "恰有两个 1 的计数为 \\(\\binom42=6\\)，概率 \\(6/16=3/8\\)。固定第一位为 1 后，其余三位恰有一个 1 的计数为 \\(\\binom31=3\\)，故联合事件概率为 \\(3/16\\)，不是条件概率。"
+            }
+          ],
+          "mistake": "选择、排列与概率条件要分别判断；相互独立并非仅验证所有两两交集就够了。",
+          "diagram": "probability-combination-grid"
         }
       ]
     },
@@ -2180,6 +2294,319 @@ window.ATLAS_FOCUS = {
           "output": "# t=6 ns done=0 sum=0\n# t=16 ns done=0 sum=0\n# t=26 ns done=0 sum=0\n# t=36 ns done=1 sum=263\n# t=46 ns done=0 sum=263\n# t=56 ns done=1 sum=510\n# t=66 ns done=0 sum=510\n# t=76 ns done=0 sum=510\n# t=86 ns done=0 sum=0\n# t=96 ns done=0 sum=0\n# t=106 ns done=1 sum=0\n# t=116 ns done=0 sum=0\n# PASS 12 checks\n"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-random-vars",
+      "chapterTitle": "随机变量、分布与矩",
+      "intro": "将试验结果映射为数值，再用累积分布、质量、密度与矩描述随机变量。分布函数的几何结构还能帮助分析数字量化、幅值变换与统计估计。",
+      "lessons": [
+        {
+          "id": "probability-random-vars-random-variable",
+          "title": "离散与连续随机变量定义",
+          "english": "Discrete and continuous random variables",
+          "number": "02.01",
+          "definition": "**随机变量**（Random variable）是在概率空间 \\((\\Omega,\\mathcal F,P)\\) 上定义的实值可测函数。它将每个样本点 \\(\\omega\\) 映射为一个数 \\(X(\\omega)\\)。可测性要求对任意实阈值 \\(x\\)，集合 \\(\\{\\omega:X(\\omega)\\leq x\\}\\) 是事件。这就使数值范围可以获得概率，而不要求样本点本身是数。",
+          "formula": "\\[X:\\Omega\\longrightarrow\\mathbb R\\]\\[P_X(B)=P\\{\\omega:X(\\omega)\\in B\\}\\] 其中 \\(B\\) 为实数轴上的 Borel 可测集合（Borel set），例如任意区间。",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "把物理结果映射为数值",
+              "body": "一次三路传感器自检可以得到状态序列，例如失败、正常、失败。可定义随机变量 \\(X\\) 表示失败数，此时该样本点映射到 2；也可另定义 \\(Y\\) 表示第一路是否失败。随机变量是函数，不是某一次观测中随机变动的符号。试验前不知道实际样本点，一旦样本点确定，函数值也确定。不同样本点可有相同的函数值，相关概率应相加；图示将两路判决结果映射为失败数。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "离散质量和绝对连续密度的来源",
+              "body": "**离散随机变量**（Discrete random variable）的概率集中在有限或可数个数值上；**绝对连续随机变量**（Absolutely continuous random variable）的分布可由普通可积密度描述。两类分类依据的是概率分布，而不是书写为整数还是小数。例如有限精度数字码即使换算为小数电压，仍只取有限个离散值；理想化的连续时间电压幅值模型可采用绝对连续分布。混合模型可兼有点质量和连续部分，另有不具普通密度而又无原子的分布（不在本章展开）。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "取值范围、支撑与量纲",
+              "body": "分布的**支撑**（Support）可理解为其概率集中所在的最小闭集；更具体地，实数 \\(x\\) 属于支撑，当且仅当它的每个开邻域都具有正概率。有限离散模型的支撑由正概率取值组成；绝对连续均匀模型可在闭区间上具有支撑，即使所有单点的概率都是 0。数学上函数的值域与分布的支撑并不总是完全一致。若 \\(X\\) 以伏特计量，则区间概率与累积分布均无量纲，密度的量纲为每伏特；因此密度数值随测量单位变化，而同一物理区间的概率不变。"
+            }
+          ],
+          "example": "两个数字判决结果取值为 00、01、10、11，概率分别为 0.1、0.2、0.3、0.4。令 X 为序列中 1 的个数，写出 X 的分布。",
+          "examples": [
+            {
+              "prompt": "两个数字判决结果取值为 00、01、10、11，概率分别为 0.1、0.2、0.3、0.4。令 X 为序列中 1 的个数，写出 X 的分布。",
+              "solution": "0 仅由 00 获得，概率 0.1；1 对应 01 或 10，概率 \\(0.2+0.3=0.5\\)；2 仅由 11 获得，概率 0.4。三者相加为 1，支撑为 \\(\\{0,1,2\\}\\)。这里不要求两位独立。"
+            },
+            {
+              "prompt": "一只 ADC 的输出码为 0、1、2、3，换算后读数依次为 0、0.1、0.2、0.3 V，且四码都可能。读数是否为绝对连续随机变量？",
+              "solution": "不是。读数只可能取 4 个值，概率集中于有限点集，因此是离散随机变量。写成带小数的物理单位不改变分布类别。"
+            }
+          ],
+          "mistake": "样本点、随机变量映射、随机变量的数值及其概率，是不同层面的对象。",
+          "diagram": "random-variable-mapping"
+        },
+        {
+          "id": "probability-random-vars-cdf",
+          "title": "CDF 的单调性、右连续性与图形",
+          "english": "CDF monotonicity and right continuity",
+          "number": "02.03",
+          "definition": "02.02 已给出累积分布函数的定义和密度关系。本节从集合关系说明任意实值随机变量的 CDF 为何非降、右连续，怎样读出跳跃处的单点概率以及区间是否包含端点。",
+          "formula": "\\[x<y\\Rightarrow F_X(x)\\leq F_X(y)\\]\\[\\lim_{h\\downarrow0}F_X(x+h)=F_X(x)\\]\\[P(X=x)=F_X(x)-F_X(x^-)\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "单调性与右连续性为何成立",
+              "body": "若 \\(x<y\\)，事件 \\(\\{X\\leq x\\}\\) 包含于 \\(\\{X\\leq y\\}\\)，由概率单调性可得 CDF 非降。若 \\(x_n\\downarrow x\\)，事件 \\(\\{X\\leq x_n\\}\\) 递减，交集为 \\(\\{X\\leq x\\}\\)。概率测度对递减事件列具有从上连续性（由可数可加性推出），因而右极限等于函数值。由于实随机变量取有限实值，阈值趋于负无穷时对应事件概率趋于 0，趋于正无穷时概率趋于 1。这些性质与右连续性以及非降共同刻画实数轴上的合法 CDF。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "开闭端点与跳跃概率",
+              "body": "记 \\(F_X(x^-)=\\lim_{t\\uparrow x}F_X(t)=P(X<x)\\)。差别恰好是点质量。对于 \\(a<b\\)，用下列公式区分四种区间：\\[P(a<X\\leq b)=F_X(b)-F_X(a)\\]\\[P(a\\leq X\\leq b)=F_X(b)-F_X(a^-)\\]\\[P(a<X<b)=F_X(b^-)-F_X(a)\\]\\[P(a\\leq X<b)=F_X(b^-)-F_X(a^-)\\] 在无原子模型中，单点概率均为 0，这四种写法数值相同；在跳跃点不可省略端点信息。右连续阶梯图应在每个跳跃的上端绘实心点，下端如果未取得则绘空心点或以虚线表示跳跃。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "混合分布的平滑段和跳跃段",
+              "body": "考虑非负读数：以概率 \\(1/4\\) 精确输出 0（例如复位状态），其余 \\(3/4\\) 的读数在区间 0 至 2 内均匀分布。故 \\[F_X(x)=\\begin{cases}0,&x<0,\\\\\\frac14+\\frac{3x}{8},&0\\leq x<2,\\\\1,&x\\geq2.\\end{cases}\\] 图中在 0 处由 0 跳至 \\(1/4\\)，随后斜率 \\(3/8\\)，至 2 时等于 1。绝对连续部分的密度为 \\(3/8\\)（在 0 至 2 的开区间内），积分总计 \\(3/4\\)；剩余的概率 \\(1/4\\) 来自原子。普通导数只还原连续密度部分，不能还原 CDF 的跳跃质量。"
+            }
+          ],
+          "example": "使用本节混合 CDF，求 P(X=0)、P(0<X≤1)、P(0≤X≤1)。",
+          "examples": [
+            {
+              "prompt": "使用本节混合 CDF，求 P(X=0)、P(0<X≤1)、P(0≤X≤1)。",
+              "solution": "\\(P(X=0)=1/4-0=1/4\\)。\\(F_X(1)=1/4+3/8=5/8\\)，故 \\(P(0<X\\leq1)=5/8-1/4=3/8\\)；\\(P(0\\leq X\\leq1)=5/8-0=5/8\\)。"
+            },
+            {
+              "prompt": "某离散变量在 1 处 CDF 左极限为 0.2，值为 0.6；在 3 处左极限为 0.8，值为 0.9。求 P(1<X<3) 与 P(1≤X≤3)。",
+              "solution": "开区间概率为 \\(0.8-0.6=0.2\\)，闭区间概率为 \\(0.9-0.2=0.7\\)。二者差 \\(0.5\\) 是两个端点原子概率 \\(0.4+0.1\\)。"
+            }
+          ],
+          "mistake": "非降、右连续不代表连续或处处可微；跳跃量不是普通密度的高度。",
+          "diagram": "random-variable-mixed-cdf"
+        },
+        {
+          "id": "probability-random-vars-transform",
+          "title": "随机变量函数的分布",
+          "english": "Distributions of transformed random variables",
+          "number": "02.04",
+          "definition": "设 \\(X\\) 的分布已知，\\(g\\) 为可测实函数，则 \\(Y=g(X)\\) 定义了新的随机变量。**随机变量变换**（Transformation of a random variable）关注同一试验下新数值如何对应原来的取值集合与概率。概率必须保持：把多个原取值映到同一目标值时，应把它们的概率合并。",
+          "formula": "\\[F_Y(y)=P\\{g(X)\\leq y\\}\\]\\[p_Y(y)=\\sum_{x:g(x)=y}p_X(x)\\] 后式适用于离散情形。",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "从事件反解变换的取值范围",
+              "body": "先写出 \\(\\{g(X)\\leq y\\}\\) 对应的原变量集合，再利用 \\(X\\) 的分布计算其概率。这是 **分布函数法**（CDF method），不要求变换单调。若 \\(Y=aX+b\\) 且 \\(a>0\\)，有 \\(F_Y(y)=F_X((y-b)/a)\\)。若 \\(a<0\\)，除以负数会反转不等号：\\[F_Y(y)=1-F_X(((y-b)/a)^-).\\] 对任意分布必须保留左极限；若 \\(a=0\\)，则 \\(Y=b\\) 为常量，概率全部集中在一点。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "连续单调变换与密度缩放",
+              "body": "若 \\(X\\) 具有密度，且变换在其支撑的内部可微、严格单调、导数不为零，采用通常的可微逆函数换元可得 \\[f_Y(y)=f_X(g^{-1}(y))\\left|\\frac{d g^{-1}(y)}{dy}\\right|.\\] 在变换后的取值范围之外密度为 0（密度值只需几乎处处指定）。绝对值保证密度非负。例如 \\(Y=aX+b\\) 且 \\(a\\ne0\\)，\\[f_Y(y)=\\frac1{|a|}f_X\\left(\\frac{y-b}{a}\\right).\\] 注意这个比例因子：若将连续幅值从伏换算为毫伏，数值扩大 1000 倍，密度高度缩小 1000 倍，面积保持。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "非单调变换与多条反像",
+              "body": "当 \\(Y=X^2\\) 时，\\(Y\\leq y\\) 对于 \\(y\\geq0\\) 等价于 \\(-\\sqrt y\\leq X\\leq\\sqrt y\\)。图中若原变量在 \\([-1,2]\\) 均匀分布，必须取该区间与两侧反像的交集，而不是只保留正根。对给定 \\(y>0\\)，每一支落在原有效区间内的反像都有密度贡献。若采用多支换元，需在每条可微单调且逆导数存在的支路分别计算，并相加。分布函数法可直接处理支路边界。"
+            }
+          ],
+          "example": "X 在 -1 到 2 上均匀分布，令 Y=X²。求 F_Y(y) 和普通密度，并检查归一化。",
+          "examples": [
+            {
+              "prompt": "X 在 -1 到 2 上均匀分布，令 Y=X²。求 F_Y(y) 和普通密度，并检查归一化。",
+              "solution": "对 \\(y<0\\)，概率为 0。对 \\(0\\leq y<1\\)，反像区间 \\([-\\sqrt y,\\sqrt y]\\) 全在原支撑，长度 \\(2\\sqrt y\\)，概率 \\(2\\sqrt y/3\\)。对 \\(1\\leq y<4\\)，交集是 \\([-1,\\sqrt y]\\)，概率 \\((1+\\sqrt y)/3\\)。对 \\(y\\geq4\\)，概率为 1。分段求导：\\[f_Y(y)=\\begin{cases}\\frac1{3\\sqrt y},&0<y<1,\\\\\\frac1{6\\sqrt y},&1<y<4,\\\\0,&y<0\\ \\text{或}\\ y>4.\\end{cases}\\] 边界点的密度值可任意指定；两个正区间的积分分别为 \\(2/3\\) 和 \\(1/3\\)，总和 1。虽然密度在 0 附近变大，\\(P(Y=0)=P(X=0)=0\\)。"
+            },
+            {
+              "prompt": "离散 X 取 -2、0、2，概率分别为 1/5、1/2、3/10。令 Y=X²，求其分布；再求 Z=-X 的 CDF 在 z=0 处的值。",
+              "solution": "\\(Y=0\\) 的概率为 \\(1/2\\)，\\(Y=4\\) 的概率为 \\(1/5+3/10=1/2\\)。\\(P(Z\\leq0)=P(X\\geq0)=1/2+3/10=4/5\\)。这里不能将后一概率写成 \\(1-F_X(0)\\)，因为那样会漏掉零点质量。"
+            }
+          ],
+          "mistake": "非单调函数可能有多条反像；密度换元需 Jacobian 绝对值，分布函数反向不等号需考虑端点原子。",
+          "diagram": "random-variable-square-preimage"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "power-electronics-dc-dc",
+      "chapterTitle": "非隔离 DC/DC 变换",
+      "intro": "一只开关每周期闭合四成时间。同一个 \\(6\\,\\mathrm V\\) 输入，为什么能得到 \\(2.4\\,\\mathrm V\\)、\\(10\\,\\mathrm V\\) 或 \\(-4\\,\\mathrm V\\)？从降压电路出发，先沿电感电流找出闭合回路，再把一个周期的电压和电流面积换成读数。最后只换负载，看看哪些读数会失效。各电路输入、输出共用参考地。",
+      "lessons": [
+        {
+          "id": "power-electronics-dc-dc-boost-buckboost",
+          "title": "升压与反相升降压的变换比及波形",
+          "english": "Boost and inverting buck–boost converters",
+          "number": "03.02",
+          "definition": "先沿图中的电感走一圈。**升压变换器**（boost converter）把电感串在输入端，开关断开时输入仍参与供电。**反相升降压变换器**（inverting buck–boost converter）把开关串在输入端，断开后只有储能元件向负载供电。两图上端都是输出测量点，下方母线都是地。",
+          "formula": "记输入为 \\(V_g>0\\)，输出对地平均值为 \\(V_o\\)，幅值为 \\(U=|V_o|\\)。开关频率为 \\(f_s\\)，周期为 \\(T=1/f_s\\)，**占空比**（duty cycle）为 \\(D=t_{\\rm on}/T\\)，且 \\(0<D<1\\)。假定理想开关与二极管、恒定输入、线性电感与电容、定频周期稳态、输出纹波很小，并且**连续导通模式**（continuous conduction mode，CCM）下电感电流始终为正。升压时\\[V_o=\\frac{V_g}{1-D}.\\]反相升降压时\\[V_o=-\\frac{D}{1-D}V_g.\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "闭合开关时，负载从哪里取电",
+              "body": "取电感电流 \\(i_L\\) 沿上图向右、下图向下，电感电压 \\(v_L\\) 取电流流入端减流出端。开关 \\(S\\) 闭合时，上图从电源正端经电感 \\(L\\)、开关回地，下图经开关、电感回地。两图的二极管均反偏，电容 \\(C\\) 单独给电阻 \\(R\\) 供电。此段 \\(v_L=V_g\\)，故斜率为 \\(V_g/L\\)，电流上升量为\\[\\Delta I_L=\\frac{V_gDT}{L}.\\]"
+            },
+            {
+              "number": "03.02.02",
+              "title": "打开开关后，二极管决定输出极性",
+              "body": "上图电感电流不能突变，开关节点升高，电流经二极管向右流入输出，再经负载或电容返回地。此时 \\(v_L\\simeq V_g-U\\)。下图开关节点降到地以下，电流从地经负载流向负输出端，再经二极管向左回到电感上端，沿电感向下回地。此时 \\(v_L\\simeq -U\\)。电容支路的实际方向还取决于电感电流够不够供给负载。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "用两段斜率还原变换比",
+              "body": "写 \\(B\\) 为关断时电感负电压的幅值。下降量须恰好抵消上升量，约去 \\(T/L\\) 得\\[V_gD=B(1-D).\\]升压取 \\(B=U-V_g\\)，故 \\(U=V_g+B\\)。反相取 \\(B=U\\)，故 \\(V_o=-B\\)。在 \\(D=1/2\\) 处，反相输出与输入等幅；再减小占空比就降幅。反推目标时，升压用 \\(D=1-V_g/U\\)，反相用 \\(D=U/(U+V_g)\\)。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "同一条三角波，两种输入电流",
+              "body": "设 \\(V_g=6\\,\\mathrm V\\)，\\(D=0.4\\)，\\(f_s=100\\,\\mathrm{kHz}\\)，\\(L=40\\,\\mu\\mathrm H\\)。两图的电流斜率先为 \\(0.15\\,\\mathrm{A/\\mu s}\\)，持续 \\(4\\,\\mu\\mathrm s\\)，再为 \\(-0.10\\,\\mathrm{A/\\mu s}\\)，持续 \\(6\\,\\mu\\mathrm s\\)。峰峰值均为 \\(0.60\\,\\mathrm A\\)。升压输入电流就是三角波，反相输入电流只在前段等于这条斜坡，后段为零。两者向输出送电的二极管电流都只占后段。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两图均从 \\(6\\,\\mathrm V\\) 取电，负载电流幅值均为 \\(0.60\\,\\mathrm A\\)。分别要求 \\(+10\\,\\mathrm V\\) 和 \\(-4\\,\\mathrm V\\)。沿用上面的频率和电感，求占空比、平均输入电流并检查 CCM。",
+              "solution": "升压取 \\(1-6/10=0.4\\)，反相取 \\(4/(4+6)=0.4\\)。两路输出功率分别为 \\(6\\,\\mathrm W\\) 和 \\(2.4\\,\\mathrm W\\)。理想输入电流均值由功率除以输入电压得到，分别为 \\(1\\,\\mathrm A\\) 和 \\(0.4\\,\\mathrm A\\)。反相电路只在导通段取电，这段直线的平均值等于两端点的均值，故其电感平均电流为 \\(0.4/0.4=1\\,\\mathrm A\\)，与升压相同。谷值均为 \\(1-0.60/2=0.70\\,\\mathrm A>0\\)，假设成立。"
+            }
+          ],
+          "example": "两图均从 \\(6\\,\\mathrm V\\) 取电，负载电流幅值均为 \\(0.60\\,\\mathrm A\\)。分别要求 \\(+10\\,\\mathrm V\\) 和 \\(-4\\,\\mathrm V\\)。沿用上面的频率和电感，求占空比、平均输入电流并检查 CCM。",
+          "mistake": "反相输出的负号来自测量方向，电感电流仍为正。这里的反相单开关电路与同极性的四开关升降压电路接法不同。占空比趋近于一时，送电时间趋近于零，实际压降、限流和最小关断时间都会限制增益。",
+          "diagram": "dcdc-boost-buckboost"
+        },
+        {
+          "id": "power-electronics-dc-dc-volt-second",
+          "title": "电感伏秒平衡、电容电荷平衡与周期稳态",
+          "english": "Inductor volt-second and capacitor charge balance",
+          "number": "03.03",
+          "definition": "在升压例中，电感电流最低也有 \\(0.70\\,\\mathrm A\\)，为什么电容仍会放电？观察开关刚断开的瞬间，电感电流连续，电容电流却从负跳到正。**周期稳态**（periodic steady state）要求每隔一个周期回到相同的电感电流和电容电压，允许周期内部起伏。",
+          "formula": "电容电压 \\(u_C\\) 从正极板量到负极板，\\(i_C\\) 流入正极板为正。反相电路的正极板接地。对恒定 \\(L,C\\)，定义 \\(\\delta_T x=x(T)-x(0)\\)。由元件定律积分得到**电感伏秒平衡**（inductor volt-second balance）\\[\\int_0^T v_L\\,dt=L\\delta_T i_L=0\\]和**电容电荷平衡**（capacitor charge balance）\\[\\int_0^T i_C\\,dt=C\\delta_T u_C=0.\\]最后的零来自周期性，积分关系本身也适用于暂态。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "从电压面积读出电流折点",
+              "body": "图中仍取 \\(6\\,\\mathrm V\\) 升至 \\(10\\,\\mathrm V\\)，电感 \\(40\\,\\mu\\mathrm H\\)。在 \\(0\\) 到 \\(4\\,\\mu\\mathrm s\\) 之间，正面积为 \\(6\\times4=24\\,\\mathrm{V\\,\\mu s}\\)。随后负面积为 \\(-4\\times6=-24\\,\\mathrm{V\\,\\mu s}\\)。各除以电感，得到 \\(+0.60\\,\\mathrm A\\) 与 \\(-0.60\\,\\mathrm A\\)。这些面积决定峰谷差，整条线的高度还要看负载。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "用输出节点补齐平均值",
+              "body": "记负载电流幅值为 \\(I_o=U/R\\)，小纹波下视为常数。对升压与反相电路，二极管正向电流 \\(i_d\\) 满足 \\(i_C=i_d-I_o\\)。闭合时 \\(i_d=0\\)，断开且续流时 \\(i_d=i_L\\)。记电感周期均值为 \\(I_L\\)。两段线性斜坡互为升降，各段均值都等于峰、谷的算术平均。因此\\[0=-DI_o+(1-D)(I_L-I_o),\\]\\[I_o=(1-D)I_L.\\]降压电路的电感直接连到输出，整周期都有 \\(i_C=i_L-I_o\\)，所以 \\(I_L=I_o\\)。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "算出电容每周期搬运的电荷",
+              "body": "取 \\(I_o=0.60\\,\\mathrm A\\)，得 \\(I_L=1.00\\,\\mathrm A\\)。前段 \\(i_C=-0.60\\,\\mathrm A\\)，电荷变化为 \\(-2.40\\,\\mu\\mathrm C\\)。后段把电感峰、谷各减去负载电流，得到 \\(0.70\\) 与 \\(0.10\\,\\mathrm A\\)。梯形面积为\\[\\frac{0.70+0.10}{2}\\times6=2.40\\]（电流以安培、时间以微秒计，结果为微库仑）。正负面积抵消。电压最低点在换相处，因为此处电容电流变号。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "平衡方程为什么不能判定稳定性",
+              "body": "启动、负载阶跃或者电感电流尚在逐周期爬升时，端点差不再为零。即使找到一个周期解，也要观察扰动后能否回到它，才能判断稳定性。若输出纹波较大，续流时应积分瞬时电压，不能把整段替换为周期平均值。电感绕组有电阻时，须先从端电压中扣除电阻压降，才得到改变磁链的电压。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "一次记录中，\\(40\\,\\mu\\mathrm H\\) 电感先承受 \\(6\\,\\mathrm V\\) 达 \\(4\\,\\mu\\mathrm s\\)，再承受 \\(-3.8\\,\\mathrm V\\) 达 \\(6\\,\\mu\\mathrm s\\)。同周期 \\(100\\,\\mu\\mathrm F\\) 电容的净电荷增量为 \\(-0.30\\,\\mu\\mathrm C\\)。下一周期从何处开始？",
+              "solution": "净伏秒为 \\((24-22.8)\\,\\mathrm{V\\,\\mu s}\\)，所以电流起点上移 \\(1.2/40=0.030\\,\\mathrm A\\)。电压起点变化为 \\(-0.30/100=-0.003\\,\\mathrm V\\)。哪怕输出电压只下降 \\(3\\,\\mathrm{mV}\\)，两个端点条件都没有满足，不能认定周期稳态。后续斜率还会随输出改变。"
+            }
+          ],
+          "example": "一次记录中，\\(40\\,\\mu\\mathrm H\\) 电感先承受 \\(6\\,\\mathrm V\\) 达 \\(4\\,\\mu\\mathrm s\\)，再承受 \\(-3.8\\,\\mathrm V\\) 达 \\(6\\,\\mu\\mathrm s\\)。同周期 \\(100\\,\\mu\\mathrm F\\) 电容的净电荷增量为 \\(-0.30\\,\\mu\\mathrm C\\)。下一周期从何处开始？",
+          "mistake": "伏秒为零约束电流的首尾差，不能推出平均电流为零。电容净电荷变化为零也允许存在可观的交流电流，计算发热要用有效值。",
+          "diagram": "dcdc-volt-second"
+        },
+        {
+          "id": "power-electronics-dc-dc-ccm-dcm",
+          "title": "连续与断续导通的负载边界",
+          "english": "Conduction modes and critical load",
+          "number": "03.04",
+          "definition": "把升压负载电阻增大，三角波先整体下移。谷值刚好碰到零且没有零电流平台时，称为**临界导通模式**（boundary conduction mode，BCM）。继续减轻负载，二极管在下次开通前已截止，电感电流保持为零一段时间，这就是**断续导通模式**（discontinuous conduction mode，DCM）。",
+          "formula": "限定理想二极管续流、定频、固定占空比、周期稳态、电阻负载及小输出纹波。用 CCM 的 \\(I_L\\) 和峰峰值 \\(\\Delta I_L\\) 试算谷值\\[I_{\\min}=I_L-\\frac{\\Delta I_L}{2}.\\]正值表示连续，零为边界，负值表示要改用三段模型。以 \\(I_b\\) 表示临界输出电流幅值。降压为 \\(I_b=\\Delta I_L/2\\)，升压与反相为\\[I_b=(1-D)\\frac{\\Delta I_L}{2}.\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "从临界三角形换算负载电阻",
+              "body": "在临界点取连续模型的 \\(U\\)，令 \\(R_b=U/I_b\\)。降压的电流升幅为 \\(V_gD(1-D)T/L\\)，输出 \\(DV_g\\)，故\\[R_b=\\frac{2Lf_s}{1-D}.\\]另两种升幅均为 \\(V_gDT/L\\)，分别代入各自的输出幅值，升压得\\[R_b=\\frac{2Lf_s}{D(1-D)^2},\\]反相升降压得\\[R_b=\\frac{2Lf_s}{(1-D)^2}.\\]在上述固定条件下，\\(R<R_b\\) 为连续，\\(R>R_b\\) 为断续。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "图上三条线对应三种负载",
+              "body": "沿用 \\(6\\,\\mathrm V\\)、\\(40\\,\\mu\\mathrm H\\)、\\(100\\,\\mathrm{kHz}\\)、\\(D=0.4\\) 的升压电路。蓝线负载为 \\(50/3\\,\\Omega\\)，谷值 \\(0.70\\,\\mathrm A\\)。临界时 \\(I_b=0.6\\times0.3=0.18\\,\\mathrm A\\)，故 \\(R_b=10/0.18\\simeq55.56\\,\\Omega\\)。橙色虚线用满后 \\(6\\,\\mu\\mathrm s\\) 才回零。绿色实线对应 \\(100\\,\\Omega\\)，上升段与临界线重合，下降更快，最后 \\(2\\,\\mu\\mathrm s\\) 由电容独自供电。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "给续流段单独分配时间",
+              "body": "设二极管导通时长为 \\(\\delta T\\)，空闲占比为 \\(1-D-\\delta>0\\)。空闲时理想电感电流和电压均为零。升压和反相电路均从零升至 \\(I_p=V_gDT/L\\)，输出平均电流来自续流三角形，故\\[U/R=I_p\\delta/2.\\]令幅值比 \\(M=U/V_g\\)，无量纲量 \\(K=2Lf_s/R\\)，整理为 \\(KM=D\\delta\\)。升压由 \\(V_gD=(U-V_g)\\delta\\) 得 \\(\\delta=D/(M-1)\\)。保留大于一的根，得到\\[M(M-1)=D^2/K,\\]\\[M=\\frac{1+\\sqrt{1+4D^2/K}}{2}.\\]反相的下降电压幅值只有 \\(U\\)，故 \\(\\delta=D/M\\)，得 \\(M=D/\\sqrt K\\)，输出仍为 \\(-MV_g\\)。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "降压时，负载接收整个三角形",
+              "body": "降压的峰值为 \\(I_p=(V_g-U)DT/L\\)，下降时电感承受 \\(-U\\)，故 \\(\\delta=D(1-M)/M\\)。两段都向输出送电，代入\\[U/R=I_p(D+\\delta)/2\\]得到 \\(KM^2=D^2(1-M)\\)，正根为\\[M=\\frac{2}{1+\\sqrt{1+4K/D^2}}.\\]三种解都要回代检查空闲占比。令 \\(\\delta=1-D\\) 时，三种伏秒方程都应接回各自的连续变换比。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "升压电阻换成 \\(100\\,\\Omega\\)，其余参数同图。求输出、电感峰值、续流时长和平均输入功率。",
+              "solution": "电阻超过临界值。若仍用连续模型，会算出 \\(0.10/0.60-0.30<0\\) 的谷值。改取 \\(K=8/100=0.08\\)，得 \\(M(M-1)=2\\)，正根 \\(M=2\\)，故输出 \\(12\\,\\mathrm V\\)。峰值 \\(6\\times4/40=0.60\\,\\mathrm A\\)，续流占比 \\(0.4/(2-1)=0.4\\)，续流 \\(4\\,\\mu\\mathrm s\\) 后还有 \\(2\\,\\mu\\mathrm s\\) 空闲。输入平均电流为 \\(0.60\\times0.8/2=0.24\\,\\mathrm A\\)，功率 \\(1.44\\,\\mathrm W\\)，与 \\(12^2/100=1.44\\,\\mathrm W\\) 相符。"
+            },
+            {
+              "prompt": "同一输入、频率、电感和占空比，改用反相电路，负载 \\(50\\,\\Omega\\)。输出还会是 \\(-4\\,\\mathrm V\\) 吗？",
+              "solution": "临界电阻 \\(8/0.6^2\\simeq22.22\\,\\Omega\\)，因此进入断续。\\(K=8/50=0.16\\)，幅值比 \\(0.4/\\sqrt{0.16}=1\\)，得 \\(-6\\,\\mathrm V\\)。续流占比为 \\(0.4\\)，输出电流幅值 \\(0.60\\times0.4/2=0.12\\,\\mathrm A\\)，与 \\(6/50\\) 相符。"
+            }
+          ],
+          "example": "升压电阻换成 \\(100\\,\\Omega\\)，其余参数同图。求输出、电感峰值、续流时长和平均输入功率。",
+          "mistake": "允许反向电流的强制同步整流可能让电感电流穿过零。跳脉冲、变频或闭环改变占空比时也须重新确定波形。不能把固定占空比的电阻负载解外推到空载并据此预测有限的稳态电压。",
+          "diagram": "dcdc-ccm-dcm"
+        },
+        {
+          "id": "power-electronics-dc-dc-ripple-sizing",
+          "title": "电感电容选择、纹波和器件应力",
+          "english": "Ripple, component sizing and device stress",
+          "number": "03.05",
+          "definition": "在 \\(10\\,\\mathrm V\\)、\\(0.60\\,\\mathrm A\\) 的升压例中，为什么输出端出现台阶，电容内部的电压却连续？**等效串联电阻**（equivalent series resistance，ESR）用串联电阻 \\(r\\) 表示电容损耗。图中两条曲线都以周期开头的内部电容电压为参考，蓝线是内部电压变化，绿线再加上串联压降。",
+          "formula": "用 \\(u\\) 表示按电容正极性量得的端电压，反相时对地输出为 \\(-u\\)。忽略寄生电感，先用小纹波模型给定 \\(i_C\\)，再算\\[u_C(t)-u_C(0)=\\frac{1}{C}\\int_0^t i_C\\,dt,\\]\\[u(t)=u_C(t)+r i_C(t).\\]对任一量 \\(x\\)，峰峰值记为 \\(\\Delta x=\\max x-\\min x\\)。因此\\[\\Delta u\\le\\Delta u_C+r\\Delta i_C.\\]两项峰值时刻可能错开。",
+          "sections": [
+            {
+              "number": "03.05.01",
+              "title": "从峰峰电流反推电感，再检查饱和",
+              "body": "给定允许升幅 \\(\\Delta I_{\\rm lim}\\)，把导通时电感正电压记为 \\(A\\)。升压和反相取 \\(A=V_g\\)，降压取 \\(A=V_g-U\\)。由斜率得到\\[L\\ge\\frac{AD}{f_s\\Delta I_{\\rm lim}}.\\]代回有效电感求实际 \\(\\Delta I_L\\)，再验谷值。**磁饱和**（magnetic saturation）会使增量电感下降，相同电压下电流爬升更快。用偏置、温度和容差下的最小有效电感复核峰值 \\(I_p=I_L+\\Delta I_L/2\\)，对照手册规定电感降幅下的饱和电流。热额定电流另按有效值检查。"
+            },
+            {
+              "number": "03.05.02",
+              "title": "为什么降压式里会出现八",
+              "body": "理想降压 CCM 且负载电流近似不变时，电容电流是以零为中心的三角波。正半波从上升段中点延续至下降段中点，底为 \\(T/2\\)，高为 \\(\\Delta I_L/2\\)。面积除以电容得到\\[\\Delta u_C\\simeq\\frac{\\Delta I_L}{8f_sC}.\\]此时 \\(\\Delta i_C=\\Delta I_L\\)。例如 \\(6\\,\\mathrm V\\) 降至 \\(2.4\\,\\mathrm V\\)，沿用 \\(40\\,\\mu\\mathrm H\\)、\\(100\\,\\mathrm{kHz}\\)，负载 \\(0.60\\,\\mathrm A\\)。升幅为 \\(3.6\\times4/40=0.36\\,\\mathrm A\\)，谷值 \\(0.42\\,\\mathrm A\\)。若 \\(C=100\\,\\mu\\mathrm F\\)，容性纹波为 \\(4.5\\,\\mathrm{mV}\\)。"
+            },
+            {
+              "number": "03.05.03",
+              "title": "升压与反相要找到电容电流的变号点",
+              "body": "这两种电路在开关闭合时少了整段负载电荷。若关断期间始终有 \\(i_L\\ge I_o\\)，电容从换相起一路充电，故\\[\\Delta u_C\\simeq\\frac{I_oD}{f_sC}.\\]若谷值低于 \\(I_o\\)，后段还会再次放电。设下降斜率幅值为 \\(s\\)，末尾三角形的负电荷量为\\[\\frac{(I_o-I_{\\min})^2}{2s}.\\]在两段 CCM 模型中，须将其与 \\(I_oDT\\) 相加再除以 \\(C\\)。断续时另计空闲段。升压和反相换相时 \\(\\Delta i_C=I_p\\)，不能沿用降压的峰峰电流。"
+            },
+            {
+              "number": "03.05.04",
+              "title": "追踪台阶和曲线顶点",
+              "body": "图中 \\(C=100\\,\\mu\\mathrm F\\)，\\(r=20\\,\\mathrm{m\\Omega}\\)。前 \\(4\\,\\mu\\mathrm s\\) 内，内部电压降 \\(24\\,\\mathrm{mV}\\)，端电压相对参考从 \\(-12\\) 降到 \\(-36\\,\\mathrm{mV}\\)。换相使电流跳升 \\(1.30\\,\\mathrm A\\)，端电压跳到 \\(-10\\,\\mathrm{mV}\\)。设 \\(x\\) 为换相后经过的微秒数，\\(0\\le x\\le6\\)。将 \\(0.70-0.10x\\) 安培积分并加上串联压降，端电压相对参考的毫伏数为\\[y=-10+5x-0.5x^2.\\]由 \\(5-x=0\\) 得峰值在周期第 \\(9\\,\\mu\\mathrm s\\)，为 \\(2.5\\,\\mathrm{mV}\\)。该模型的峰峰值为 \\(38.5\\,\\mathrm{mV}\\)，小于分项相加的 \\(50\\,\\mathrm{mV}\\)。"
+            },
+            {
+              "number": "03.05.05",
+              "title": "分别核对阻断电压与导通发热",
+              "body": "理想阻断时，开关两端电压和二极管反压的最大幅值在降压为 \\(V_g\\)，升压为 \\(U\\)，反相为 \\(V_g+U\\)，可由两端节点电位相减得到。两器件轮流承接电感电流，峰值均为 \\(I_p\\)。对线性斜坡平方后积分，电感**均方根值**（root mean square，RMS）满足\\[I_{L,\\rm rms}^2=I_L^2+\\frac{\\Delta I_L^2}{12}.\\]两段均方值相等，故开关、二极管的全周期有效值分别乘 \\(\\sqrt D\\)、\\(\\sqrt{1-D}\\)。实际还需复核输入和负载范围、限流、瞬态尖峰、温升、电容直流偏压降容及 ESR 的频率依赖。寄生电感会引入额外尖峰，图中的台阶只代表电阻项。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "升压例要求电感峰峰电流不超过 \\(0.60\\,\\mathrm A\\)，端电压峰峰纹波不超过 \\(50\\,\\mathrm{mV}\\)。按分项上界和 \\(20\\,\\mathrm{m\\Omega}\\) 的 ESR，求所需有效电感、电容下限及器件应力。",
+              "solution": "先求 \\(L_{\\min}=6\\times4/0.60=40\\,\\mu\\mathrm H\\)。取此值，电感谷值 \\(0.70\\,\\mathrm A\\) 大于负载电流，峰值 \\(1.30\\,\\mathrm A\\)。电阻项占 \\(26\\,\\mathrm{mV}\\)，留给电容 \\(24\\,\\mathrm{mV}\\)。把 \\(2.40\\,\\mu\\mathrm C\\) 除以这个预算，得 \\(C_{\\min}=100\\,\\mu\\mathrm F\\)。这是满足保守预算的下限。开关和二极管各阻断 \\(10\\,\\mathrm V\\)，峰值均为 \\(1.30\\,\\mathrm A\\)。电感均方值 \\(1+0.60^2/12=1.03\\,\\mathrm A^2\\)，故电感、开关、二极管有效值依次约为 \\(1.015\\)、\\(0.642\\)、\\(0.786\\,\\mathrm A\\)。电容电流为二极管电流去掉直流，均方值为 \\(0.6\\times1.03-0.60^2=0.258\\,\\mathrm A^2\\)，电阻损耗约 \\(5.16\\,\\mathrm{mW}\\)。这些是模型工作点，选额定值还要留裕量。"
+            },
+            {
+              "prompt": "升压例把负载电流减至 \\(0.30\\,\\mathrm A\\)，其余不变。忽略 ESR 时，容性纹波是否刚好减半？",
+              "solution": "仍高于临界 \\(0.18\\,\\mathrm A\\)。平均电感电流 \\(0.30/0.6=0.50\\,\\mathrm A\\)，谷值 \\(0.20\\,\\mathrm A\\)。末段电流低于负载，持续 \\((0.30-0.20)/0.10=1\\,\\mu\\mathrm s\\)。补上三角形电荷 \\(0.10\\times1/2=0.05\\,\\mu\\mathrm C\\)，总放电量为 \\(1.20+0.05=1.25\\,\\mu\\mathrm C\\)。除以 \\(100\\,\\mu\\mathrm F\\) 得 \\(12.5\\,\\mathrm{mV}\\)，比简单减半多 \\(0.5\\,\\mathrm{mV}\\)。"
+            }
+          ],
+          "example": "升压例要求电感峰峰电流不超过 \\(0.60\\,\\mathrm A\\)，端电压峰峰纹波不超过 \\(50\\,\\mathrm{mV}\\)。按分项上界和 \\(20\\,\\mathrm{m\\Omega}\\) 的 ESR，求所需有效电感、电容下限及器件应力。",
+          "mistake": "若分配给电容的纹波预算已非正，增大电容无法使这项保守估算达标。应重新检查电流波形、串联电阻和相位关系。电感未饱和也不能保证绕组、开关或电容温升合格。",
+          "diagram": "dcdc-ripple-sizing"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "用开关两侧的采样点核对升压纹波",
+          "language": "Python",
+          "intro": "保存为 ripple.py，在 Python 3.12 环境运行 python ripple.py。仅用标准库。时间、电流、电荷、电容依次以微秒、安培、微库仑、微法计，电压变化以毫伏计。",
+          "code": "# 03.05 的两段电流。换相前后各保留一个点。\ncap, esr = 100.0, 20.0  # 微法、毫欧\nq = 0.0\nvc, vo = [], []\nfor k in range(1001):\n    t = k / 100\n    if k <= 400:\n        q = -0.6 * t\n        currents = [-0.6]\n    else:\n        # 梯形积分，前一步的电流取换相右极限\n        i = 0.7 - 0.1 * (t - 4)\n        q += (prev + i) * 0.005\n        currents = [i]\n    if k == 400:\n        currents.append(0.7)\n    prev = currents[-1]\n    for sample in currents:\n        vc.append(1000 * q / cap)\n        vo.append(vc[-1] + esr * sample)\n\ndef span(values):\n    return max(values) - min(values)\n\nassert abs(q) < 1e-10\nprint(f\"C: {span(vc):.2f} mV\")\nprint(f\"OUT: {span(vo):.2f} mV\")",
+          "explanation": [
+            "每步为 0.01 微秒。前段用恒流直接求电荷，后段在相邻点间取平均电流再乘步长。",
+            "同一换相时刻写入两个端电压，电荷只累计一次。断言检验周期末净电荷，第一行给出内部纹波，第二行包含串联电阻的压降。",
+            "这里输入的是已求出的电流，程序不会自动检测断续导通。改动负载后必须先重算电流。"
+          ],
+          "output": "C: 24.00 mV\nOUT: 38.50 mV"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -2314,6 +2741,46 @@ window.ATLAS_FOCUS = {
     "rtl-pair-fpga": {
       "caption": "从运算和存储需求判断候选资源。上两行是本设计的推断方向，下两行是假设增加缓存或乘加时的选择。映射须通过器件报告核实。",
       "body": "<rect x=\"5\" y=\"5\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#e3efff\" stroke=\"#24548c\" stroke-width=\"1.5\"/><text x=\"67\" y=\"28\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">选择与加法</text><path d=\"M129 22h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 22) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"5\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#d9f4ed\" stroke=\"#087261\" stroke-width=\"1.5\"/><text x=\"245\" y=\"28\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">LUT 与进位链</text><rect x=\"5\" y=\"49\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#e3efff\" stroke=\"#24548c\" stroke-width=\"1.5\"/><text x=\"67\" y=\"72\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">跨拍保存</text><path d=\"M129 66h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 66) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"49\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#d9f4ed\" stroke=\"#087261\" stroke-width=\"1.5\"/><text x=\"245\" y=\"72\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">FF 与使能</text><rect x=\"5\" y=\"93\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#edf1f7\" stroke=\"#52667e\" stroke-width=\"1.5\"/><text x=\"67\" y=\"116\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">多字缓存</text><path d=\"M129 110h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 110) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"93\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#ffeed0\" stroke=\"#94520b\" stroke-width=\"1.5\"/><text x=\"245\" y=\"116\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">BRAM 或 LUT</text><rect x=\"5\" y=\"137\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#edf1f7\" stroke=\"#52667e\" stroke-width=\"1.5\"/><text x=\"67\" y=\"160\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">可变乘加</text><path d=\"M129 154h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 154) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"137\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#ffeed0\" stroke=\"#94520b\" stroke-width=\"1.5\"/><text x=\"245\" y=\"160\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">DSP 或逻辑</text>"
+    },
+    "probability-event-union": {
+      "caption": "四个互斥区域构成全集：A 独有、A 与 B 的交集、B 独有，以及两者均不发生。交集在两者概率相加时被计算两次。图为集合关系示意，不按概率大小绘制。",
+      "body": "<rect x=\"10\" y=\"12\" width=\"310\" height=\"152\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#7186a1\"/><circle cx=\"124\" cy=\"75\" r=\"60\" fill=\"#568bc3\" fill-opacity=\".29\" stroke=\"#3875ad\" stroke-width=\"1.5\"/><circle cx=\"206\" cy=\"75\" r=\"60\" fill=\"#d88452\" fill-opacity=\".28\" stroke=\"#b86940\" stroke-width=\"1.5\"/><text x=\"100\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">A∖B</text><text x=\"165\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">A∩B</text><text x=\"230\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">B∖A</text><text x=\"298\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">Ω</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px\">均不发生</text>"
+    },
+    "probability-bayes-tree": {
+      "caption": "按每 1000 件理论比例显示概率树：故障率 2%，正常率 98%；故障件告警率 90%，正常件告警率 5%。两个橙色终点均告警，共 18+49=67 件；其他终点无告警。不是实测数据。",
+      "body": "<g fill=\"none\" stroke=\"#6b849e\" stroke-width=\"1.7\"><path d=\"M66 88L103 43M66 88L103 132M184 43L218 25M184 43L218 61M184 132L218 112M184 132L218 149\"/></g><g stroke=\"#6b849e\" fill=\"#ecf1f8\"><rect x=\"5\" y=\"58\" width=\"61\" height=\"58\" rx=\"5\"/><rect x=\"103\" y=\"13\" width=\"81\" height=\"58\" rx=\"5\"/><rect x=\"103\" y=\"102\" width=\"81\" height=\"58\" rx=\"5\"/><rect x=\"218\" y=\"45\" width=\"107\" height=\"32\" rx=\"5\"/><rect x=\"218\" y=\"133\" width=\"107\" height=\"32\" rx=\"5\"/></g><g stroke=\"#cf8145\" fill=\"#fff1df\"><rect x=\"218\" y=\"9\" width=\"107\" height=\"32\" rx=\"5\"/><rect x=\"218\" y=\"96\" width=\"107\" height=\"32\" rx=\"5\"/></g><text x=\"35\" y=\"80\" text-anchor=\"middle\" style=\"font-size:18px\">全部</text><text x=\"35\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px\">1000</text><text x=\"143\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">故障</text><text x=\"143\" y=\"61\" text-anchor=\"middle\" style=\"font-size:18px\">20</text><text x=\"143\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">正常</text><text x=\"143\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px\">980</text><text x=\"271\" y=\"31\" text-anchor=\"middle\" style=\"font-size:18px\">告警 18</text><text x=\"271\" y=\"67\" text-anchor=\"middle\" style=\"font-size:18px\">无警 2</text><text x=\"271\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px\">告警 49</text><text x=\"271\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">无警 931</text>"
+    },
+    "probability-combination-grid": {
+      "caption": "F 为故障模块，N 为正常模块。上三角 15 个色格代表 6 个模块中无序选 2 个；橙色 8 格对应恰好一个故障模块，蓝色 7 格对应零个或两个故障模块。对角线和下三角浅灰区域不计数。",
+      "body": "<text x=\"61\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"20\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"90\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"20\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"119\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"20\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"148\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"20\" y=\"109\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"177\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"20\" y=\"131\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"206\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><text x=\"20\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><rect x=\"48\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"230\" y=\"31\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#edb878\"/><text x=\"253\" y=\"45\" text-anchor=\"start\" style=\"font-size:18px\">1 故障</text><rect x=\"230\" y=\"65\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#b5c8df\"/><text x=\"253\" y=\"79\" text-anchor=\"start\" style=\"font-size:18px\">0/2</text><rect x=\"230\" y=\"99\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><text x=\"253\" y=\"113\" text-anchor=\"start\" style=\"font-size:18px\">不计</text><text x=\"230\" y=\"149\" text-anchor=\"start\" style=\"font-size:18px\">F: 故障</text><text x=\"230\" y=\"170\" text-anchor=\"start\" style=\"font-size:18px\">N: 正常</text>"
+    },
+    "random-variable-mapping": {
+      "caption": "四种数字判决样本点映射为 1 的个数。01 和 10 都映射为 1，因而它们的概率需要合并；图中给出映射关系，不假定四种样本等可能。",
+      "body": "<g stroke=\"#748ba6\" fill=\"none\" stroke-width=\"1.7\"><path d=\"M92 29L236 30M92 65L236 88M92 105L236 88M92 144L236 146\"/></g><g stroke=\"#7491b2\" fill=\"#ecf1f8\"><rect x=\"14\" y=\"13\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"49\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"89\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"128\" width=\"78\" height=\"32\" rx=\"5\"/></g><g stroke=\"#4d8798\" fill=\"#dcebe9\"><rect x=\"236\" y=\"13\" width=\"79\" height=\"34\" rx=\"5\"/><rect x=\"236\" y=\"71\" width=\"79\" height=\"34\" rx=\"5\"/><rect x=\"236\" y=\"129\" width=\"79\" height=\"34\" rx=\"5\"/></g><text x=\"53\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">00</text><text x=\"53\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px\">01</text><text x=\"53\" y=\"111\" text-anchor=\"middle\" style=\"font-size:18px\">10</text><text x=\"53\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px\">11</text><text x=\"276\" y=\"36\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"276\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"276\" y=\"152\" text-anchor=\"middle\" style=\"font-size:18px\">2</text>"
+    },
+    "random-variable-mixed-cdf": {
+      "caption": "混合 CDF：在 x=0 从 0 跳至 1/4（空心点为左极限、实心点为函数值），之后以斜率 3/8 线性增加至 x=2 时等于 1；其余区间为水平线。横轴 x，纵轴 F_X(x)。",
+      "body": "<g stroke=\"#617c9a\" stroke-width=\"1.3\" fill=\"none\"><path d=\"M34 144H322M49 156V12\"/><path d=\"M49 28H322M49 115H98M98 144V115M254 144V28\" stroke=\"#adbdca\" stroke-dasharray=\"4 4\"/><path d=\"M98 140V148M254 140V148M45 115H53M45 28H53\"/></g><path d=\"M34 144H98M98 115L254 28H320\" fill=\"none\" stroke=\"#266fa8\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><circle cx=\"98\" cy=\"144\" r=\"4.3\" fill=\"#fff\" stroke=\"#266fa8\" stroke-width=\"2\"/><circle cx=\"98\" cy=\"115\" r=\"4.3\" fill=\"#266fa8\" stroke=\"#266fa8\"/><text x=\"68\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px\">F</text><text x=\"33\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"33\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">¼</text><text x=\"98\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"254\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"316\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">x</text>"
+    },
+    "random-variable-square-preimage": {
+      "caption": "以 y=1/4 为例，X²≤1/4 的反像为 −1/2≤X≤1/2（橙色）。X 的支撑为 [−1,2]（蓝色线），必须取反像与支撑的交集；若 y>1，负边界先被支撑截断。",
+      "body": "<g stroke=\"#73899f\" fill=\"none\" stroke-width=\"1.4\"><path d=\"M20 92H315\"/><path d=\"M47 86V98M87 86V98M127 86V98M167 86V98M207 86V98M287 86V98\"/></g><path d=\"M47 92H287\" stroke=\"#4c87b4\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M87 92H167\" stroke=\"#e59448\" stroke-width=\"13\" stroke-linecap=\"round\"/><g stroke=\"#cf8145\" stroke-dasharray=\"3 3\"><path d=\"M87 85V44M167 85V44\"/></g><text x=\"47\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">−1</text><text x=\"87\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">−½</text><text x=\"127\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"167\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">½</text><text x=\"207\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"287\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"127\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">X²≤¼</text><text x=\"167\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px\">X 支撑域</text><text x=\"315\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px\">x</text>"
+    },
+    "dcdc-boost-buckboost": {
+      "caption": "深色箭头沿电感，蓝箭头标出开关闭合时的通路，绿箭头标出断开后的续流方向。二极管横挡为阴极，电容旁的加号标出正极板。",
+      "body": "<g transform=\"translate(0 0)\"><text x=\"5\" y=\"17\" text-anchor=\"start\" style=\"font-size:17px;fill:#203953\">升压</text><text x=\"302\" y=\"17\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">+10 V</text><path d=\"M23 27V48M10 48H36M16 56H30M23 56V78H291V66M291 39V27H235V49M222 49H248M222 56H248M235 56V78\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M284 39H298V66H284Z\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"272\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">R</text><text x=\"211\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">C</text><text x=\"56\" y=\"60\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">6 V</text><text x=\"252\" y=\"44\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">+</text><circle cx=\"235\" cy=\"27\" r=\"3\" fill=\"#203953\"/><circle cx=\"235\" cy=\"78\" r=\"3\" fill=\"#203953\"/><circle cx=\"132\" cy=\"27\" r=\"3\" fill=\"#203953\"/><g><path d=\"M132 27H174M190 27H235M190 16V38M174 17V37L190 27Z\" stroke=\"#007661\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(154 27) rotate(0)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#007661\"/></g><path d=\"M23 27H62a5 5 0 0 1 10 0a5 5 0 0 1 10 0a5 5 0 0 1 10 0a5 5 0 0 1 10 0H132\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(115 27) rotate(0)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#203953\"/><text x=\"82\" y=\"16\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">L</text><path d=\"M132 27V40L116 62M132 65V78\" stroke=\"#2159ae\" stroke-width=\"2.5\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"132\" cy=\"40\" r=\"3\" fill=\"#2159ae\"/><circle cx=\"132\" cy=\"65\" r=\"3\" fill=\"#2159ae\"/><path transform=\"translate(132 71) rotate(90)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#2159ae\"/><text x=\"151\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">S</text><circle cx=\"132\" cy=\"78\" r=\"3\" fill=\"#203953\"/></g><path d=\"M4 86H326\" stroke=\"#c4d2e0\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><g transform=\"translate(0 88)\"><text x=\"5\" y=\"17\" text-anchor=\"start\" style=\"font-size:17px;fill:#203953\">反相</text><text x=\"302\" y=\"17\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">−4 V</text><path d=\"M23 27V48M10 48H36M16 56H30M23 56V78H291V66M291 39V27H235V49M222 49H248M222 56H248M235 56V78\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M284 39H298V66H284Z\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"272\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">R</text><text x=\"211\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">C</text><text x=\"56\" y=\"60\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">6 V</text><text x=\"252\" y=\"73\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">+</text><circle cx=\"235\" cy=\"27\" r=\"3\" fill=\"#203953\"/><circle cx=\"235\" cy=\"78\" r=\"3\" fill=\"#203953\"/><circle cx=\"132\" cy=\"27\" r=\"3\" fill=\"#203953\"/><g transform=\"translate(367 0) scale(-1 1)\"><path d=\"M132 27H174M190 27H235M190 16V38M174 17V37L190 27Z\" stroke=\"#007661\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(154 27) rotate(0)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#007661\"/></g><path d=\"M23 27H75L99 13M102 27H132\" stroke=\"#2159ae\" stroke-width=\"2.5\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"75\" cy=\"27\" r=\"3\" fill=\"#2159ae\"/><circle cx=\"102\" cy=\"27\" r=\"3\" fill=\"#2159ae\"/><text x=\"88\" y=\"52\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">S</text><path transform=\"translate(55 27) rotate(0)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#2159ae\"/><path d=\"M132 27V33a4 4 0 0 1 0 8a4 4 0 0 1 0 8a4 4 0 0 1 0 8a4 4 0 0 1 0 8V78\" stroke=\"#203953\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(132 72) rotate(90)\" d=\"M-7 -5L6 0L-7 5Z\" fill=\"#203953\"/><text x=\"152\" y=\"59\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">L</text><circle cx=\"132\" cy=\"78\" r=\"3\" fill=\"#203953\"/></g>"
+    },
+    "dcdc-volt-second": {
+      "caption": "升压电路的一个周期。上轨为电感电流，下轨为电容电流，单位均为安培。下轨深灰线为零，正负面积相等。两轨纵轴刻度不同。",
+      "body": "<path d=\"M54 25V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"54\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M146 25V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"146\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">4</text><path d=\"M284 25V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"284\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">10</text><path d=\"M54 25H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"30\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">1.3</text><path d=\"M54 61H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"66\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0.7</text><path d=\"M54 81H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"86\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0.7</text><path d=\"M54 111H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"116\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0.1</text><path d=\"M54 116H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"121\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\"></text><path d=\"M54 146H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"151\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−0.6</text><text x=\"312\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">µs</text><text x=\"100\" y=\"17\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">闭合</text><text x=\"215\" y=\"17\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">断开</text><text x=\"307\" y=\"43\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">电感</text><text x=\"307\" y=\"63\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">A</text><text x=\"307\" y=\"104\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">电容</text><text x=\"307\" y=\"124\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">A</text><path d=\"M54 116H284\" stroke=\"#72859a\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 61L146 25L284 61\" stroke=\"#2159ae\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 146L146 146L146 81L284 111L284 146\" stroke=\"#007661\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/>"
+    },
+    "dcdc-ccm-dcm": {
+      "caption": "升压电感电流。临界与断续共用前四微秒的上升斜坡。橙色虚线在周期末触零，绿色实线提前两微秒回零。",
+      "body": "<path d=\"M54 26V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"54\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M146 26V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"146\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">4</text><path d=\"M238 26V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"238\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">8</text><path d=\"M284 26V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"284\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">10</text><path d=\"M54 26H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"31\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">1.3</text><path d=\"M54 80H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"85\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0.7</text><path d=\"M54 89H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"94\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\"></text><path d=\"M54 143H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"148\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0</text><text x=\"312\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">µs</text><text x=\"39\" y=\"111\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0.6</text><path d=\"M41 102L54 89\" stroke=\"#203953\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"9\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">A</text><text x=\"80\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">连续</text><text x=\"195\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#b24d11\">临界</text><text x=\"281\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">断续</text><path d=\"M54 80L146 26L284 80\" stroke=\"#2159ae\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 143L146 89L238 143L284 143\" stroke=\"#007661\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M146 89L284 143\" stroke=\"#b24d11\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"6 4\"/><circle cx=\"238\" cy=\"143\" r=\"4\" fill=\"#007661\"/>"
+    },
+    "dcdc-ripple-sizing": {
+      "caption": "升压输出相对初始内部电压的变化量。绿点标出端电压最低和最高值，右端竖线是下一次闭合时的电阻压降变化。",
+      "body": "<path d=\"M54 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"54\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M146 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"146\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">4</text><path d=\"M261 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"257\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">9</text><path d=\"M284 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"284\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">10</text><path d=\"M54 37H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"42\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M54 73H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"78\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−12</text><path d=\"M54 109H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"114\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−24</text><path d=\"M54 145H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"150\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−36</text><text x=\"312\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">µs</text><text x=\"22\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">mV</text><text x=\"96\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">电容内部</text><text x=\"214\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">输出端</text><path d=\"M54 37L146 109Q215 46 284 37\" stroke=\"#2159ae\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 73L146 145V67Q215 22 284 31V73\" stroke=\"#007661\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"146\" cy=\"145\" r=\"4\" fill=\"#007661\"/><circle cx=\"261\" cy=\"29.5\" r=\"4\" fill=\"#007661\"/><text x=\"295\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">+2.5</text><path d=\"M267 26L277 19\" stroke=\"#007661\" stroke-width=\"1.5\" fill=\"none\" stroke-linejoin=\"round\"/>"
     }
   }
 };
