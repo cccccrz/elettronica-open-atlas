@@ -729,6 +729,22 @@ window.ATLAS_FOCUS = {
           "mistake": "流套接字不是按 send 调用次数分消息；数据报边界与可靠性应区分。mmap 共享区域并不等于任意进程可以安全并发写，也不保证共享地址相同。不能用仅适用于线程共享的默认同步设置保护跨进程共享区。",
           "diagram": "os-ipc-socket-shm"
         }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：父子进程通过管道传递字节",
+          "language": "c",
+          "intro": "这个 POSIX C 程序只有一条单向管道。父进程写入一行短消息，子进程每次最多读取 5 字节，按实际读到的长度输出；当数据读完且所有写端引用关闭时退出。最后父进程回收子进程。以下代码在 Linux 的 GCC/C11 环境可直接编译运行。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <stdio.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\n// 循环处理短写；被信号中断时重试。\nstatic int write_all(int fd, const char *p, size_t n) {\n    while (n > 0) {\n        ssize_t k = write(fd, p, n);\n        if (k < 0 && errno == EINTR) continue;\n        if (k <= 0) {\n            if (k == 0) errno = EIO;\n            return -1;\n        }\n        p += k;\n        n -= (size_t)k;\n    }\n    return 0;\n}\n\nint main(void) {\n    int fd[2];\n    // 先创建同一条管道，再 fork，让子进程继承两端。\n    if (pipe(fd) == -1) { perror(\"pipe\"); return 1; }\n    pid_t pid = fork();\n    if (pid == -1) {\n        perror(\"fork\");\n        close(fd[0]); close(fd[1]);\n        return 1;\n    }\n\n    if (pid == 0) { // 子进程：只读取。\n        close(fd[1]); // 否则自己持有写端，排空后也等不到 EOF。\n        char buf[5];\n        for (;;) {\n            ssize_t n = read(fd[0], buf, sizeof buf);\n            if (n == 0) break; // 无剩余数据，且所有写端都已关闭。\n            if (n < 0) {\n                if (errno == EINTR) continue;\n                perror(\"read\"); _exit(1);\n            }\n            // read 返回实际字节数；不要把 buf 当成 C 字符串。\n            if (write_all(STDOUT_FILENO, buf, (size_t)n) == -1) {\n                perror(\"stdout\"); _exit(1);\n            }\n        }\n        close(fd[0]);\n        _exit(0);\n    }\n\n    // 父进程：只写入，不依赖父子之间的执行先后顺序。\n    close(fd[0]);\n    const char msg[] = \"hello, pipe\\n\";\n    int failed = write_all(fd[1], msg, sizeof msg - 1);\n    if (failed == -1) perror(\"write\");\n    close(fd[1]); // 在 waitpid 之前关闭父进程自己的写端。\n\n    int status;\n    pid_t done;\n    do { done = waitpid(pid, &status, 0); }\n    while (done == -1 && errno == EINTR);\n    if (done == -1) { perror(\"waitpid\"); return 1; }\n    return failed == 0 && WIFEXITED(status)\n           && WEXITSTATUS(status) == 0 ? 0 : 1;\n}\n",
+          "explanation": [
+            "先 pipe 再 fork：创建的两个描述符由子进程继承，父子引用的是同一条内核管道，并非两个独立管道。",
+            "关闭未使用的端：父进程保留写端，子进程保留读端。子进程若忘记关闭自己继承的写端，则父进程即使关闭写端，它仍可能在读完后永远等待 EOF。",
+            "字节流与短读：一次 write 不对应一次 read；缓冲区只有 5 字节，read 返回正数时按该长度输出，不依赖字符串终止符。当返回 0 时才表示 EOF。write_all 循环处理成功的短写及 EINTR，错误时返回。",
+            "先关闭父进程写端再等待子进程：子进程才能在缓冲排空后退出，父进程用 waitpid 回收并检查正常退出状态。父子执行先后由调度器决定；本例只有子进程输出，所以正常终端结果固定。",
+            "编译：cc -std=c11 -Wall -Wextra -Wpedantic pipe_demo.c -o pipe_demo，运行：./pipe_demo。程序演示常规阻塞管道的短消息传输；若所有读端关闭，写入还可能触发 SIGPIPE，生产程序需根据错误恢复策略处理此信号。"
+          ],
+          "output": "hello, pipe\n"
+        }
       ]
     },
     {
@@ -908,6 +924,326 @@ window.ATLAS_FOCUS = {
           "diagram": "estimation-risk"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-os-model",
+      "chapterTitle": "操作系统接口与资源管理",
+      "intro": "操作系统在受保护的硬件之上调度和分配资源。先理解应用请求内核服务的边界，再理解执行流与资源的区别，最后从状态和创建接口观察进程生命周期；后续章节再展开调度、通信和同步。",
+      "lessons": [
+        {
+          "id": "os-concurrency-os-model-kernel",
+          "title": "用户态、内核态与系统调用",
+          "english": "User mode, kernel mode and system calls",
+          "number": "01.01",
+          "definition": "**操作系统**（Operating system）负责管理 CPU、内存、存储和设备等资源，并为应用提供抽象接口及隔离保护。其核心受特权保护的代码称为**内核**（Kernel）。在典型具备硬件保护的通用计算机中，应用在**用户态**（User mode）执行，不能任意操作受保护的资源；内核在**内核态**（Kernel mode）执行，能够使用受保护硬件功能。应用通过**系统调用**（System call）请求内核执行操作。",
+          "formula": "一次典型系统调用涉及用户代码进入受控内核入口、检查参数/权限、执行服务、返回结果或错误。若调用不阻塞且没有被调度切换，则可由原线程返回用户代码。这与切换到另一个进程不是同一件事。",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "资源抽象和访问保护",
+              "body": "CPU 可由操作系统分时给多个执行流；内存映射使应用通常使用独立虚拟地址空间；文件抽象将存储对象统一为可打开、读取、写入的接口；设备通过驱动和接口提供访问。保护机制包括处理器特权级和虚拟内存权限检查等。用户态的管理员进程仍执行用户态代码，只拥有系统所定义的额外授权；管理员身份并不等于 CPU 处于内核态。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "系统调用如何跨越边界",
+              "body": "以应用读取文件为例：调用 read(fd, buf, count) 的库封装按体系结构 ABI 准备参数并进入内核。内核验证描述符、访问条件与用户内存范围，读取可用数据或等待 I/O；最终向调用线程返回结果。CPU 使用受控入口和特权级切换，而不是允许程序任意调用内核地址。若操作等待，调度器可在此期间运行其他执行流；若无需等待，通常不要求切换到另一进程。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "接口类别与典型操作",
+              "body": "常见内核服务包括进程管理（创建执行、等待、终止，例如 fork、execve、waitpid）、文件管理（open、read、write、close）、设备访问（read、write、ioctl）、系统信息（getpid、clock_gettime）、通信（pipe、socket）和保护（chmod 等）。这些是功能类别，不代表每个系统有完全相同的调用名或实现。同一调用也可能涉及多个类别，例如 open 同时涉及文件及访问保护。"
+            },
+            {
+              "number": "01.01.04",
+              "title": "库函数、异常与中断",
+              "body": "系统调用一般由应用同步请求；处理器异常（Exception）可能源于当前指令，例如非法访问；硬件中断（Interrupt）可以由设备异步触发。三者通常经受控入口交由内核处理，但触发原因不同。C 标准库的 strlen、printf、malloc 等是库函数：strlen 可完全在用户态执行，printf 可能先缓冲再通过写入接口调用内核，malloc 也可能使用已有的内存池。不能单凭 C 函数名或一次 API 调用判断进入内核的次数。POSIX read 在常见情况下返回实际字节数，错误返回 -1 并设置 errno；应按具体接口检查，不能将这一规则任意套给全部函数。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "应用通过 strlen 计算字符串长度，然后调用 read 请求从已打开的文件读取8字节。若读取立即成功且未发生调度切换，哪些步骤必然需要内核服务？是否必须切换进程？",
+              "solution": "strlen 不需要内核服务即可完成；read 的文件服务由内核提供（典型 POSIX 系统库封装进入内核）。即使 CPU 从用户态切换到内核态再返回，也不必切换到另一个进程。实际 read 返回值仍须检查。"
+            },
+            {
+              "prompt": "某次 I/O 读取请求进入内核后发现设备尚未完成操作，原线程等待；另一线程获得 CPU。请区分这里的两类切换。",
+              "solution": "进入内核是特权模式切换；让原线程停止、保存其状态并恢复另一线程状态是上下文切换。设备完成事件后原线程通常变成可运行，仍需等到调度后才能继续。"
+            }
+          ],
+          "example": "应用通过 strlen 计算字符串长度，然后调用 read 请求从已打开的文件读取8字节。若读取立即成功且未发生调度切换，哪些步骤必然需要内核服务？是否必须切换进程？",
+          "mistake": "系统调用不等于普通函数调用；用户态不是“程序没有管理员权限”的同义词；模式切换不一定改变正在执行的线程。设备中断也不是由应用主动发起的系统调用。",
+          "diagram": "os-model-mode"
+        },
+        {
+          "id": "os-concurrency-os-model-process-thread",
+          "title": "进程、线程与上下文切换",
+          "english": "Processes, threads and context switching",
+          "number": "01.02",
+          "definition": "**进程**（Process）是正在执行的程序实例及其受操作系统管理的资源环境。程序文件是静态代码，同一个文件可启动多个独立进程。**线程**（Thread）是进程内的一条执行流，拥有自己的执行位置、栈和寄存器状态；同进程各线程通常共享地址空间及打开的文件。这里讨论典型 POSIX 内核调度线程，其他运行时可能另有用户级线程模型。",
+          "formula": "若一个简化单核系统每轮执行任务 \\(q\\) 时间，再发生一次代价为 \\(s\\) 的上下文切换，忽略其他开销并且持续有任务就绪：\\[\\eta=\\frac{q}{q+s}\\]\\[U_{\\mathrm{switch}}=\\frac{s}{q+s}\\]\\(\\eta\\) 为这一定义下有用任务执行时间占比，并不等同含内核执行的所有 CPU 繁忙时间比例。",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "进程资源与线程私有执行状态",
+              "body": "进程通常包含虚拟地址空间、程序代码、数据、堆、打开的文件描述符及进程级权限等。操作系统为进程保存控制信息（Process control block, PCB）；线程有执行位置、寄存器、栈指针、私有栈及线程级控制信息（Thread control block, TCB）。具体内核的数据结构名与布局不一定如此划分。不同线程的栈通常在同一进程地址空间内，所以“线程私有栈”是用途与约定，不必然对其他线程实施硬件访问隔离。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "共享内存与隔离的代价",
+              "body": "同一进程的线程可以共享全局变量和堆对象，创建或通信通常比完全隔离的进程更方便；但是共同访问可变状态时需要正确同步。不同进程一般拥有独立虚拟地址空间，但可有显式共享映射；两个进程的某个虚拟地址数值相同，不意味着它们访问同一个物理对象。共享地址与进程间通信的机制见后续 IPC 章节。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "保存与恢复执行流",
+              "body": "**上下文切换**（Context switch）是处理器停止执行一个可恢复的执行流，并保存其必要状态，再恢复另一执行流的状态，使后者从适当位置继续。常见触发包括时间片到期、阻塞或就绪事件引起的调度。处理器状态可能包括程序计数器、栈指针和寄存器；切换不同进程时还可能切换地址空间上下文。缓存、TLB 等微体系结构影响可能增加实际成本，并非所有切换都清空全部缓存或 TLB。"
+            },
+            {
+              "number": "01.02.04",
+              "title": "并发与并行及其开销",
+              "body": "**并发**（Concurrency）表示多个任务在重叠时间段内推进，单核也可通过交替执行实现；**并行**（Parallelism）表示多个执行单元同时工作，多核可同时运行不同线程。切换不是任务自身的业务计算，过于频繁可能降低有效执行占比。示例公式只用于每轮恰好一次切换的理想模型；真实代价依具体硬件、调度、缓存和负载而变化，不能用固定数字推断实际系统性能。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在单核教学模型中，持续就绪的任务每轮执行 \\(q=4\\,\\mathrm{ms}\\)，再花 \\(s=0.1\\,\\mathrm{ms}\\) 做切换。求有效执行时间占比。若把时间片减半、其余假设不变，结果如何？",
+              "solution": "原占比 \\(4/(4+0.1)\\approx97.56\\%\\)，切换占比约2.44%。减为2 ms 后占比 \\(2/(2+0.1)\\approx95.24\\%\\)。这个比较只说明假定切换次数增加时比例降低，不能单独决定真实调度策略。"
+            },
+            {
+              "prompt": "进程 P 中的线程 A、B 都访问同一个堆对象；进程 Q 中也有数值相同的虚拟地址。三者是否一定共享该对象？若 A 让出 CPU 给 B，是否一定更换地址空间？",
+              "solution": "A 与 B 属于同一进程，可通过有效引用访问同一对象，但需同步修改。Q 的地址空间通常独立，相同数值不表示相同对象，除非明确建立共享映射。A 到 B 是线程上下文切换，通常无需切换到另一个进程的地址空间。"
+            }
+          ],
+          "example": "在单核教学模型中，持续就绪的任务每轮执行 \\(q=4\\,\\mathrm{ms}\\)，再花 \\(s=0.1\\,\\mathrm{ms}\\) 做切换。求有效执行时间占比。若把时间片减半、其余假设不变，结果如何？",
+          "mistake": "线程不是程序的另一份完整独立内存；单核并发不等于同时执行；上下文切换不是所有系统调用的必经步骤，也不能认定所有 CPU 忙碌时间都是应用有效工作。",
+          "diagram": "os-model-process"
+        },
+        {
+          "id": "os-concurrency-os-model-process-state",
+          "title": "进程状态与进程创建",
+          "english": "Process states and process creation",
+          "number": "01.03",
+          "definition": "进程生命周期可用简单状态模型描述。**就绪**（Ready）表示已具备执行条件但等待 CPU；**运行**（Running）表示正占有 CPU；**阻塞**（Blocked）表示等待某个事件而暂不可执行。创建和终止也是生命周期中的状态。多线程操作系统的调度状态常具体归属于线程或任务；以下先用单线程进程理解。",
+          "formula": "在简化单核状态模型中，调度：就绪→运行；被抢占：运行→就绪；发起需等待的 I/O：运行→阻塞；事件完成：阻塞→就绪。终止：运行→终止。实际 OS 还可能区分挂起、停止和可等待的终止状态。",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "就绪与阻塞的区别",
+              "body": "就绪任务缺少的是 CPU，可进入就绪队列；阻塞任务缺少的是完成事件，例如等待 I/O，而不是单纯 CPU 时间。阻塞期间事件完成只使任务具备可运行条件，一般先成为就绪，由调度器选择后再运行。若 CPU 当时空闲或优先级规则允许，接下来的调度可能立即选中它。此状态模型是后续 CPU 调度时间线的基础。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "fork：创建子进程并区分路径",
+              "body": "POSIX fork 成功时在子进程中返回 0，在父进程中返回新子进程的 PID；失败时仅在调用者返回 -1，不创建子进程。成功后两条执行流都从 fork 返回位置继续，但普通私有内存写入相互隔离。Linux 通常以写时复制（Copy-on-write）避免立即复制所有私有内存页；已经明确建立的共享映射仍可共享。继承的文件描述符可能引用同一个打开文件描述（Open file description），所以文件偏移等状态可能共享。两进程随后由调度器安排，不能从 fork 语句次序推断打印先后。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "exec：替换程序而非新建 PID",
+              "body": "POSIX exec 系列将调用进程当前程序映像替换为另一个程序；通常从新的入口代码开始运行，进程 PID 保持不变。成功的 execve 不返回旧代码；失败返回 -1 并设置 errno。参数数组与环境数组需要正确终止；标有 close-on-exec 的文件描述符在成功 exec 时关闭，其他符合条件的描述符可保留。多线程进程 fork 后，子进程只有调用 fork 的线程；到 exec 前须遵守 POSIX 对异步信号安全操作的限制。普通教材中的 fork→exec 通常假设单线程父进程。"
+            },
+            {
+              "number": "01.03.04",
+              "title": "wait：取得子进程退出状态",
+              "body": "父进程可用 wait 或 waitpid 等待子进程状态变化；通常 waitpid(pid, &status, 0) 等待指定子进程终止并回收退出状态。正常退出用 WIFEXITED 判断，再用 WEXITSTATUS 取退出码；若因信号结束，应使用相应状态宏。若子进程终止却仍未被等待回收，在典型 Unix 模型会留下僵尸进程（Zombie process）记录，不再运行用户程序；某些明确的信号处理设置可使系统自动回收，具体依接口。waitpid 的 WNOHANG 允许不阻塞检查，返回0表示当前没有可报告的状态变化。"
+            },
+            {
+              "number": "01.03.05",
+              "title": "把三条接口连成一次运行",
+              "body": "典型单线程父进程启动工具：先 fork 检查结果；父进程在大于0的返回分支继续工作，或稍后 waitpid 取得子进程退出结果；子进程在返回0的分支调用 execve。若 execve 失败，子进程应报告或按既定协议结束，通常使用 _exit 避免重复执行父进程后续逻辑及重复刷新继承的标准库缓冲。父进程不能通过等待直接获得子进程所有内存数据，进程间数据交换另需 IPC。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
+              "solution": "fork 后有 P 与一个子进程，共两个。execve 仅替换子进程程序映像，不会再新建第三个 PID。成功 waitpid 后，先使用 WIFEXITED(status) 检查正常退出，再以 WEXITSTATUS(status) 读取当前退出码。"
+            },
+            {
+              "prompt": "单线程任务在 \\(t=0\\) 进入就绪，\\(t=2\\) 被调度运行，\\(t=4\\) 发起必须等待的 I/O，\\(t=7\\) I/O 完成，但 \\(t=9\\) 才再次获 CPU。指出各时段状态。",
+              "solution": "\\([0,2)\\) 就绪，\\([2,4)\\) 运行，\\([4,7)\\) 阻塞，\\([7,9)\\) 就绪，9时刻再次运行。I/O 完成不是必然直接运行；阻塞段不属于就绪等待。"
+            }
+          ],
+          "example": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
+          "mistake": "fork 的父进程返回值不是0，失败也不会新增子进程；exec 成功不返回旧代码且通常保留 PID。wait 获取子进程状态而不是把子进程内存复制给父进程。阻塞与就绪等待不同，僵尸不是仍在执行的进程。",
+          "diagram": "os-model-states"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "stat-signal-prediction-wiener",
+      "chapterTitle": "线性预测与 Wiener 滤波",
+      "intro": "将前章随机向量最小均方估计的方法放到时间序列上：从过去预测当前，利用平稳结构求解尤尔–沃克方程和阶数递推，再把目标推广到另一随机信号的维纳滤波。最后区分有限预测残差、创新与真实时序模型。",
+      "lessons": [
+        {
+          "id": "stat-signal-prediction-wiener-linear-prediction",
+          "title": "线性预测模型、预测误差与局部条件",
+          "english": "Linear prediction",
+          "number": "05.01",
+          "definition": "已知一段历史观测，希望估计下一时刻的未知信号。**线性预测**（Linear prediction）用过去有限个样本的加权组合估计当前样本。这里以实值或复值、离散时间、具有有限二阶矩的广义平稳（WSS）过程为对象。先减去恒定均值 \\(\\mu\\)，把预测的中心化序列记作 \\(X[n]\\)；原始信号的估计应再加回 \\(\\mu\\)。本章采用直接预测系数 \\(a_j\\)，而非前章的共轭权重向量。",
+          "formula": "\\[\\hat X_p[n]=\\sum_{j=1}^p a_j X[n-j]\\]\\[e_p[n]=X[n]-\\hat X_p[n]\\]\\[P_p=E[|e_p[n]|^2]\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "下一拍与滤掉当前噪声的不同",
+              "body": "预测时只能利用 \\(n-1,n-2,\\ldots,n-p\\)，不能把当前目标 \\(X[n]\\) 当作输入，否则取它本身就会产生无意义的零误差。对实值或复值序列，平方模是统计量的无负误差度量。前章正交原理要求最优残差与所用的过去样本方向正交：\\[E[e_p[n]X^*[n-i]]=0\\]\\[i=1,\\ldots,p.\\] 在前章写作 \\(\\mathbf w^H\\mathbf X\\) 时，直接系数满足 \\(a_i=w_i^*\\)，两种记号含义一致。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "局部最优与整段过程的固定模型",
+              "body": "若只提供某个时刻的一组有限随机变量与协方差，可以为该目标求一个局部最优预测器；这不足以断言同样关系适用于所有时刻。对于确实 WSS 的过程，固定阶数每个时刻拥有相同的二阶预测问题，因而同一组最优系数及误差方差适用于所有时刻。若该条件下 \\(P_p=0\\)，每个时刻的残差几乎处处为零；离散时间索引可数，于是关系可在全序列同时几乎处处成立。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "有限阶残差的知识边界",
+              "body": "一阶或有限阶最优残差只需与那几个用于预测的样本正交。即便过程 WSS，也不能仅凭这组方程宣称残差在所有滞后上不相关。假定真实稳定 AR 模型、或使用无限过去的真正线性创新，才能在相应条件下得到白色残差；本章后文分别说明。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令 \\(U,V,W\\) 为彼此独立、零均值、单位方差的随机符号。构造四拍随机序列 \\(X[0]=U,X[1]=V,X[2]=U,X[3]=W\\)。分别用前两拍预测 \\(X[2]\\) 及 \\(X[3]\\)，求局部最小均方误差。",
+              "solution": "预测 \\(X[2]=U\\) 时，直接选 \\(a_1=0,a_2=1\\)，误差为零。预测 \\(X[3]=W\\) 时，过去两拍为 \\(U,V\\)，两者与目标皆不相关，所以最优系数均为零，误差方差为 1。同一组系数不能预测整段。该有限序列不满足对应全序列 WSS 条件：两拍间隔的 \\(E[X[2]X[0]]=1\\)，而 \\(E[X[3]X[1]]=0\\)。"
+            }
+          ],
+          "example": "令 \\(U,V,W\\) 为彼此独立、零均值、单位方差的随机符号。构造四拍随机序列 \\(X[0]=U,X[1]=V,X[2]=U,X[3]=W\\)。分别用前两拍预测 \\(X[2]\\) 及 \\(X[3]\\)，求局部最小均方误差。",
+          "mistake": "预测不是任意使用当前输入的回归。局部零误差并不自动形成全时域递推关系；同时不要把有限阶正交的残差当作白噪声。",
+          "diagram": "prediction-taps"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-yule-walker",
+          "title": "尤尔–沃克方程与托普利茨矩阵",
+          "english": "Yule–Walker equations and Toeplitz matrix",
+          "number": "05.02",
+          "definition": "对中心化 WSS 过程定义 \\(R[k]=E[X[n+k]X^*[n]]\\)。应用上一节的正交条件得到 **尤尔–沃克方程**（Yule–Walker equations），也就是一组具有特殊相关矩阵结构的正规方程。这里直接系数 \\(a_j\\) 对应 \\(\\hat X_p[n]=\\sum_j a_jX[n-j]\\)，不额外取共轭。定义矩阵 \\(\\mathbf T_p\\) 的第 \\(i\\) 行第 \\(j\\) 列为 \\(R[i-j]\\)，右侧 \\(\\mathbf r_p\\) 的第 \\(i\\) 项为 \\(R[i]\\)。",
+          "formula": "\\[\\sum_{j=1}^p a_jR[i-j]=R[i]\\]\\[\\mathbf T_p\\mathbf a=\\mathbf r_p\\]\\[P_p=R[0]-\\sum_{j=1}^p a_jR[-j]\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "为什么对角线相同",
+              "body": "过去第 \\(j\\) 拍和过去第 \\(i\\) 拍的时间差是 \\((n-j)-(n-i)=i-j\\)。因此 \\(E[X[n-j]X^*[n-i]]=R[i-j]\\)；平稳性使矩阵元素只依赖行列号之差。所有同一条对角线的元素相同，这叫 **托普利茨矩阵**（Toeplitz matrix）。复值时 \\(R[-k]=R[k]^*\\)，故矩阵 Hermitian；实值自相关是偶函数，矩阵同时实对称。例如两阶矩阵为 \\[\\begin{bmatrix}R[0]&R[-1]\\\\R[1]&R[0]\\end{bmatrix}.\\] 注意此处行列方向由直接系数及相关定义决定。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "从正交条件得到误差公式",
+              "body": "残差与每个过去样本正交，也就与最优预测值正交。于是 \\(E[e_p[n]X^*[n]]=P_p\\)，将残差代入等式左侧即得到 \\(R[0]-\\sum_j a_jR[-j]\\)，这是非负实数。在复值计算中若出现明显负值或虚部，应检查共轭方向、相关估计及数值误差。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "预测方程与真实 AR 模型的关系",
+              "body": "只从 WSS 和有限阶最优性出发，可得到这组方程，不需要先假设信号为 AR。若观测协方差正定，普通线性求解即可；秩亏时可按前章的伪逆方法处理。只有另加真实稳定因果 AR 模型及白色驱动的创新条件，预测系数才直接等于真实 AR 参数，误差方差才是驱动白噪声方差。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某实值中心化 WSS 过程满足 \\(R[0]=10,R[1]=4,R[2]=1\\)。求二阶线性预测系数及最小误差。可由一个合法非负谱产生这些相关值，例如 \\(10+8\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+              "solution": "\\[\\begin{bmatrix}10&4\\\\4&10\\end{bmatrix}\\begin{bmatrix}a_1\\\\a_2\\end{bmatrix}\\]\\[=\\begin{bmatrix}4\\\\1\\end{bmatrix}.\\] 解两式得 \\(a_1=3/7,a_2=-1/14\\)。代入误差式：\\[P_2=10-4(3/7)+1/14\\]\\[=117/14.\\] 因为尚未给出更高延迟相关或模型假设，不能由此宣布预测误差白化。"
+            }
+          ],
+          "example": "某实值中心化 WSS 过程满足 \\(R[0]=10,R[1]=4,R[2]=1\\)。求二阶线性预测系数及最小误差。可由一个合法非负谱产生这些相关值，例如 \\(10+8\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+          "mistake": "托普利茨不是所有协方差矩阵的一般性质；它来自 WSS 的规则等间隔抽样。尤尔–沃克方程既可用于有限预测，也可在额外 AR 模型假设下用于参数估计。",
+          "diagram": "prediction-toeplitz"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-levinson-durbin",
+          "title": "莱文森–德宾递推与反射系数",
+          "english": "Levinson–Durbin recursion",
+          "number": "05.03",
+          "definition": "对正定 Hermitian 托普利茨相关矩阵，若直接逐阶解新的线性方程会重复大量运算。**莱文森–德宾递推**（Levinson–Durbin recursion）从零阶开始，复用前一阶系数与剩余误差，构造更高阶预测。用 \\(a_j^{(m)}\\) 表示第 \\(m\\) 阶直接预测系数，\\(P_m\\) 为其误差方差。反射系数的正负号与本章使用的直接预测系数一致。",
+          "formula": "\\[P_0=R[0]\\]\\[B_m=R[m]-\\sum_{j=1}^{m-1}a_j^{(m-1)}R[m-j]\\]\\[\\kappa_m=B_m/P_{m-1}\\]\\[a_m^{(m)}=\\kappa_m\\]\\[a_j^{(m)}=a_j^{(m-1)}\\]\\[-\\kappa_m(a_{m-j}^{(m-1)})^*\\]\\[P_m=(1-|\\kappa_m|^2)P_{m-1}\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "新加入的一拍有多少新信息",
+              "body": "把原第 \\(m-1\\) 阶预测器的误差向前后两个方向构造；新增较早样本相对原预测空间的正交剩余是一个反向预测误差。前向残差和这个反向残差的互相关就是反射系数分子 \\(B_m\\)，反向残差方差为 \\(P_{m-1}\\)。将前向残差投影到新的正交方向后，误差方差减少 \\(|\\kappa_m|^2P_{m-1}\\)。这便解释了递推分母、系数修正和误差减少项，而不是把新系数附加到旧系数后原样不动。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "复共轭、下标与计算顺序",
+              "body": "**反射系数**（Reflection coefficient）\\(\\kappa_m\\) 是阶数 \\(m\\) 时加入新方向的系数。更新旧系数时取逆序共轭 \\((a_{m-j}^{(m-1)})^*\\)，只对 \\(1\\le j<m\\) 生效。特别要用上一阶完整系数的副本同时更新，不能在数组内先改前项再用已改的新值计算后项。实值时共轭可省略。若改用 \\(A(z)=1+\\sum b_jz^{-j}\\) 作为预测误差滤波器，则 \\(b_j=-a_j\\)，反射系数的教材符号可能相反。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "稳定的前提与停止规则",
+              "body": "含目标样本与 \\(m\\) 个过去样本的增广相关矩阵 \\(\\mathbf T_{m+1}\\) 严格正定时，\\(P_{m-1}>0\\)、\\(|\\kappa_m|<1\\)，误差非增且仍为正；递推复杂度约为 \\(O(p^2)\\)。若仅过去样本矩阵 \\(\\mathbf T_m\\) 正定而增广矩阵半正定，则允许 \\(|\\kappa_m|=1\\)、\\(P_m=0\\)。例如零均值单位方差的随机常量过程 \\(X[n]=U\\)，有 \\(R[k]=1\\)：在 \\(m=1\\) 时，\\(P_0=1\\)、\\(\\kappa_1=1\\)、\\(P_1=0\\)，下一阶必须停止，不能继续除以零；可按秩亏处理。若相关矩阵理论上半正定但估计得到负方差或 \\(|\\kappa_m|>1\\)，应先检查矩阵正定性和估计方式，不盲目截断反射系数后宣布准确求解。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设实值 WSS 自相关 \\(R[0]=4,R[1]=1,R[2]=1\\)，从零阶用递推求一阶及二阶系数和误差方差。可选合法谱 \\(4+2\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+              "solution": "\\(P_0=4\\)。第一阶 \\(\\kappa_1=1/4,a_1^{(1)}=1/4\\)，\\(P_1=4(1-1/16)=15/4\\)。第二阶分子 \\(1-(1/4)\\cdot1=3/4\\)，故 \\(\\kappa_2=(3/4)/(15/4)=1/5\\)。更新 \\(a_1^{(2)}=1/4-(1/5)(1/4)=1/5\\)，\\(a_2^{(2)}=1/5\\)，得 \\(P_2=(15/4)(1-1/25)=18/5\\)。代入两阶矩阵 \\(\\mathbf T_2\\mathbf a\\) 也得到右侧 \\((1,1)^T\\)。"
+            }
+          ],
+          "example": "设实值 WSS 自相关 \\(R[0]=4,R[1]=1,R[2]=1\\)，从零阶用递推求一阶及二阶系数和误差方差。可选合法谱 \\(4+2\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+          "mistake": "反射系数不是所有阶数最终的普通预测系数；每升一阶，前面的系数也可能变化。正定性和旧系数复制是递推可靠性的关键。",
+          "diagram": ""
+        },
+        {
+          "id": "stat-signal-prediction-wiener-wiener-filter",
+          "title": "维纳滤波、频域形式与因果约束",
+          "english": "Wiener filtering",
+          "number": "05.04",
+          "definition": "**维纳滤波**（Wiener filtering）是在给定二阶统计条件下，用线性时不变滤波器从观测随机信号 \\(X[n]\\) 估计目标 \\(D[n]\\)，使误差 \\(e[n]=D[n]-\\hat D[n]\\) 的均方值最小。本节使用联合 WSS 的中心化离散时间信号，若有非零均值先减去均值，结果再加回目标均值。约定 \\(R_{DX}[k]=E[D[n+k]X^*[n]]\\)，互谱按这个定义做 DTFT。",
+          "formula": "\\[\\hat D[n]=\\sum_m h[m]X[n-m]\\]\\[\\sum_m h[m]R_X[k-m]=R_{DX}[k]\\]\\[H_{\\mathrm{nc}}(e^{j\\Omega})=\\frac{S_{DX}(\\Omega)}{S_X(\\Omega)}\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "维纳–霍普方程的索引范围",
+              "body": "对每个允许使用的观测延迟 \\(k\\)，要求 \\(E[e[n]X^*[n-k]]=0\\)。代入估计式便得到上方的 **维纳–霍普方程**（Wiener–Hopf equations）。非因果估计允许 \\(m\\in\\mathbb Z\\)，所以方程对所有整数延迟成立；因果估计只能用当前及过去，即 \\(m\\ge0\\)，只要求 \\(k\\ge0\\) 时成立。若为严格一步预测，则 \\(m,k\\ge1\\)。三种约束问题一般有不同最优误差。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "频域直接求解适用于非因果约束",
+              "body": "非因果方程对所有延迟成立，DTFT 后有 \\(HS_X=S_{DX}\\)。在普通密度存在且 \\(S_X>0\\) 的频率处，得到上述频域比值；若 \\(S_X=0\\)，该处无用于估计的观测功率，比例不能直接定义，谱矩阵半正定也要求互谱在那里为零。公式描述均方意义下可实现的最优双边线性估计（适当的加权平方可积条件下），不保证其冲激响应绝对可和或因果。因果最优解一般不能简单截去非因果冲激响应的负时延项。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "因果解为何需要白化和投影",
+              "body": "在可作稳定、因果且可逆的谱分解 \\(S_X=|G|^2\\) 时，一种典型解法是先以 \\(1/G\\) 白化观测使观测方向互相正交，再从这组白噪声样本中保留当前和过去的方向。其频域写作 \\[H_c=\\frac{1}{G}\\left[\\frac{S_{DX}}{G^*}\\right]_+,\\] 其中 \\([\\cdot]_+\\) 指在反变换后只保留非负时延，再作 DTFT。这里频响共轭与频率方向须沿用上文；它来自白化坐标，不是在原频响比值上直接做截断。当谱因子或可逆条件不满足时，应回到允许方向的正规方程或更一般的投影问题求解。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "零均值白噪声 \\(X[n]\\) 方差为 2，要求估计 \\(D[n]=X[n+1]\\)。比较非因果与因果维纳估计的 MSE，说明能否实际实时预测。",
+              "solution": "\\(R_{DX}[k]=2\\delta[k+1]\\)，所以 \\(S_{DX}=2e^{j\\Omega}\\)，\\(S_X=2\\)。非因果解 \\(H_{\\mathrm{nc}}=e^{j\\Omega}\\)，即 \\(h[-1]=1\\)，直接读取下一拍，MSE 为零。因果时只能用 \\(m\\ge0\\)；白噪声的下一拍与这些方向都不相关，最佳各系数为零，因此 \\(P_c=E[|D[n]|^2]=2\\)。非因果的零误差不是实时预测能力。 "
+            }
+          ],
+          "example": "零均值白噪声 \\(X[n]\\) 方差为 2，要求估计 \\(D[n]=X[n+1]\\)。比较非因果与因果维纳估计的 MSE，说明能否实际实时预测。",
+          "mistake": "频域比值通常是非因果最优解，不自动给实时可实现的因果滤波器；互谱次序和共轭方向、输入输出增益、谱零点都不可忽略。",
+          "diagram": "prediction-wiener-time"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-innovation-model",
+          "title": "创新过程、沃尔德表示与自回归/滑动平均模型",
+          "english": "Innovation process, Wold decomposition and AR/MA models",
+          "number": "05.05",
+          "definition": "对于零均值离散 WSS 过程，把当前样本正交投影到全部过去样本的闭线性张成空间，其残差称为 **创新**（Innovation）。这些新信息对所有过去线性观测正交。只要二阶过程平稳且预测使用相同的过去空间规则，不同时刻的创新互不相关、方差恒定；这里的“白色”描述二阶统计，不强制高斯或独立。",
+          "formula": "\\[\\varepsilon[n]=X[n]-\\hat X_{\\infty}[n]\\]\\[X[n]=X_d[n]+\\sum_{j=0}^{\\infty}\\psi_j\\varepsilon[n-j]\\]\\[\\psi_0=1,\\qquad\\sum_j|\\psi_j|^2<\\infty\\]",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "沃尔德表示与确定性部分",
+              "body": "**沃尔德分解**（Wold decomposition）指出，二阶平稳中心化过程可分为一个线性确定性部分 \\(X_d\\) 与一个由创新通过因果平方可和响应形成的纯非确定性部分；二者正交。上式是均方意义中的展开，若创新方差非零，归一取 \\(\\psi_0=1\\)。没有确定性部分时可只写无限滑动平均形式。随机相位的单频正弦即使 WSS，也可以从足够的过去线性样本完全预测，创新为零；因此 WSS 不等价于存在非退化的白噪声驱动且无确定性部分。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "有限 AR、MA 与 ARMA 的符号和条件",
+              "body": "**自回归模型**（Autoregressive model, AR）用有限过去信号加白色驱动描述当前样本，本章写为 \\[X[n]=\\sum_{j=1}^p a_jX[n-j]+W[n]\\]\\[A(z)=1-\\sum_{j=1}^p a_jz^{-j}.\\] 对有限阶 AR，若 \\(1/A(z)\\) 为因果 BIBO 稳定有理滤波器（约去公因子之后极点在单位圆内），白色驱动产生因果 WSS 输出。**滑动平均模型**（Moving-average model, MA）写为 \\(X[n]=\\sum_{j=0}^q b_jW[n-j]\\)，取有限响应、\\(b_0=1\\)，白色驱动下总可形成 WSS 输出，但其逆系统是否因果稳定取决于零点。结合两者得到 ARMA 模型。因果稳定与 MA 可逆不是同一个性质；仅凭 WSS 不能断言模型采用过去驱动而非未来驱动。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "有限预测模型不是自动识别真实阶数",
+              "body": "若真实模型为稳定因果 AR，且驱动白噪声与全部过去观测正交，则有限阶 AR 系数就是相应最优线性预测系数，残差为创新。对一般 WSS 数据，用有限 \\(p\\) 的尤尔–沃克方程构造的是一个预测器或本阶 AR 近似，不保证真实数据就由该模型生成。对纯非确定性过程的 Wold 表示也可能需要无限长响应，而非某个固定有限 AR 或 MA。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令真实模型为 \\(X[n]=(1/2)X[n-1]+W[n]\\)，其中 \\(W\\) 为零均值方差 3 的白噪声，从无穷过去经稳定因果递推产生 \\(X\\)。求方差、一拍相关、最佳一步预测及其误差谱。",
+              "solution": "因稳定递推的过去样本只含过去驱动，当前白噪声与过去样本正交。\\(R[0]=(1/4)R[0]+3\\)，故 \\(R[0]=4\\)；\\(R[1]=(1/2)R[0]=2\\)。一阶预测系数 \\(a_1=R[1]/R[0]=1/2\\)，误差为 \\(W[n]\\)，其谱恒为 3。原过程谱由 \\(H=1/(1-(1/2)e^{-j\\Omega})\\) 得到 \\[S_X(\\Omega)=\\frac{3}{5/4-\\cos\\Omega}.\\] 对同样的前两阶相关值拟合一阶预测器，如果不另给真实模型，不能断言误差谱也恒为 3。"
+            }
+          ],
+          "example": "令真实模型为 \\(X[n]=(1/2)X[n-1]+W[n]\\)，其中 \\(W\\) 为零均值方差 3 的白噪声，从无穷过去经稳定因果递推产生 \\(X\\)。求方差、一拍相关、最佳一步预测及其误差谱。",
+          "mistake": "Wold 是关于线性创新的表示，不表示所有随机过程都有有限 ARMA 模型，更不保证白色创新独立。AR 系数符号先与预测误差多项式统一，讨论 MA 可逆必须指定因果稳定逆。",
+          "diagram": ""
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -966,6 +1302,30 @@ window.ATLAS_FOCUS = {
     "estimation-risk": {
       "caption": "标量线性估计的均方误差随系数变化。纵轴显示 3 至约 7.3 的局部范围，最小点为系数 0.4、误差 3.2。",
       "body": "<path d=\"M36 131L306 131\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131L36 20\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M36 131.0L306 131.0\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"135.0\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><path d=\"M36 105.18604651162791L306 105.18604651162791\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"109.18604651162791\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">4</text><path d=\"M36 79.37209302325581L306 79.37209302325581\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"83.37209302325581\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">5</text><path d=\"M36 53.55813953488372L306 53.55813953488372\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"57.55813953488372\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">6</text><path d=\"M36 27.74418604651163L306 27.74418604651163\" stroke=\"#dbe3eb\" stroke-width=\"1\" fill=\"none\"/><text x=\"30\" y=\"31.74418604651163\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">7</text><text x=\"36.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">−0.5</text><text x=\"111.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0</text><text x=\"171.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0.4</text><text x=\"261.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"306.0\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1.3</text><polyline points=\"36.00,21.29 37.69,23.89 39.38,26.45 41.06,28.98 42.75,31.48 44.44,33.95 46.12,36.38 47.81,38.79 49.50,41.15 51.19,43.49 52.88,45.79 54.56,48.06 56.25,50.30 57.94,52.51 59.62,54.68 61.31,56.82 63.00,58.93 64.69,61.00 66.38,63.04 68.06,65.05 69.75,67.03 71.44,68.97 73.12,70.88 74.81,72.76 76.50,74.61 78.19,76.42 79.88,78.20 81.56,79.95 83.25,81.67 84.94,83.35 86.62,85.00 88.31,86.62 90.00,88.20 91.69,89.75 93.38,91.27 95.06,92.76 96.75,94.21 98.44,95.63 100.12,97.02 101.81,98.38 103.50,99.70 105.19,100.99 106.88,102.25 108.56,103.47 110.25,104.67 111.94,105.83 113.62,106.95 115.31,108.05 117.00,109.11 118.69,110.14 120.38,111.14 122.06,112.10 123.75,113.03 125.44,113.93 127.12,114.79 128.81,115.63 130.50,116.43 132.19,117.20 133.88,117.93 135.56,118.63 137.25,119.30 138.94,119.94 140.62,120.54 142.31,121.12 144.00,121.66 145.69,122.16 147.38,122.64 149.06,123.08 150.75,123.48 152.44,123.86 154.12,124.20 155.81,124.51 157.50,124.79 159.19,125.04 160.88,125.25 162.56,125.43 164.25,125.58 165.94,125.69 167.62,125.77 169.31,125.82 171.00,125.84 172.69,125.82 174.38,125.77 176.06,125.69 177.75,125.58 179.44,125.43 181.12,125.25 182.81,125.04 184.50,124.79 186.19,124.51 187.88,124.20 189.56,123.86 191.25,123.48 192.94,123.08 194.62,122.64 196.31,122.16 198.00,121.66 199.69,121.12 201.38,120.54 203.06,119.94 204.75,119.30 206.44,118.63 208.12,117.93 209.81,117.20 211.50,116.43 213.19,115.63 214.88,114.79 216.56,113.93 218.25,113.03 219.94,112.10 221.62,111.14 223.31,110.14 225.00,109.11 226.69,108.05 228.38,106.95 230.06,105.83 231.75,104.67 233.44,103.47 235.12,102.25 236.81,100.99 238.50,99.70 240.19,98.38 241.88,97.02 243.56,95.63 245.25,94.21 246.94,92.76 248.62,91.27 250.31,89.75 252.00,88.20 253.69,86.62 255.37,85.00 257.06,83.35 258.75,81.67 260.44,79.95 262.12,78.20 263.81,76.42 265.50,74.61 267.19,72.76 268.88,70.88 270.56,68.97 272.25,67.03 273.94,65.05 275.62,63.04 277.31,61.00 279.00,58.93 280.69,56.82 282.38,54.68 284.06,52.51 285.75,50.30 287.44,48.06 289.12,45.79 290.81,43.49 292.50,41.15 294.19,38.79 295.88,36.38 297.56,33.95 299.25,31.48 300.94,28.98 302.63,26.45 304.31,23.89 306.00,21.29\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.2\"/><circle cx=\"171.0\" cy=\"125.83720930232558\" r=\"4\" fill=\"#0f766e\"/><text x=\"183.0\" y=\"116.83720930232558\" text-anchor=\"start\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">最优点</text><text x=\"5\" y=\"18\" text-anchor=\"start\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">MSE</text><text x=\"170\" y=\"165\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">系数 a</text>"
+    },
+    "os-model-mode": {
+      "caption": "一次不阻塞且不发生任务切换的系统调用示意：原线程经受控入口使用内核服务并返回用户态。",
+      "body": "<defs><marker id=\"model-mode-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"4\" y=\"5\" width=\"322\" height=\"65\" rx=\"8\" fill=\"#eef5fb\" stroke=\"#90a4b8\"/><rect x=\"4\" y=\"108\" width=\"322\" height=\"64\" rx=\"8\" fill=\"#e1f1e7\" stroke=\"#90a4b8\"/><text x=\"45\" y=\"21\" text-anchor=\"middle\" font-size=\"14\">用户态</text><rect x=\"18\" y=\"30\" width=\"112\" height=\"29\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"74.0\" y=\"48.5\" text-anchor=\"middle\" font-size=\"13\">应用 / 库</text><rect x=\"198\" y=\"30\" width=\"112\" height=\"29\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"254.0\" y=\"48.5\" text-anchor=\"middle\" font-size=\"13\">同一线程</text><text x=\"164\" y=\"87\" text-anchor=\"middle\" font-size=\"13\">受控入口 / 返回</text><path class=\"axis\" d=\"M64 59L64 118\" marker-end=\"url(#model-mode-arr)\"/><path class=\"axis\" d=\"M266 118L266 59\" marker-end=\"url(#model-mode-arr)\"/><text x=\"45\" y=\"158\" text-anchor=\"middle\" font-size=\"14\">内核态</text><rect x=\"105\" y=\"135\" width=\"125\" height=\"29\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"167.5\" y=\"153.5\" text-anchor=\"middle\" font-size=\"13\">检查、处理请求</text><path class=\"axis\" d=\"M75 143L105 143\" marker-end=\"url(#model-mode-arr)\"/><path class=\"axis\" d=\"M230 143L266 143\" marker-end=\"url(#model-mode-arr)\"/>"
+    },
+    "os-model-process": {
+      "caption": "同进程 P 的两个线程共享资源，但各执行流拥有寄存器与栈；进程 Q 通常拥有独立地址空间。",
+      "body": "<defs><marker id=\"model-proc-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"4\" y=\"8\" width=\"202\" height=\"164\" rx=\"8\" fill=\"#eef5fb\" stroke=\"#90a4b8\"/><rect x=\"224\" y=\"8\" width=\"102\" height=\"164\" rx=\"8\" fill=\"#fff3db\" stroke=\"#90a4b8\"/><text x=\"105\" y=\"25\" text-anchor=\"middle\" font-size=\"15\">进程 P</text><text x=\"275\" y=\"25\" text-anchor=\"middle\" font-size=\"15\">进程 Q</text><rect x=\"15\" y=\"35\" width=\"180\" height=\"40\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"105.0\" y=\"59.0\" text-anchor=\"middle\" font-size=\"13\">共享代码 / 数据 / 堆</text><rect x=\"15\" y=\"95\" width=\"85\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.5\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">线程 A</text><rect x=\"110\" y=\"95\" width=\"85\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"152.5\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">线程 B</text><text x=\"57\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text><text x=\"152\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text><path class=\"axis\" d=\"M57 95L57 75\" marker-end=\"url(#model-proc-arr)\"/><path class=\"axis\" d=\"M152 95L152 75\" marker-end=\"url(#model-proc-arr)\"/><rect x=\"231\" y=\"36\" width=\"88\" height=\"40\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"275.0\" y=\"60.0\" text-anchor=\"middle\" font-size=\"13\">独立资源</text><rect x=\"234\" y=\"95\" width=\"82\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"275.0\" y=\"116.5\" text-anchor=\"middle\" font-size=\"13\">执行流</text><text x=\"275\" y=\"147\" text-anchor=\"middle\" font-size=\"12\">寄存器 / 栈</text>"
+    },
+    "os-model-states": {
+      "caption": "简化单线程状态机：运行者可能被抢占、等待事件或结束；事件完成先回到就绪。",
+      "body": "<defs><marker id=\"model-state-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"47.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">创建</text><rect x=\"126\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">就绪</text><rect x=\"245\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">运行</text><rect x=\"245\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">终止</text><rect x=\"126\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">阻塞</text><path class=\"axis\" d=\"M85 34L126 34\" marker-end=\"url(#model-state-arr)\"/><path class=\"axis\" d=\"M201 29L245 29\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"17\" text-anchor=\"middle\" font-size=\"11\">调度</text><path class=\"axis\" d=\"M245 46L201 46\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"62\" text-anchor=\"middle\" font-size=\"11\">抢占</text><path class=\"axis\" d=\"M282 52L282 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"302\" y=\"96\" text-anchor=\"middle\" font-size=\"11\">结束</text><path class=\"axis\" d=\"M255 52 Q217 66 206 90 L181 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"212\" y=\"91\" text-anchor=\"middle\" font-size=\"12\">等待事件</text><path class=\"axis\" d=\"M163 130L163 52\" marker-end=\"url(#model-state-arr)\"/><text x=\"111\" y=\"87\" text-anchor=\"middle\" font-size=\"12\">事件完成</text><text x=\"10\" y=\"167\" text-anchor=\"start\" font-size=\"11\">单线程简化状态</text>"
+    },
+    "prediction-taps": {
+      "caption": "示意：蓝色三拍是已知过去，橙色当前是未知目标。一步线性预测不得把当前目标本身放入观测向量。",
+      "body": "<path d=\"M26 104L307 104\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"165\" y=\"26\" text-anchor=\"middle\" font-size=\"12\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">已知过去的 p 拍 → 预测当前</text><path d=\"M55 104L55 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"55\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"55\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−3</text><text x=\"55\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M117 104L117 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"117\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"117\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−2</text><text x=\"117\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M179 104L179 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"179\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"179\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−1</text><text x=\"179\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M241 104L241 66\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"241\" cy=\"66\" r=\"5\" fill=\"#dc7622\"/><text x=\"241\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n</text><text x=\"241\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#dc7622\" font-family=\"math, Cambria Math, serif\">目标</text><path d=\"M55 51L179 51\" stroke=\"#2563eb\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M179 51L241 51\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\" stroke-dasharray=\"4 3\"/><path d=\"M241 51l-7 -4v8z\" fill=\"#64748b\"/>"
+    },
+    "prediction-toeplitz": {
+      "caption": "三阶 WSS 相关矩阵，元素为 R[i−j]。同一条对角线沿用相同滞后；颜色标记延迟绝对值，但复值情况下互为共轭而非必然相等。",
+      "body": "<text x=\"165\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">三阶相关矩阵：同一对角线相同</text><text x=\"56\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">行 / 列</text><text x=\"61\" y=\"62\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"111\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><rect x=\"85\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><text x=\"168\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><rect x=\"142\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−1]</text><text x=\"225\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><rect x=\"199\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#fde8c9\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−2]</text><text x=\"61\" y=\"93\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><rect x=\"85\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[1]</text><rect x=\"142\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><rect x=\"199\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−1]</text><text x=\"61\" y=\"124\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><rect x=\"85\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#fde8c9\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[2]</text><rect x=\"142\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[1]</text><rect x=\"199\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><text x=\"165\" y=\"155\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">对角线固定 i−j；相反滞后互为共轭</text>"
+    },
+    "prediction-wiener-time": {
+      "caption": "非因果估计可离线利用未来观测；因果实时估计只能使用当前和过去。未来时刻被交叉标记为不可用。",
+      "body": "<path d=\"M29 66L301 66\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M29 121L301 121\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"56\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−2</text><circle cx=\"56\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"56\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"117\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−1</text><circle cx=\"117\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"117\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"178\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n</text><circle cx=\"178\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"178\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"239\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n+1</text><circle cx=\"239\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"239\" cy=\"121\" r=\"4\" fill=\"#dc7622\"/><text x=\"165\" y=\"30\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">两类估计可使用哪些观测时刻？</text><text x=\"165\" y=\"53\" text-anchor=\"middle\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">非因果：可使用未来（绿）</text><text x=\"165\" y=\"108\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">因果：未来不可用（橙）</text><path d=\"M232 114L246 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/><path d=\"M246 114L232 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/>"
     }
   }
 };
