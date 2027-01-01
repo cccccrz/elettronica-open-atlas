@@ -2729,6 +2729,165 @@ window.ATLAS_FOCUS = {
           "diagram": "random-vector-conditional-slice"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-limit-theorems",
+      "chapterTitle": "收敛概念与大数定律",
+      "intro": "重复测量的平均为什么稳定？误差波动为什么常接近正态？本章区分不同收敛标准、两种大数定律、标准化中心极限定理和无需精确分布的概率界。",
+      "lessons": [
+        {
+          "id": "probability-limit-theorems-convergence",
+          "title": "依概率、几乎处处及均方收敛",
+          "english": "Convergence in probability, almost surely and in mean square",
+          "number": "05.01",
+          "definition": "对定义在同一概率空间上的随机变量序列 \\(X_n\\) 与随机变量 \\(X\\)，收敛可以有不同含义：大量重复试验中偏差超过阈值的概率消失；单条无限样本路径几乎必然收敛；或偏差平方的期望消失。这三种标准分别用于概率逼近、样本路径分析和二阶误差分析。",
+          "formula": "\\[X_n\\xrightarrow{P}X:\\ \\forall\\varepsilon>0,\\]\\[P(|X_n-X|>\\varepsilon)\\to0.\\]\\[X_n\\xrightarrow{a.s.}X:\\ P(\\lim_n X_n=X)=1.\\]\\[X_n\\xrightarrow{L^2}X:\\ E[|X_n-X|^2]\\to0.\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "依概率收敛与样本路径收敛",
+              "body": "**依概率收敛**（Convergence in probability）要求对任意固定正阈值 \\(\\varepsilon\\)，偏离目标超过阈值的概率随 \\(n\\) 增大趋于 0。它不保证某一条无限样本路径从此再也不会偏离。**几乎处处收敛**（Almost sure convergence）则要求逐条路径的极限等于目标，例外路径集合的概率为 0；这比每个有限时刻的偏差概率变小更强。几乎处处收敛推出依概率收敛：若 \\(X_n\\to X\\) 几乎处处，则指标变量 \\(\\mathbf 1_{\\{|X_n-X|>\\varepsilon\\}}\\to0\\) 几乎处处，且始终介于 0 与 1，取期望并应用有界收敛定理即可。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "均方误差与收敛关系",
+              "body": "**均方收敛**（Mean-square convergence）指平方误差期望趋于 0，通常在具有有限二阶矩的序列与目标上讨论。用本章 05.04 的 Markov 不等式可知 \\[P(|X_n-X|>\\varepsilon)\\leq\\frac{E[|X_n-X|^2]}{\\varepsilon^2}.\\] 因而均方收敛也推出依概率收敛。图中的两条箭头均不可反推；均方收敛与几乎处处收敛之间在一般模型下也没有蕴含关系。另一个常见概念是**依分布收敛**（Convergence in distribution）：在极限 CDF 的每个连续点，序列 CDF 收敛至该 CDF。依概率收敛可推出依分布收敛，但后者只比较分布，不要求同一概率空间中的变量逐次接近。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "少见的大误差为何危险",
+              "body": "令 \\(U\\) 在 \\((0,1)\\) 均匀分布，定义 \\(X_n=n\\mathbf1_{\\{U<1/n\\}}\\)。对任意固定 \\(U>0\\)，充分大的 \\(n\\) 使指标为零，因此 \\(X_n\\to0\\) 几乎处处，也依概率收敛。然而 \\(E[X_n^2]=n^2/n=n\\)，并不均方收敛。虽然错误发生概率下降，但错误幅值增加得太快。反过来，若 \\(A_n\\)（\\(n\\geq2\\)）独立且 \\(P(A_n)=1/n\\)，令 \\(Y_n=\\mathbf1_{A_n}\\)，则 \\(E[Y_n^2]=1/n\\to0\\)；可证明几乎必然无限次取 1，所以不几乎处处收敛到 0。因为从任意 \\(N\\geq2\\) 起一直不发生事件的概率为 \\(\\lim_{M\\to\\infty}\\prod_{n=N}^{M}(1-1/n)=0\\)，再对所有可能的 \\(N\\) 作可数并仍是零概率。"
+            }
+          ],
+          "example": "某误差 Z_n 等于 2（概率 1/n），否则等于 0。判断它是否均方收敛及依概率收敛到 0；能否仅凭这些边缘概率确定几乎处处收敛？",
+          "examples": [
+            {
+              "prompt": "某误差 Z_n 等于 2（概率 1/n），否则等于 0。判断它是否均方收敛及依概率收敛到 0；能否仅凭这些边缘概率确定几乎处处收敛？",
+              "solution": "\\(E[Z_n^2]=4/n\\to0\\)，所以均方和依概率收敛都成立。几乎处处收敛涉及不同 \\(n\\) 之间在同一概率空间上的关系，仅给出边缘概率不足以判断。"
+            },
+            {
+              "prompt": "令 X_n 恒等于确定数 1/n。它是否满足三种收敛到 0 的标准？",
+              "solution": "对每条路径均有 \\(X_n\\to0\\)，因此几乎处处收敛。任意固定正阈值最终不会被超过，因此依概率收敛；平方误差 \\(1/n^2\\to0\\)，也均方收敛。"
+            }
+          ],
+          "mistake": "某时刻的偏差概率很小，不等于整条无限样本路径最终无偏差；依概率收敛不保证均方收敛。",
+          "diagram": "limit-convergence-relations"
+        },
+        {
+          "id": "probability-limit-theorems-lln",
+          "title": "弱/强大数定律",
+          "english": "Weak and strong laws of large numbers",
+          "number": "05.02",
+          "definition": "**大数定律**（Law of large numbers, LLN）解释为什么在适当重复抽样机制下，样本平均会接近总体均值。弱大数定律使用依概率收敛；强大数定律使用几乎处处收敛。",
+          "formula": "\\[\\overline X_n=\\frac1n\\sum_{i=1}^{n}X_i\\]\\[\\overline X_n\\xrightarrow{P}\\mu\\quad\\text{(弱)}\\]\\[\\overline X_n\\xrightarrow{a.s.}\\mu\\quad\\text{(强)}\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "样本平均的期望与方差",
+              "body": "在独立同分布（Independent and identically distributed, IID）且有有限均值 \\(\\mu\\)、有限方差 \\(\\sigma^2\\) 的经典模型中，期望线性性给出 \\(E[\\overline X_n]=\\mu\\)。利用独立性令不同样本的协方差为零，从而 \\[\\begin{aligned}\\operatorname{Var}(\\overline X_n)&=\\frac1{n^2}\\sum_i\\operatorname{Var}(X_i)\\\\&=\\frac{\\sigma^2}{n}.\\end{aligned}\\] 样本平均的标准差为 \\(\\sigma/\\sqrt n\\)。图中以 \\(\\sigma=1\\) 为例，样本数增加为四倍时，平均量的标准差减半。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "弱律证明与强律条件",
+              "body": "经典 IID 有限方差形式中，直接有 \\(E[(\\overline X_n-\\mu)^2]=\\sigma^2/n\\to0\\)，所以均方收敛继而依概率收敛。也可用 05.04 的 Chebyshev 不等式得到 \\[P(|\\overline X_n-\\mu|\\geq\\varepsilon)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}\\to0.\\] 在 IID 且 \\(E|X_1|<\\infty\\) 的一般经典形式中，弱律与强律均成立；强律证明比上述有限方差推导更深入，此处不从单个时刻的 Chebyshev 界直接推出。那样的上界对所有 \\(n\\) 求和会发散，不能据此证明几乎处处收敛。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "长期频率与估计的适用边界",
+              "body": "若每次传输是否出错用数值 0 或 1 表示，IID 且出错概率为 \\(p\\) 时，样本平均就是观察到的出错频率。LLN 说明长期频率趋于 \\(p\\)，但某个有限批次仍可偏离，也不意味着下一次结果可由过去频率确定。若重复采样的误差完全相同，即所有 \\(X_i=Z\\)，平均永远等于 \\(Z\\)，不会因为增加样本数就消除随机误差。因此真实系统存在共同噪声、漂移或相关性时，不能直接套用 IID 公式，须另行核对收敛条件。"
+            }
+          ],
+          "example": "独立同分布测量噪声均值为 0，标准差为 2 mV。平均 25 次或 100 次测量的噪声标准差分别是多少？",
+          "examples": [
+            {
+              "prompt": "独立同分布测量噪声均值为 0，标准差为 2 mV。平均 25 次或 100 次测量的噪声标准差分别是多少？",
+              "solution": "由 \\(\\sigma/\\sqrt n\\)，25 次为 \\(2/5=0.4\\,\\mathrm{mV}\\)，100 次为 \\(2/10=0.2\\,\\mathrm{mV}\\)。样本数增加四倍，标准差减半。"
+            },
+            {
+              "prompt": "一串样本全部等于同一个随机变量 Z，其中 Z 等概率取 −1 或 1。尽管每项期望都是 0，样本均值是否依概率收敛到 0？",
+              "solution": "对所有 \\(n\\)，平均就是 \\(Z\\)，故 \\(P(|\\overline X_n|>1/2)=1\\)。不收敛到 0。这说明同分布但强依赖不足以推出本节 IID 大数定律。"
+            }
+          ],
+          "mistake": "大数定律不是有限样本的精确保证，也不意味着观察误差一定逐次减少。",
+          "diagram": "limit-lln-spread"
+        },
+        {
+          "id": "probability-limit-theorems-clt",
+          "title": "中心极限定理与标准化",
+          "english": "Central limit theorem and normalization",
+          "number": "05.03",
+          "definition": "**中心极限定理**（Central limit theorem, CLT）的经典 IID 形式：若各样本独立同分布，具有有限均值 \\(\\mu\\) 与有限正方差 \\(0<\\sigma^2<\\infty\\)，则标准化的样本和（等价地标准化的样本平均）的分布趋向标准正态，而不是原始数据必然变成正态。",
+          "formula": "\\[Z_n=\\frac{\\sum_{i=1}^n X_i-n\\mu}{\\sigma\\sqrt n}\\]\\[Z_n=\\frac{\\sqrt n(\\overline X_n-\\mu)}\\sigma\\]\\[Z_n\\xrightarrow{d}\\mathcal N(0,1).\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "平均值收敛与标准化波动",
+              "body": "LLN 关注 \\(\\overline X_n\\) 是否逼近 \\(\\mu\\)；CLT 关注剩余偏差乘上 \\(\\sqrt n\\) 再除以 \\(\\sigma\\) 后的分布形状。原平均量的标准差是 \\(\\sigma/\\sqrt n\\)，而 \\(Z_n\\) 的均值为 0、方差为 1，随机波动并没有缩成常量。对于大样本，可用 \\(\\overline X_n\\) 的近似正态模型 \\(\\mathcal N(\\mu,\\sigma^2/n)\\)，但不存在适用于所有分布的固定样本数保证。若原始样本本身为 IID 高斯，平均量的正态分布则对任意正整数 \\(n\\) 都精确成立。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "二项计数的正态近似",
+              "body": "对于 \\(n\\) 次独立、成功概率均为 \\(p\\) 的二值试验，成功总数 \\(K\\) 具有二项分布（第 03 章），其均值 \\(np\\)、方差 \\(np(1-p)\\)。当 \\(np\\) 与 \\(n(1-p)\\) 都足够大时，可以用匹配均值方差的正态变量近似计数分布；常见粗略经验要求两者至少为 5 或 10，越偏斜或尾部越极端，越需要谨慎。对于连续正态变量 \\(G\\) 近似整数计数 \\(K\\)，**连续性校正**（Continuity correction）将整数格的边缘移到半整数处，如图所示：\\[P(K\\geq k)\\approx P(G\\geq k-0.5).\\] 对 \\(a\\leq K\\leq b\\)，对应正态区间取 \\([a-0.5,b+0.5]\\)。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "用可核对的离散概率检验近似",
+              "body": "某组件测试独立重复 80 次，假定每次告警概率为 0.25。令 \\(K\\) 为告警次数，\\(E[K]=20\\)，\\(\\operatorname{Var}(K)=15\\)。求至少 25 次告警的概率：使用连续性校正，将阈值 25 换为 24.5，\\[z=\\frac{24.5-20}{\\sqrt{15}}\\approx1.162.\\] 若 \\(\\Phi\\) 表示标准正态 CDF，则近似概率 \\(1-\\Phi(z)\\approx0.12264\\)。精确二项尾概率为 \\(\\sum_{k=25}^{80}\\binom{80}{k}0.25^k0.75^{80-k}\\approx0.12385\\)。二者很接近，但不是相等。对罕见事件或小样本，若可直接采用精确离散概率，应优先核对。"
+            }
+          ],
+          "example": "IID 测量均值 μ=10，标准差 σ=4，样本数 100。用 CLT 近似 P(9.6≤平均值≤10.4)。",
+          "examples": [
+            {
+              "prompt": "IID 测量均值 μ=10，标准差 σ=4，样本数 100。用 CLT 近似 P(9.6≤平均值≤10.4)。",
+              "solution": "平均值的标准差为 \\(4/10=0.4\\)。两端标准化为 −1 和 1，概率近似为 \\(\\Phi(1)-\\Phi(-1)\\approx0.68269\\)。若原变量是独立高斯则为精确的正态区间概率；其他满足 CLT 条件的变量，此处为近似。"
+            },
+            {
+              "prompt": "若二项计数 K 的 n=100、p=0.3，现求 P(K≤34)，正态近似应怎样标准化？",
+              "solution": "均值 \\(30\\)，方差 \\(21\\)；右边界连续性校正为 \\(34.5\\)。故近似为 \\(\\Phi((34.5-30)/\\sqrt{21})\\approx0.83695\\)。"
+            }
+          ],
+          "mistake": "中心极限定理的正态极限是标准化的和或均值；不能把标准化之前的均值极限当作标准正态，也不能给任意相关序列直接套 IID 定理。",
+          "diagram": "limit-clt-correction"
+        },
+        {
+          "id": "probability-limit-theorems-bounds",
+          "title": "Markov、Chebyshev 与概率界",
+          "english": "Markov and Chebyshev probability bounds",
+          "number": "05.04",
+          "definition": "概率界是在不知道精确分布时，利用已知矩等条件对事件概率给出有保证的上限。**Markov 不等式**（Markov inequality）利用非负随机量的一阶矩；**Chebyshev 不等式**（Chebyshev inequality）利用中心化后的二阶矩。",
+          "formula": "\\[P(X\\geq a)\\leq\\frac{E[X]}a\\quad(a>0)\\]\\[P(|Y-\\mu|\\geq\\varepsilon)\\leq\\frac{\\sigma^2}{\\varepsilon^2}\\] 第一式要求 \\(X\\geq0\\) 几乎处处、有限期望；第二式要求 \\(E[Y]=\\mu\\)、有限方差 \\(\\sigma^2\\) 且 \\(\\varepsilon>0\\)。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "用指标事件推导 Markov 界",
+              "body": "当 \\(X\\geq a\\) 时，\\(X\\) 至少为 \\(a\\)；否则 \\(X\\geq0\\)。因此整个概率空间上均有 \\(X\\geq a\\mathbf1_{\\{X\\geq a\\}}\\)（几乎处处）。两边取期望，得到 \\(E[X]\\geq aP(X\\geq a)\\)，再除以正数 \\(a\\) 即为不等式。它给的是上界，不要求密度、对称性或独立样本。若公式算得大于 1，结合概率的基本上界取较小值即可。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "由平方偏差得到 Chebyshev 界",
+              "body": "将非负随机量 \\(X=(Y-\\mu)^2\\) 代入 Markov 不等式，阈值取 \\(a=\\varepsilon^2\\)，事件 \\((Y-\\mu)^2\\geq\\varepsilon^2\\) 等价于 \\(|Y-\\mu|\\geq\\varepsilon\\)，且 \\(E[(Y-\\mu)^2]=\\sigma^2\\)。于是得到 Chebyshev 不等式。它控制两侧偏差，例如在 \\(\\sigma>0\\) 时取 \\(\\varepsilon=k\\sigma\\) 可保证 \\(P(|Y-\\mu|<k\\sigma)\\geq1-1/k^2\\)。不要求 Y 非负，不假定正态分布；不等式通常比已知真实分布时的概率计算宽松。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "由误差容限确定充分样本数",
+              "body": "如果 IID 样本的方差为 \\(\\sigma^2\\)，想保证样本平均偏离 \\(\\mu\\) 至少 \\(\\varepsilon\\) 的概率不超过 \\(\\delta\\)（\\(0<\\delta<1\\)），由 05.02 的方差公式可得一项充分条件：\\[n\\geq\\frac{\\sigma^2}{\\delta\\varepsilon^2}.\\] 样本数必须是正整数，应取向上整并确保至少为 1。若只知道方差上界，可以用该上界替代真实方差获得保守保证。这个条件不等价于最小必需样本数；依分布模型不同，实际概率可能远小于界。"
+            }
+          ],
+          "example": "一件非负随机功耗的期望为 4 W，求功耗至少 20 W 的概率上界。另一误差的均值为 0、方差为 4 mV²，求其绝对值至少 6 mV 的概率上界。",
+          "examples": [
+            {
+              "prompt": "一件非负随机功耗的期望为 4 W，求功耗至少 20 W 的概率上界。另一误差的均值为 0、方差为 4 mV²，求其绝对值至少 6 mV 的概率上界。",
+              "solution": "前者由 Markov 界为 \\(4/20=0.2\\)；后者由 Chebyshev 界为 \\(4/6^2=1/9\\approx0.1111\\)。两者都是上界，并非等式或精确概率。"
+            },
+            {
+              "prompt": "IID 测量的标准差为 3 mV，希望平均量偏离均值至少 1 mV 的概率不超过 0.05。用 Chebyshev 界给出充分样本数。",
+              "solution": "方差为 \\(9\\,\\mathrm{mV}^2\\)，要求 \\(9/(n\\cdot1^2)\\leq0.05\\)，即 \\(n\\geq180\\)。选择 180 次满足该概率上界，但不一定是精确分布下的最小样本数。"
+            }
+          ],
+          "mistake": "Markov 不等式不能直接用于可能为负的原变量；Chebyshev 的分母是阈值的平方，且只承诺概率上界。"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -2915,6 +3074,18 @@ window.ATLAS_FOCUS = {
     "random-vector-conditional-slice": {
       "caption": "固定 X=1/2 的条件分布：Y 仅在 1/2<y<1 上具有普通密度 2，矩形面积 2×(1−1/2)=1；竖线表示密度跳变，不表示点质量。虚线标出均值 3/4。",
       "body": "<path d=\"M33 140H315M55 155V10\" fill=\"none\" stroke=\"#647f9b\" stroke-width=\"1.4\"/><path d=\"M155 140V34H270V140Z\" fill=\"#dfebe9\" stroke=\"#4d938a\" stroke-width=\"1.5\"/><path d=\"M33 140H155M155 34H270M270 140H315\" fill=\"none\" stroke=\"#328c7f\" stroke-width=\"2.8\"/><path d=\"M212.5 34V140\" fill=\"none\" stroke=\"#e18c46\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><path d=\"M55 34H155\" stroke=\"#a9bacc\" stroke-dasharray=\"3 4\" fill=\"none\"/><text x=\"39\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"77\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px\">f</text><text x=\"155\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">½</text><text x=\"213\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">¾</text><text x=\"270\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"306\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px\">y</text>"
+    },
+    "limit-convergence-relations": {
+      "caption": "几乎处处收敛与均方收敛都推出依概率收敛，进一步推出依分布收敛。图中箭头表示逻辑蕴含；一般不能反向推断，前两种收敛之间也无一般性蕴含。",
+      "body": "<g fill=\"#e1edf7\" stroke=\"#7195b4\"><rect x=\"7\" y=\"12\" width=\"151\" height=\"39\" rx=\"6\"/><rect x=\"172\" y=\"12\" width=\"151\" height=\"39\" rx=\"6\"/><rect x=\"90\" y=\"75\" width=\"150\" height=\"39\" rx=\"6\"/><rect x=\"90\" y=\"136\" width=\"150\" height=\"34\" rx=\"6\"/></g><g stroke=\"#537ca5\" stroke-width=\"1.8\" fill=\"none\"><path d=\"M82 51L152 75M248 51L178 75M165 114V136\"/><path d=\"M144 66L152 75L139 75M191 75H178L187 66M159 128L165 136L171 128\"/></g><text x=\"82\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">几乎处处收敛</text><text x=\"248\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">均方收敛</text><text x=\"165\" y=\"101\" text-anchor=\"middle\" style=\"font-size:18px\">依概率收敛</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">依分布收敛</text>"
+    },
+    "limit-lln-spread": {
+      "caption": "IID 样本的平均量标准差为 σ/√n；以 σ=1 的同一计量单位为例，n=25、100、400 时分别是 0.20、0.10、0.05，柱宽严格按数值比例绘制。",
+      "body": "<g fill=\"#4d8bb7\"><rect x=\"93\" y=\"17\" width=\"176\" height=\"30\" rx=\"4\"/><rect x=\"93\" y=\"68\" width=\"88\" height=\"30\" rx=\"4\"/><rect x=\"93\" y=\"119\" width=\"44\" height=\"30\" rx=\"4\"/></g><path d=\"M93 7V160\" stroke=\"#748ba6\" stroke-width=\"1.3\"/><text x=\"45\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px\">n=25</text><text x=\"45\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px\">n=100</text><text x=\"45\" y=\"140\" text-anchor=\"middle\" style=\"font-size:18px\">n=400</text><text x=\"295\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px\">0.20</text><text x=\"207\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px\">0.10</text><text x=\"165\" y=\"140\" text-anchor=\"middle\" style=\"font-size:18px\">0.05</text>"
+    },
+    "limit-clt-correction": {
+      "caption": "图示整数格的连续性校正：事件 K≥25 包含以 25、26 等为中心的整数格；用连续正态近似时阈值移至相邻整数的中点 24.5。格高仅为示意，不是概率质量或真实正态曲线。",
+      "body": "<g fill=\"#e0e6ec\" stroke=\"#90a5bb\"><rect x=\"40\" y=\"57\" width=\"60\" height=\"58\"/><rect x=\"100\" y=\"57\" width=\"60\" height=\"58\"/></g><g fill=\"#e6b778\" stroke=\"#b37c3a\"><rect x=\"160\" y=\"57\" width=\"60\" height=\"58\"/><rect x=\"220\" y=\"57\" width=\"60\" height=\"58\"/></g><path d=\"M25 115H315\" stroke=\"#69839d\" stroke-width=\"1.4\"/><path d=\"M160 35V136\" stroke=\"#b37c3a\" stroke-width=\"2.1\" stroke-dasharray=\"4 3\"/><path d=\"M164 43H299M290 36L299 43L290 50\" fill=\"none\" stroke=\"#b37c3a\" stroke-width=\"1.8\"/><text x=\"232\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">K≥25</text><text x=\"70\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">23</text><text x=\"130\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">24</text><text x=\"190\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">25</text><text x=\"250\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">26</text><text x=\"160\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px\">24.5</text>"
     }
   }
 };
