@@ -37,7 +37,7 @@ The authoritative collaboration baseline is `main`, containing reviewed content 
 
 Report problems or propose improvements through [Issues](https://github.com/cccccrz/elettronica-open-atlas/issues). Before contributing, read the [English contribution guide](CONTRIBUTING.en.md) or [Chinese version](CONTRIBUTING.md) for knowledge organization, originality, sources, math typesetting, interaction, privacy, independent QA and pull request acceptance rules. Copyrighted contributions must respect the licensing statement below.
 
-For multi-person or multi-agent work, start with the [collaboration workflow (Chinese)](docs/collaboration.md) and follow the [PR template (Chinese)](.github/PULL_REQUEST_TEMPLATE.md). The general engineering framework is available in [AI Engineering Workflows](https://github.com/cccccrz/ai-engineering-workflows-open).
+For multi-person or multi-agent work, start with the [collaboration workflow (Chinese)](docs/collaboration.md) and follow the [PR template (Chinese)](.github/PULL_REQUEST_TEMPLATE.md). The project follows [AI Engineering Workflows v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/README.en.md), including the [shared Skill catalog](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.en.md) and [branch lifecycle](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.en.md). Specific tools are replaceable; independent QA and closeout records are required.
 
 ## Licensing and public scope
 

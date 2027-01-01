@@ -42,6 +42,24 @@ For collaboration among AI agents and people, read the [collaboration workflow (
 4. Open a pull request listing canonical IDs, scope, references and licenses, learning objectives, changes, verification evidence, known issues and untested platforms. For multiple knowledge points, report acceptance separately for each ID; overall counts are not a substitute.
 5. Maintainers independently review and return issues for correction and retesting. Only after all applicable acceptance gates pass can work be marked complete; maintainers then decide whether to merge and publish. A PR does not imply automatic acceptance or immediate publication.
 
+
+### 4.1 Skill selection for Atlas work
+
+Use the general [Skill catalog v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.en.md). Capabilities below guide selection; contributors need not install a particular skill. First inventory the current environment's actual available skills/tools, versions and permissions read-only. Prefer reviewed existing capabilities. If a Skill is unavailable, use an equivalent manual method or authorized tooling; mark BLOCKED if a necessary gate cannot be met. Never claim installation, use, or verification that did not occur. Review external skills' source, license, instructions/scripts and permission risks and obtain authorization; do not install or run unknown content automatically. Simple, clear tasks need no heavyweight process.
+
+| Work scenario | Optional capability | Required Atlas outcome |
+| --- | --- | --- |
+| Unclear objective, lesson scope or teaching requirement | Clarification / Grill, specification | Identify the learning problem, reader outcome, protected scope and acceptance |
+| Subject/taxonomy design and decomposition | Spec / Plan, prerequisites, task slicing | Verify canonical IDs, chapter locations, shared text, dependencies, independent owner and ticket |
+| Author formulas, examples, code or interactive components | Self-tests, TDD where appropriate | Original explanation, stated assumptions and units; reproducible numerical examples and tested code/interaction boundaries |
+| Calculation, math rendering or functional defects | Diagnose / minimal reproduction | Document failure conditions and cause, minimal fix and re-test |
+| Visuals, navigation and reading experience | UI guidance and actual browser checks | Figures match formulas/units; verify desktop/narrow screens and relevant interaction |
+| Content, code and integration review | Independent review / test | Review each canonical ID or applicable changed path; actual independent G0–G4 evidence |
+| Stage transition, parallel work or change of owner | Minimal HANDOFF | Current baseline, scope, decisions, evidence, remaining issues and next steps |
+| Merge, formal release and contribution closeout | Git lifecycle, release read-back or manual checklist | Verify approved SHAs, live entry point and rollback reference; record cleanup or retention reason/review condition |
+
+Record actual evidence in the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Only after protection checks and independent dry-run review under [branch lifecycle v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.en.md), and explicit authorization for the specific branches/HEADs, may maintainers remove branches. Retain unmerged, unknown, unpreserved unique work, protected branches, active PRs/dependencies, Pages publication sources and rollback references by default. Merging a contribution does not authorize deletion. On closeout, record actual removal or the retention reason, owner and review date/release condition.
+
 ## 5. PR / QA checklist
 
 - [ ] **Content correctness:** Independently verify definitions, symbols, formulas, assumptions, derivations and solution results. Recalculate numerical results, boundaries and counterexamples. Diagrams must agree with methods. References and licensing must be clear.
@@ -50,6 +68,7 @@ For collaboration among AI agents and people, read the [collaboration workflow (
 - [ ] **Function:** Navigation, search, within-chapter and cross-disciplinary links, keyboard controls, parameter updates, and solution expansion work. Refreshing deep links works; stable IDs are preserved and aliases do not duplicate content.
 - [ ] **Visuals:** Verify at least one desktop and mobile size. Math has no truncation, overlap, full-page or local horizontal overflow, and fixed controls do not obscure chapter reading.
 - [ ] **Privacy and copyright:** No personal information, unauthorized materials, secrets, external tracking, or non-public source files. Assets and dependencies comply with licensing requirements.
+- [ ] **Skill/equivalent method and closeout:** Record capability selection, actual version and availability, permissions, actual actions/results, failure or manual fallback (explain N/A); record branch disposition and follow-up conditions separately. Required QA is not waived by using a Skill.
 - [ ] **Regression and evidence:** Preserve previous explanations, existing interactions, accepted pages and public links. Verify counts of new and planned knowledge points. Record actual browsers, widths, test commands and unverified portions; retest after fixes. A normal release has no page-script errors, raw math fallback, or external network dependency.
 
 Documentation, test success, and correctness are necessary, but learning experience is independently assessed. Quality takes priority over speed and quantity.

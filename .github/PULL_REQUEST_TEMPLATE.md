@@ -4,10 +4,17 @@
 - 学科 / 章节 ID / canonical IDs（逐项）：
 - 基线 `main` 完整 commit SHA；相关文件 blob SHA / SHA256：
 - 作者候选提交 SHA（或补丁哈希）：
+- 分支记录 / Branch record：完整名称、owner、base ref / 完整 base SHA、当前完整 HEAD SHA、任务／处置状态、关联 PR/依赖、核验时间与复查或释放条件：
 - 当前权威基线是否重新核对？与已发布版本有何差异？
 - 学习目标、用户可见改动、负责文件及依赖：
 - 明确不改动的范围 / 原有 ID、深链和共享正文保护：
 - 范围认领及冲突状态（无重叠或维护者确认的整合顺序）：
+
+## Skill / 能力选择（参阅 [Atlas 场景矩阵](https://github.com/cccccrz/elettronica-open-atlas/blob/main/CONTRIBUTING.md#41-skill-选用与知识库场景) / [English](https://github.com/cccccrz/elettronica-open-atlas/blob/main/CONTRIBUTING.en.md#41-skill-selection-for-atlas-work)）
+
+- 实际能力 / Capability：具体 Skill 名称（或等价人工方法）、来源 URL / 固定版本或完整 SHA（未知填待核验）、当前环境是否实际安装/可用（不是他人的安装清单）：
+- 使用理由 / Trigger：输入输出、依赖/权限/风险；外部技能审核、授权状态（不适用标 N/A）：
+- 证据 / Evidence：真实执行动作/结果、测试或独立 QA 证据、失败及降级/阻塞原因。缺少工具不降低必要门槛，不虚报已安装、已调用或已通过：
 
 ## 内容与来源（适用时逐 ID）
 
@@ -49,4 +56,7 @@
 - [ ] 维护者明确同意合并（记录实际 SHA）
 - [ ] 如涉及公开发布，单独记录所批准的发布提交、资产范围和上一已验证提交
 - [ ] 通过真实匿名站点及资源/版本回读核实已上线（仅发布任务）
+- [ ] 已记录 [分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md) 的收尾处置（非 Git 标 N/A），不会提前清理活跃、受保护、发布/回退、未知或有独有成果/开放 PR/依赖的分支
+- 收尾 / Closeout：分支处置状态 / merge 与 release SHA（适用时）/ 回退或归档引用 / 实际清理结果或保留理由、owner、复查日期或释放条件：
+- 删除审批 / Deletion approval（适用时）：独立 dry-run 证据、明确授权的分支及准确 HEAD、执行后读回核验；未删除不得标作已删除（合并不自动授权删除）：
 - 当前状态及未验证部分：
