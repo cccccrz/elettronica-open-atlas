@@ -6,8 +6,21 @@
 <meta name="theme-color" content="#f6f7fa">
 <meta name="description" content="电子工程与计算机科学基础知识图谱。由概念、公式、算例和图解组成的离线学习图书馆。">
 <title>电子工程知识图谱 · Elettronica</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="电子工程知识图谱 · Elettronica">
+<meta property="og:description" content="从基础概念到工程应用：清晰定义、核心公式、图解与跨学科知识关联。">
+<meta property="og:url" content="https://cccccrz.github.io/elettronica-open-atlas/">
+<meta property="og:image" content="https://cccccrz.github.io/elettronica-open-atlas/assets/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Elettronica 电子工程知识图谱，七个学科节点连接中心知识点。">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="./assets/style.css">
 <script defer src="./assets/catalog.js"></script>
+<script defer src="./assets/taxonomy.js"></script>
+<script defer src="./assets/demos.js"></script>
 <script defer src="./assets/app.js"></script>
 </head>
 <body>
@@ -19,15 +32,19 @@
       <span><b>Elettronica</b><small>电子工程知识图谱</small></span>
     </a>
     <a href="#" class="home-link">知识总览</a>
-    <span class="edition">开放学习版</span>
+    <button id="nav-toggle" type="button" class="nav-toggle" aria-controls="sidebar" aria-expanded="false">目录</button>
+    <span class="edition">目录预览</span>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" aria-label="知识领域">
+  <aside class="sidebar" id="sidebar" aria-label="知识领域">
     <div class="eyebrow">KNOWLEDGE ATLAS</div>
-    <h2>知识领域</h2>
+    <h2>学科目录</h2>
+    <label class="sr-only" for="tree-query">搜索全站知识点与学科方向</label>
+    <input id="tree-query" type="search" class="tree-search" autocomplete="off" placeholder="查找知识点或学科…">
+    <div class="tree-help"><span>正文数＋关联数</span><button type="button" id="collapse-tree">收起全部</button></div>
     <nav id="categories" aria-label="按学科浏览"></nav>
-    <div class="side-note"><b>学习方式</b><p>先理解定义，再看公式与算例。知识点之间可按主题连续阅读。</p></div>
+    <div class="side-note"><b>学习方式</b><p>正文数＋关联数分开显示；待建方向可能已有相关知识入口。↗ 是跨学科入口，同一知识点只保存一份正文。</p></div>
   </aside>
   <main id="content" class="main" tabindex="-1">
     <section id="browse">
@@ -35,8 +52,8 @@
         <div class="hero-inner">
           <div class="eyebrow blue">ENGINEERING FOUNDATIONS</div>
           <h1>理解工程，<br class="mobile-break">从一个知识点开始。</h1>
-          <p>从数学、信号与电路，到数字逻辑、编程和嵌入式系统。以清晰定义、核心公式与具体算例，串起工程基础。</p>
-          <div class="stats" aria-label="内容统计"><span><strong id="topic-count">42</strong> 知识点</span><span><strong id="subject-count">7</strong> 知识领域</span><span>可离线阅读</span></div>
+          <p>从数学、信号与电路，到数字逻辑、编程和嵌入式系统。学科是导航，知识点可跨领域关联。以清晰定义、核心公式与具体算例，串起工程基础。</p>
+          <div class="stats" aria-label="内容统计"><span><strong id="topic-count">42</strong> 知识点</span><span><strong id="subject-count">7</strong> 一级学科</span><span><strong id="field-count">46</strong> 二级方向</span><span>可离线阅读</span></div>
         </div>
         <div class="hero-art" aria-hidden="true"><svg viewBox="0 0 280 180"><g fill="none" stroke="#7195da" stroke-width="1.4" opacity=".8"><path d="M20 92h240M140 15v150M20 42h240M20 142h240M75 15v150M205 15v150"/><circle cx="140" cy="92" r="56"/><path d="M20 92c35 0 45-56 70-56s30 112 50 112 32-112 52-112 31 56 68 56"/></g><g fill="#e1edff" stroke="#4772c6" stroke-width="2"><circle cx="20" cy="92" r="4"/><circle cx="140" cy="92" r="6"/><circle cx="260" cy="92" r="4"/></g></svg></div>
       </div>
@@ -48,13 +65,13 @@
           <button type="button" class="clear-search" id="clear" hidden>清除</button>
         </div>
       </div>
-      <nav id="mobile-categories" aria-label="按学科筛选"></nav>
+      <div id="scope" class="scope" hidden></div>
       <div class="section-title"><h2 id="results-title">全部知识点</h2><span id="results-count" role="status" aria-live="polite"></span></div>
       <div id="results" class="results"></div>
       <p class="empty" id="empty" hidden>未找到匹配的知识点。可以试试更简短的中文或英文术语。</p>
     </section>
     <section id="reader" hidden tabindex="-1" aria-label="知识点正文"></section>
-    <footer><span>电子工程知识图谱</span><span>基础概念 · 原创教学示例 · 静态阅读</span></footer>
+    <footer><span>电子工程知识图谱</span><span>公开内容 · 原创教学示例 · 开放学习版 · 目录预览</span></footer>
   </main>
 </div>
 <noscript><p class="noscript">请启用 JavaScript 以使用搜索和知识导航；本站不连接外部服务。</p></noscript>
