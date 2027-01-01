@@ -386,6 +386,120 @@ window.ATLAS_FOCUS = {
           "example": "某电路板含主路 \\(V_1\\) 与辅路 \\(V_2\\) 两路稳压电源。单次上电自检中，两路均可能上报状态码 P（正常）、W（告警）或 F（故障），模型允许两路状态的全部 \\(9\\) 种有序对组合 \\((s_1, s_2)\\)，其中 \\(s_1, s_2 \\in \\{P, W, F\\}\\)，并取事件族 \\(\\mathcal{F} = 2^\\Omega\\)。定义三个事件：\\(A\\) 表示至少一路出现故障，\\(B\\) 表示主路处于非正常状态，\\(C\\) 表示两路均正常。试写出 \\(\\Omega\\)、\\(A\\)、\\(B\\) 与 \\(C\\)，求 \\(A \\cap B\\)、\\(A \\cup B\\)、\\((A \\cup B)^c\\) 与 \\(A \\setminus B\\)；验证德摩根律 \\((A \\cup B)^c = A^c \\cap B^c\\)；判断 \\(A\\) 与 \\(B\\)、\\(C\\) 与 \\(A\\) 是否互斥，并说明 \\(C\\) 与 \\((A \\cup B)^c\\) 的包含关系。",
           "mistake": "不要混淆样本点 \\(\\omega\\)（集合元素）与基本事件 \\(\\{\\omega\\}\\)（含单一元素的事件，且须满足 \\(\\{\\omega\\} \\in \\mathcal{F}\\)）；在一般可测空间中也不能默认 \\(\\Omega\\) 的每个子集都自动是事件。此外，集合上的“允许全部组合”仅描述样本空间的范围，不代表不同分量的状态相互独立——独立性须在后续定义概率后另行判定。",
           "diagram": "probability-sample-space-grid"
+        },
+        {
+          "id": "probability-events-axioms",
+          "title": "Kolmogorov 公理及基本运算",
+          "english": "Kolmogorov axioms and probability operations",
+          "number": "01.02",
+          "definition": "在已确定的可测空间 \\((\\Omega,\\mathcal F)\\) 上，**概率测度**（Probability measure）是函数 \\(P:\\mathcal F\\to[0,1]\\)，遵守非负性、归一性和对两两互斥事件的可数可加性。这三条要求称为**柯尔莫哥洛夫概率公理**（Kolmogorov axioms）。三元组 \\((\\Omega,\\mathcal F,P)\\) 构成概率空间。",
+          "formula": "\\[P(A)\\geq0,\\qquad P(\\Omega)=1\\]\\[P\\left(\\bigcup_{i=1}^{\\infty} A_i\\right)=\\sum_{i=1}^{\\infty}P(A_i)\\]\\(A_i\\in\\mathcal F\\)，且任意 \\(i\\ne j\\) 满足 \\(A_i\\cap A_j=\\emptyset\\)。",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "从公理到补事件和单调性",
+              "body": "由可数可加性可得 \\(P(\\emptyset)=0\\) 以及有限互斥事件的加法法则。因为 \\(\\Omega=A\\cup A^c\\) 且二者互斥，故 \\[P(A^c)=1-P(A).\\] 若 \\(A\\subseteq B\\)，则 \\(B=A\\cup(B\\setminus A)\\)，两部分互斥，因此 \\[P(B)-P(A)=P(B\\setminus A)\\geq0.\\] 这也说明概率上界不超过 1。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "并事件的重复计数",
+              "body": "图中把样本空间分成互不重叠的四个区域。分别计算 \\(P(A)\\) 与 \\(P(B)\\) 再相加时，交集区域会被计入两遍。只需减掉一次：\\[P(A\\cup B)=P(A)+P(B)-P(A\\cap B).\\] 若要求三事件的并概率，则两两交集都需减回，三重交集再加一次。对任意有限个事件，不要求互斥也有并集上界 \\[P\\left(\\bigcup_{i=1}^n A_i\\right)\\leq\\sum_{i=1}^n P(A_i).\\]"
+            },
+            {
+              "number": "01.02.03",
+              "title": "有限样本概率与零概率",
+              "body": "若有限样本空间中每个样本点有概率 \\(p_i\\geq0\\)，且 \\(\\sum_i p_i=1\\)，事件概率就是其样本点概率之和。只有各点等可能时才可直接用数量比。不同事件可能有相同概率，并不表示其集合相同。在连续均匀模型 \\(\\Omega=[0,1]\\) 中，区间概率为长度，单点 \\(\\{1/2\\}\\) 的概率为 0，却不是空集。因此零概率事件未必不可能，概率为 1 也未必等同全集。"
+            }
+          ],
+          "example": "某设备的告警 A、B 概率为 0.18、0.25，同时出现的概率为 0.06。求至少一个告警、恰好一个告警和都没有告警的概率。",
+          "examples": [
+            {
+              "prompt": "某设备的告警 A、B 概率为 0.18、0.25，同时出现的概率为 0.06。求至少一个告警、恰好一个告警和都没有告警的概率。",
+              "solution": "至少一个：\\(0.18+0.25-0.06=0.37\\)。恰好一个由互斥的两个部分组成：\\((0.18-0.06)+(0.25-0.06)=0.31\\)。都没有：\\(1-0.37=0.63\\)。"
+            },
+            {
+              "prompt": "已知事件 A、B 的概率分别为 0.8 和 0.5。若有人称二者交集概率为 0.1，是否符合公理？",
+              "solution": "则并事件概率为 \\(0.8+0.5-0.1=1.2\\)，超过 1，不符合公理。由并事件概率不超过 1，交集至少为 \\(0.8+0.5-1=0.3\\)。"
+            }
+          ],
+          "mistake": "可数可加性要求各事件两两互斥；不满足条件的并集不可直接把概率相加。",
+          "diagram": "probability-event-union"
+        },
+        {
+          "id": "probability-events-bayes",
+          "title": "全概率与 Bayes 定理",
+          "english": "Total probability and Bayes’ theorem",
+          "number": "01.04",
+          "definition": "如果若干事件 \\(B_1,\\ldots,B_n\\) 两两互斥且其并集为整个样本空间，则构成有限**划分**（Partition）。每次试验恰好落入其中一类。**全概率公式**（Law of total probability）将同一结果从所有类别的贡献相加，**贝叶斯定理**（Bayes’ theorem）则在观察结果后重新计算类别概率。",
+          "formula": "\\[P(A)=\\sum_{i=1}^{n}P(A\\mid B_i)P(B_i)\\]\\[P(B_j\\mid A)=\\frac{P(A\\mid B_j)P(B_j)}{\\sum_{i=1}^{n}P(A\\mid B_i)P(B_i)}.\\] 此写法假设 \\(P(B_i)>0\\)，反推还需 \\(P(A)>0\\)。",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "用划分解释全概率",
+              "body": "每一个结果只属于某个类别，所以 \\(A=\\bigcup_i(A\\cap B_i)\\)，其中各部分互斥。这给出 \\(P(A)=\\sum_i P(A\\cap B_i)\\)。对每个正概率类别，再应用 01.03 的乘法公式将其写成 \\(P(A\\mid B_i)P(B_i)\\)。若某类别概率为 0，其交集贡献为 0，应直接略去而非构造未定义的条件概率。用概率树时，沿一条路径相乘，再把互斥的目标路径加起来。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "观测结果后的重新归一化",
+              "body": "01.03 已给出反转条件方向的比值。本节进一步把分母视为所有能产生观测结果 \\(A\\) 的联合概率之和。类别的**先验概率**（Prior probability）是 \\(P(B_i)\\)，观测结果在该类别下的概率 \\(P(A\\mid B_i)\\) 称为本模型的似然（Likelihood）；两者乘积是类别与观测同时发生的概率。所有类别这类乘积相加后，用各乘积除以总和，得到**后验概率**（Posterior probability）\\(P(B_i\\mid A)\\)，其总和为 1。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "基准率如何影响告警判读",
+              "body": "考虑生产线故障筛查：故障率为 2%，故障件产生告警的概率为 90%，正常件也有 5% 的告警概率。按 1000 件等比例展示联合概率，模型对应故障告警 18 件、正常告警 49 件，图中节点数字是等比例的理论数量，不是实际检测数据。告警总概率为 \\(0.018+0.049=0.067\\)，告警后故障的概率却只有 \\(18/67\\approx26.87\\%\\)。原因是正常件的基数很大，低误报率乘上大基数仍可产生较多告警。条件方向不应颠倒。"
+            }
+          ],
+          "example": "两条产线分别生产 70% 和 30% 的组件，废品率分别为 1% 和 4%。随机取一件，求废品率及已知废品时来自第二条产线的概率。",
+          "examples": [
+            {
+              "prompt": "两条产线分别生产 70% 和 30% 的组件，废品率分别为 1% 和 4%。随机取一件，求废品率及已知废品时来自第二条产线的概率。",
+              "solution": "总废品概率为 \\(0.7\\times0.01+0.3\\times0.04=0.019\\)。其中第二条产线贡献 \\(0.012\\)，故反推概率为 \\(0.012/0.019=12/19\\approx63.16\\%\\)。这比其产量占比 30% 大。"
+            },
+            {
+              "prompt": "若全部正常件都不会告警，故障率仍是 2%，故障告警概率仍是 90%，则告警后故障概率是多少？",
+              "solution": "正常且告警的联合概率为 0，故障且告警的概率为 \\(0.02\\times0.9=0.018>0\\)。因此 \\(P(\\text{故障}\\mid\\text{告警})=0.018/0.018=1\\)。但有 10% 的故障仍不会告警，不能认为所有故障都能检测到。"
+            }
+          ],
+          "mistake": "似然 \\(P(A\\mid B)\\) 与后验 \\(P(B\\mid A)\\) 是不同的量；后验依赖各类别的先验概率和全部可能来源。",
+          "diagram": "probability-bayes-tree"
+        },
+        {
+          "id": "probability-events-counting",
+          "title": "计数概率与组合模型",
+          "english": "Counting and combinatorial probability",
+          "number": "01.05",
+          "definition": "在有限等可能模型中，**古典概率**（Classical probability）把事件概率表示为有利结果数与全部结果数之比。必须首先确定计数单位：同一个结果不能因不同的排列或命名方式被重复计入。",
+          "formula": "\\[P(A)=\\frac{|A|}{|\\Omega|}\\]\\[A_n^k=\\frac{n!}{(n-k)!}\\]\\[\\binom nk=\\frac{n!}{k!(n-k)!}.\\] 排列与组合均针对 \\(n\\) 个可区分对象中不放回选择 \\(k\\) 个，\\(0\\leq k\\leq n\\)，且 \\(0!=1\\)。",
+          "sections": [
+            {
+              "number": "01.05.01",
+              "title": "乘法原理与有序结果",
+              "body": "若按固定步骤逐层选择，且每个前一步结果均有同样多的后续选择，则总路径数等于各层选择数的乘积。例：5 个不同元件中不放回取 2 个，若先后顺序不同视为不同结果，则有 \\(5\\times4=20\\) 条路径。依此从 \\(n\\) 个对象依次取 \\(k\\) 个即得到排列（Permutation）数；若每次放回且总可再选择全部对象，则有序结果数为 \\(n^k\\)。这些计数法本身不要求概率独立，也不能替代等可能条件。"
+            },
+            {
+              "number": "01.05.02",
+              "title": "去掉排列重复与无放回抽样",
+              "body": "若只关注选中了哪一组对象，同一组 \\(k\\) 个不同对象共有 \\(k!\\) 种内部顺序，因此用排列数除以它，得到**组合数**（Combination）。例如 6 个模块中有 2 个故障、4 个正常，均匀地无放回选择 2 个：总组合数为 15，恰好一个故障的组合数为 \\(\\binom21\\binom41=8\\)，概率为 \\(8/15\\)。若改为每次均匀放回再抽，恰好一次故障概率变为 \\(2\\times(2/6)(4/6)=4/9\\)。两种抽样拥有不同的样本空间与依赖关系。"
+            },
+            {
+              "number": "01.05.03",
+              "title": "重复试验与多个事件的独立性",
+              "body": "独立、同概率的二值试验中，恰好 \\(k\\) 次成功的序列数为 \\(\\binom nk\\)，每个这类序列概率为 \\(p^k(1-p)^{n-k}\\)；这将在第 03 章导出二项分布。此处注意，三个以上事件的**两两独立**（Pairwise independence）不保证**相互独立**（Mutual independence）：相互独立要求任意至少含两个事件的子族，其交集概率等于各概率之积。例：两位独立等可能比特 \\(X,Y\\)，事件 \\(A=\\{X=0\\}\\)、\\(B=\\{Y=0\\}\\)、\\(C=\\{X=Y\\}\\)。四种比特组合等可能，每个事件概率都是 \\(1/2\\)，任意两事件交集为 \\(1/4\\)，但三事件交集 \\(\\{(0,0)\\}\\) 概率为 \\(1/4\\ne1/8\\)，故并非相互独立。"
+            }
+          ],
+          "example": "有 8 个不同的接口，其中 3 个是高速接口。均匀无放回抽查 3 个，不计顺序。求至少一个高速接口的概率。",
+          "examples": [
+            {
+              "prompt": "有 8 个不同的接口，其中 3 个是高速接口。均匀无放回抽查 3 个，不计顺序。求至少一个高速接口的概率。",
+              "solution": "总组数 \\(\\binom83=56\\)，无高速接口组数 \\(\\binom53=10\\)。用补事件得到 \\(1-10/56=23/28\\approx82.14\\%\\)。"
+            },
+            {
+              "prompt": "四位编号由四个二进制位组成，16 个字符串等可能。求恰有两个 1 以及第一位为 1 且恰有两个 1 的概率。",
+              "solution": "恰有两个 1 的计数为 \\(\\binom42=6\\)，概率 \\(6/16=3/8\\)。固定第一位为 1 后，其余三位恰有一个 1 的计数为 \\(\\binom31=3\\)，故联合事件概率为 \\(3/16\\)，不是条件概率。"
+            }
+          ],
+          "mistake": "选择、排列与概率条件要分别判断；相互独立并非仅验证所有两两交集就够了。",
+          "diagram": "probability-combination-grid"
         }
       ]
     },
@@ -2314,6 +2428,18 @@ window.ATLAS_FOCUS = {
     "rtl-pair-fpga": {
       "caption": "从运算和存储需求判断候选资源。上两行是本设计的推断方向，下两行是假设增加缓存或乘加时的选择。映射须通过器件报告核实。",
       "body": "<rect x=\"5\" y=\"5\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#e3efff\" stroke=\"#24548c\" stroke-width=\"1.5\"/><text x=\"67\" y=\"28\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">选择与加法</text><path d=\"M129 22h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 22) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"5\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#d9f4ed\" stroke=\"#087261\" stroke-width=\"1.5\"/><text x=\"245\" y=\"28\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">LUT 与进位链</text><rect x=\"5\" y=\"49\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#e3efff\" stroke=\"#24548c\" stroke-width=\"1.5\"/><text x=\"67\" y=\"72\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">跨拍保存</text><path d=\"M129 66h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 66) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"49\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#d9f4ed\" stroke=\"#087261\" stroke-width=\"1.5\"/><text x=\"245\" y=\"72\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">FF 与使能</text><rect x=\"5\" y=\"93\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#edf1f7\" stroke=\"#52667e\" stroke-width=\"1.5\"/><text x=\"67\" y=\"116\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">多字缓存</text><path d=\"M129 110h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 110) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"93\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#ffeed0\" stroke=\"#94520b\" stroke-width=\"1.5\"/><text x=\"245\" y=\"116\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">BRAM 或 LUT</text><rect x=\"5\" y=\"137\" width=\"124\" height=\"34\" rx=\"6\" fill=\"#edf1f7\" stroke=\"#52667e\" stroke-width=\"1.5\"/><text x=\"67\" y=\"160\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">可变乘加</text><path d=\"M129 154h33\" stroke=\"#52667e\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path transform=\"translate(163 154) rotate(0)\" d=\"M0 0L-8 -4V4Z\" fill=\"#52667e\"/><rect x=\"165\" y=\"137\" width=\"160\" height=\"34\" rx=\"6\" fill=\"#ffeed0\" stroke=\"#94520b\" stroke-width=\"1.5\"/><text x=\"245\" y=\"160\" style=\"font-size:18px;font-weight:600\" text-anchor=\"middle\">DSP 或逻辑</text>"
+    },
+    "probability-event-union": {
+      "caption": "四个互斥区域构成全集：A 独有、A 与 B 的交集、B 独有，以及两者均不发生。交集在两者概率相加时被计算两次。图为集合关系示意，不按概率大小绘制。",
+      "body": "<rect x=\"10\" y=\"12\" width=\"310\" height=\"152\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#7186a1\"/><circle cx=\"124\" cy=\"75\" r=\"60\" fill=\"#568bc3\" fill-opacity=\".29\" stroke=\"#3875ad\" stroke-width=\"1.5\"/><circle cx=\"206\" cy=\"75\" r=\"60\" fill=\"#d88452\" fill-opacity=\".28\" stroke=\"#b86940\" stroke-width=\"1.5\"/><text x=\"100\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">A∖B</text><text x=\"165\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">A∩B</text><text x=\"230\" y=\"81\" text-anchor=\"middle\" style=\"font-size:18px\">B∖A</text><text x=\"298\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">Ω</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px\">均不发生</text>"
+    },
+    "probability-bayes-tree": {
+      "caption": "按每 1000 件理论比例显示概率树：故障率 2%，正常率 98%；故障件告警率 90%，正常件告警率 5%。两个橙色终点均告警，共 18+49=67 件；其他终点无告警。不是实测数据。",
+      "body": "<g fill=\"none\" stroke=\"#6b849e\" stroke-width=\"1.7\"><path d=\"M66 88L103 43M66 88L103 132M184 43L218 25M184 43L218 61M184 132L218 112M184 132L218 149\"/></g><g stroke=\"#6b849e\" fill=\"#ecf1f8\"><rect x=\"5\" y=\"58\" width=\"61\" height=\"58\" rx=\"5\"/><rect x=\"103\" y=\"13\" width=\"81\" height=\"58\" rx=\"5\"/><rect x=\"103\" y=\"102\" width=\"81\" height=\"58\" rx=\"5\"/><rect x=\"218\" y=\"45\" width=\"107\" height=\"32\" rx=\"5\"/><rect x=\"218\" y=\"133\" width=\"107\" height=\"32\" rx=\"5\"/></g><g stroke=\"#cf8145\" fill=\"#fff1df\"><rect x=\"218\" y=\"9\" width=\"107\" height=\"32\" rx=\"5\"/><rect x=\"218\" y=\"96\" width=\"107\" height=\"32\" rx=\"5\"/></g><text x=\"35\" y=\"80\" text-anchor=\"middle\" style=\"font-size:18px\">全部</text><text x=\"35\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px\">1000</text><text x=\"143\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">故障</text><text x=\"143\" y=\"61\" text-anchor=\"middle\" style=\"font-size:18px\">20</text><text x=\"143\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">正常</text><text x=\"143\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px\">980</text><text x=\"271\" y=\"31\" text-anchor=\"middle\" style=\"font-size:18px\">告警 18</text><text x=\"271\" y=\"67\" text-anchor=\"middle\" style=\"font-size:18px\">无警 2</text><text x=\"271\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px\">告警 49</text><text x=\"271\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">无警 931</text>"
+    },
+    "probability-combination-grid": {
+      "caption": "F 为故障模块，N 为正常模块。上三角 15 个色格代表 6 个模块中无序选 2 个；橙色 8 格对应恰好一个故障模块，蓝色 7 格对应零个或两个故障模块。对角线和下三角浅灰区域不计数。",
+      "body": "<text x=\"61\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"20\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"90\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"20\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"119\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"20\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"148\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"20\" y=\"109\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"177\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"20\" y=\"131\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"206\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><text x=\"20\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><rect x=\"48\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"230\" y=\"31\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#edb878\"/><text x=\"253\" y=\"45\" text-anchor=\"start\" style=\"font-size:18px\">1 故障</text><rect x=\"230\" y=\"65\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#b5c8df\"/><text x=\"253\" y=\"79\" text-anchor=\"start\" style=\"font-size:18px\">0/2</text><rect x=\"230\" y=\"99\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><text x=\"253\" y=\"113\" text-anchor=\"start\" style=\"font-size:18px\">不计</text><text x=\"230\" y=\"149\" text-anchor=\"start\" style=\"font-size:18px\">F: 故障</text><text x=\"230\" y=\"170\" text-anchor=\"start\" style=\"font-size:18px\">N: 正常</text>"
     }
   }
 };
