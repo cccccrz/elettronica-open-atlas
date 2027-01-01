@@ -1050,6 +1050,184 @@ window.ATLAS_FOCUS = {
           "diagram": "os-model-states"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "stat-signal-prediction-wiener",
+      "chapterTitle": "线性预测与 Wiener 滤波",
+      "intro": "将前章随机向量最小均方估计的方法放到时间序列上：从过去预测当前，利用平稳结构求解尤尔–沃克方程和阶数递推，再把目标推广到另一随机信号的维纳滤波。最后区分有限预测残差、创新与真实时序模型。",
+      "lessons": [
+        {
+          "id": "stat-signal-prediction-wiener-linear-prediction",
+          "title": "线性预测模型、预测误差与局部条件",
+          "english": "Linear prediction",
+          "number": "05.01",
+          "definition": "已知一段历史观测，希望估计下一时刻的未知信号。**线性预测**（Linear prediction）用过去有限个样本的加权组合估计当前样本。这里以实值或复值、离散时间、具有有限二阶矩的广义平稳（WSS）过程为对象。先减去恒定均值 \\(\\mu\\)，把预测的中心化序列记作 \\(X[n]\\)；原始信号的估计应再加回 \\(\\mu\\)。本章采用直接预测系数 \\(a_j\\)，而非前章的共轭权重向量。",
+          "formula": "\\[\\hat X_p[n]=\\sum_{j=1}^p a_j X[n-j]\\]\\[e_p[n]=X[n]-\\hat X_p[n]\\]\\[P_p=E[|e_p[n]|^2]\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "下一拍与滤掉当前噪声的不同",
+              "body": "预测时只能利用 \\(n-1,n-2,\\ldots,n-p\\)，不能把当前目标 \\(X[n]\\) 当作输入，否则取它本身就会产生无意义的零误差。对实值或复值序列，平方模是统计量的无负误差度量。前章正交原理要求最优残差与所用的过去样本方向正交：\\[E[e_p[n]X^*[n-i]]=0\\]\\[i=1,\\ldots,p.\\] 在前章写作 \\(\\mathbf w^H\\mathbf X\\) 时，直接系数满足 \\(a_i=w_i^*\\)，两种记号含义一致。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "局部最优与整段过程的固定模型",
+              "body": "若只提供某个时刻的一组有限随机变量与协方差，可以为该目标求一个局部最优预测器；这不足以断言同样关系适用于所有时刻。对于确实 WSS 的过程，固定阶数每个时刻拥有相同的二阶预测问题，因而同一组最优系数及误差方差适用于所有时刻。若该条件下 \\(P_p=0\\)，每个时刻的残差几乎处处为零；离散时间索引可数，于是关系可在全序列同时几乎处处成立。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "有限阶残差的知识边界",
+              "body": "一阶或有限阶最优残差只需与那几个用于预测的样本正交。即便过程 WSS，也不能仅凭这组方程宣称残差在所有滞后上不相关。假定真实稳定 AR 模型、或使用无限过去的真正线性创新，才能在相应条件下得到白色残差；本章后文分别说明。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令 \\(U,V,W\\) 为彼此独立、零均值、单位方差的随机符号。构造四拍随机序列 \\(X[0]=U,X[1]=V,X[2]=U,X[3]=W\\)。分别用前两拍预测 \\(X[2]\\) 及 \\(X[3]\\)，求局部最小均方误差。",
+              "solution": "预测 \\(X[2]=U\\) 时，直接选 \\(a_1=0,a_2=1\\)，误差为零。预测 \\(X[3]=W\\) 时，过去两拍为 \\(U,V\\)，两者与目标皆不相关，所以最优系数均为零，误差方差为 1。同一组系数不能预测整段。该有限序列不满足对应全序列 WSS 条件：两拍间隔的 \\(E[X[2]X[0]]=1\\)，而 \\(E[X[3]X[1]]=0\\)。"
+            }
+          ],
+          "example": "令 \\(U,V,W\\) 为彼此独立、零均值、单位方差的随机符号。构造四拍随机序列 \\(X[0]=U,X[1]=V,X[2]=U,X[3]=W\\)。分别用前两拍预测 \\(X[2]\\) 及 \\(X[3]\\)，求局部最小均方误差。",
+          "mistake": "预测不是任意使用当前输入的回归。局部零误差并不自动形成全时域递推关系；同时不要把有限阶正交的残差当作白噪声。",
+          "diagram": "prediction-taps"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-yule-walker",
+          "title": "尤尔–沃克方程与托普利茨矩阵",
+          "english": "Yule–Walker equations and Toeplitz matrix",
+          "number": "05.02",
+          "definition": "对中心化 WSS 过程定义 \\(R[k]=E[X[n+k]X^*[n]]\\)。应用上一节的正交条件得到 **尤尔–沃克方程**（Yule–Walker equations），也就是一组具有特殊相关矩阵结构的正规方程。这里直接系数 \\(a_j\\) 对应 \\(\\hat X_p[n]=\\sum_j a_jX[n-j]\\)，不额外取共轭。定义矩阵 \\(\\mathbf T_p\\) 的第 \\(i\\) 行第 \\(j\\) 列为 \\(R[i-j]\\)，右侧 \\(\\mathbf r_p\\) 的第 \\(i\\) 项为 \\(R[i]\\)。",
+          "formula": "\\[\\sum_{j=1}^p a_jR[i-j]=R[i]\\]\\[\\mathbf T_p\\mathbf a=\\mathbf r_p\\]\\[P_p=R[0]-\\sum_{j=1}^p a_jR[-j]\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "为什么对角线相同",
+              "body": "过去第 \\(j\\) 拍和过去第 \\(i\\) 拍的时间差是 \\((n-j)-(n-i)=i-j\\)。因此 \\(E[X[n-j]X^*[n-i]]=R[i-j]\\)；平稳性使矩阵元素只依赖行列号之差。所有同一条对角线的元素相同，这叫 **托普利茨矩阵**（Toeplitz matrix）。复值时 \\(R[-k]=R[k]^*\\)，故矩阵 Hermitian；实值自相关是偶函数，矩阵同时实对称。例如两阶矩阵为 \\[\\begin{bmatrix}R[0]&R[-1]\\\\R[1]&R[0]\\end{bmatrix}.\\] 注意此处行列方向由直接系数及相关定义决定。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "从正交条件得到误差公式",
+              "body": "残差与每个过去样本正交，也就与最优预测值正交。于是 \\(E[e_p[n]X^*[n]]=P_p\\)，将残差代入等式左侧即得到 \\(R[0]-\\sum_j a_jR[-j]\\)，这是非负实数。在复值计算中若出现明显负值或虚部，应检查共轭方向、相关估计及数值误差。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "预测方程与真实 AR 模型的关系",
+              "body": "只从 WSS 和有限阶最优性出发，可得到这组方程，不需要先假设信号为 AR。若观测协方差正定，普通线性求解即可；秩亏时可按前章的伪逆方法处理。只有另加真实稳定因果 AR 模型及白色驱动的创新条件，预测系数才直接等于真实 AR 参数，误差方差才是驱动白噪声方差。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某实值中心化 WSS 过程满足 \\(R[0]=10,R[1]=4,R[2]=1\\)。求二阶线性预测系数及最小误差。可由一个合法非负谱产生这些相关值，例如 \\(10+8\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+              "solution": "\\[\\begin{bmatrix}10&4\\\\4&10\\end{bmatrix}\\begin{bmatrix}a_1\\\\a_2\\end{bmatrix}\\]\\[=\\begin{bmatrix}4\\\\1\\end{bmatrix}.\\] 解两式得 \\(a_1=3/7,a_2=-1/14\\)。代入误差式：\\[P_2=10-4(3/7)+1/14\\]\\[=117/14.\\] 因为尚未给出更高延迟相关或模型假设，不能由此宣布预测误差白化。"
+            }
+          ],
+          "example": "某实值中心化 WSS 过程满足 \\(R[0]=10,R[1]=4,R[2]=1\\)。求二阶线性预测系数及最小误差。可由一个合法非负谱产生这些相关值，例如 \\(10+8\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+          "mistake": "托普利茨不是所有协方差矩阵的一般性质；它来自 WSS 的规则等间隔抽样。尤尔–沃克方程既可用于有限预测，也可在额外 AR 模型假设下用于参数估计。",
+          "diagram": "prediction-toeplitz"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-levinson-durbin",
+          "title": "莱文森–德宾递推与反射系数",
+          "english": "Levinson–Durbin recursion",
+          "number": "05.03",
+          "definition": "对正定 Hermitian 托普利茨相关矩阵，若直接逐阶解新的线性方程会重复大量运算。**莱文森–德宾递推**（Levinson–Durbin recursion）从零阶开始，复用前一阶系数与剩余误差，构造更高阶预测。用 \\(a_j^{(m)}\\) 表示第 \\(m\\) 阶直接预测系数，\\(P_m\\) 为其误差方差。反射系数的正负号与本章使用的直接预测系数一致。",
+          "formula": "\\[P_0=R[0]\\]\\[B_m=R[m]-\\sum_{j=1}^{m-1}a_j^{(m-1)}R[m-j]\\]\\[\\kappa_m=B_m/P_{m-1}\\]\\[a_m^{(m)}=\\kappa_m\\]\\[a_j^{(m)}=a_j^{(m-1)}\\]\\[-\\kappa_m(a_{m-j}^{(m-1)})^*\\]\\[P_m=(1-|\\kappa_m|^2)P_{m-1}\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "新加入的一拍有多少新信息",
+              "body": "把原第 \\(m-1\\) 阶预测器的误差向前后两个方向构造；新增较早样本相对原预测空间的正交剩余是一个反向预测误差。前向残差和这个反向残差的互相关就是反射系数分子 \\(B_m\\)，反向残差方差为 \\(P_{m-1}\\)。将前向残差投影到新的正交方向后，误差方差减少 \\(|\\kappa_m|^2P_{m-1}\\)。这便解释了递推分母、系数修正和误差减少项，而不是把新系数附加到旧系数后原样不动。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "复共轭、下标与计算顺序",
+              "body": "**反射系数**（Reflection coefficient）\\(\\kappa_m\\) 是阶数 \\(m\\) 时加入新方向的系数。更新旧系数时取逆序共轭 \\((a_{m-j}^{(m-1)})^*\\)，只对 \\(1\\le j<m\\) 生效。特别要用上一阶完整系数的副本同时更新，不能在数组内先改前项再用已改的新值计算后项。实值时共轭可省略。若改用 \\(A(z)=1+\\sum b_jz^{-j}\\) 作为预测误差滤波器，则 \\(b_j=-a_j\\)，反射系数的教材符号可能相反。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "稳定的前提与停止规则",
+              "body": "若所有到当前阶的相关矩阵严格正定，则 \\(P_{m-1}>0\\)、\\(|\\kappa_m|<1\\)，误差递减但仍为正；递推复杂度约为 \\(O(p^2)\\)。若出现 \\(P_{m-1}=0\\)，不能继续除以零；需要停止并按秩亏处理。若相关矩阵理论上半正定但估计得到负方差或 \\(|\\kappa_m|>1\\)，应先检查矩阵正定性和估计方式，不盲目截断反射系数后宣布准确求解。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设实值 WSS 自相关 \\(R[0]=4,R[1]=1,R[2]=1\\)，从零阶用递推求一阶及二阶系数和误差方差。可选合法谱 \\(4+2\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+              "solution": "\\(P_0=4\\)。第一阶 \\(\\kappa_1=1/4,a_1^{(1)}=1/4\\)，\\(P_1=4(1-1/16)=15/4\\)。第二阶分子 \\(1-(1/4)\\cdot1=3/4\\)，故 \\(\\kappa_2=(3/4)/(15/4)=1/5\\)。更新 \\(a_1^{(2)}=1/4-(1/5)(1/4)=1/5\\)，\\(a_2^{(2)}=1/5\\)，得 \\(P_2=(15/4)(1-1/25)=18/5\\)。代入两阶矩阵 \\(\\mathbf T_2\\mathbf a\\) 也得到右侧 \\((1,1)^T\\)。"
+            }
+          ],
+          "example": "设实值 WSS 自相关 \\(R[0]=4,R[1]=1,R[2]=1\\)，从零阶用递推求一阶及二阶系数和误差方差。可选合法谱 \\(4+2\\cos\\Omega+2\\cos(2\\Omega)\\)。",
+          "mistake": "反射系数不是所有阶数最终的普通预测系数；每升一阶，前面的系数也可能变化。正定性和旧系数复制是递推可靠性的关键。",
+          "diagram": ""
+        },
+        {
+          "id": "stat-signal-prediction-wiener-wiener-filter",
+          "title": "维纳滤波、频域形式与因果约束",
+          "english": "Wiener filtering",
+          "number": "05.04",
+          "definition": "**维纳滤波**（Wiener filtering）是在给定二阶统计条件下，用线性时不变滤波器从观测随机信号 \\(X[n]\\) 估计目标 \\(D[n]\\)，使误差 \\(e[n]=D[n]-\\hat D[n]\\) 的均方值最小。本节使用联合 WSS 的中心化离散时间信号，若有非零均值先减去均值，结果再加回目标均值。约定 \\(R_{DX}[k]=E[D[n+k]X^*[n]]\\)，互谱按这个定义做 DTFT。",
+          "formula": "\\[\\hat D[n]=\\sum_m h[m]X[n-m]\\]\\[\\sum_m h[m]R_X[k-m]=R_{DX}[k]\\]\\[H_{\\mathrm{nc}}(e^{j\\Omega})=\\frac{S_{DX}(\\Omega)}{S_X(\\Omega)}\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "维纳–霍普方程的索引范围",
+              "body": "对每个允许使用的观测延迟 \\(k\\)，要求 \\(E[e[n]X^*[n-k]]=0\\)。代入估计式便得到上方的 **维纳–霍普方程**（Wiener–Hopf equations）。非因果估计允许 \\(m\\in\\mathbb Z\\)，所以方程对所有整数延迟成立；因果估计只能用当前及过去，即 \\(m\\ge0\\)，只要求 \\(k\\ge0\\) 时成立。若为严格一步预测，则 \\(m,k\\ge1\\)。三种约束问题一般有不同最优误差。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "频域直接求解适用于非因果约束",
+              "body": "非因果方程对所有延迟成立，DTFT 后有 \\(HS_X=S_{DX}\\)。在普通密度存在且 \\(S_X>0\\) 的频率处，得到上述频域比值；若 \\(S_X=0\\)，该处无用于估计的观测功率，比例不能直接定义，谱矩阵半正定也要求互谱在那里为零。公式描述均方意义下可实现的最优双边线性估计（适当的加权平方可积条件下），不保证其冲激响应绝对可和或因果。因果最优解一般不能简单截去非因果冲激响应的负时延项。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "因果解为何需要白化和投影",
+              "body": "在可作稳定、因果且可逆的谱分解 \\(S_X=|G|^2\\) 时，一种典型解法是先以 \\(1/G\\) 白化观测使观测方向互相正交，再从这组白噪声样本中保留当前和过去的方向。其频域写作 \\[H_c=\\frac{1}{G}\\left[\\frac{S_{DX}}{G^*}\\right]_+,\\] 其中 \\([\\cdot]_+\\) 指在反变换后只保留非负时延，再作 DTFT。这里频响共轭与频率方向须沿用上文；它来自白化坐标，不是在原频响比值上直接做截断。当谱因子或可逆条件不满足时，应回到允许方向的正规方程或更一般的投影问题求解。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "零均值白噪声 \\(X[n]\\) 方差为 2，要求估计 \\(D[n]=X[n+1]\\)。比较非因果与因果维纳估计的 MSE，说明能否实际实时预测。",
+              "solution": "\\(R_{DX}[k]=2\\delta[k+1]\\)，所以 \\(S_{DX}=2e^{j\\Omega}\\)，\\(S_X=2\\)。非因果解 \\(H_{\\mathrm{nc}}=e^{j\\Omega}\\)，即 \\(h[-1]=1\\)，直接读取下一拍，MSE 为零。因果时只能用 \\(m\\ge0\\)；白噪声的下一拍与这些方向都不相关，最佳各系数为零，因此 \\(P_c=E[|D[n]|^2]=2\\)。非因果的零误差不是实时预测能力。 "
+            }
+          ],
+          "example": "零均值白噪声 \\(X[n]\\) 方差为 2，要求估计 \\(D[n]=X[n+1]\\)。比较非因果与因果维纳估计的 MSE，说明能否实际实时预测。",
+          "mistake": "频域比值通常是非因果最优解，不自动给实时可实现的因果滤波器；互谱次序和共轭方向、输入输出增益、谱零点都不可忽略。",
+          "diagram": "prediction-wiener-time"
+        },
+        {
+          "id": "stat-signal-prediction-wiener-innovation-model",
+          "title": "创新过程、沃尔德表示与自回归/滑动平均模型",
+          "english": "Innovation process, Wold decomposition and AR/MA models",
+          "number": "05.05",
+          "definition": "对于零均值离散 WSS 过程，把当前样本正交投影到全部过去样本的闭线性张成空间，其残差称为 **创新**（Innovation）。这些新信息对所有过去线性观测正交。只要二阶过程平稳且预测使用相同的过去空间规则，不同时刻的创新互不相关、方差恒定；这里的“白色”描述二阶统计，不强制高斯或独立。",
+          "formula": "\\[\\varepsilon[n]=X[n]-\\hat X_{\\infty}[n]\\]\\[X[n]=X_d[n]+\\sum_{j=0}^{\\infty}\\psi_j\\varepsilon[n-j]\\]\\[\\psi_0=1,\\qquad\\sum_j|\\psi_j|^2<\\infty\\]",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "沃尔德表示与确定性部分",
+              "body": "**沃尔德分解**（Wold decomposition）指出，二阶平稳中心化过程可分为一个线性确定性部分 \\(X_d\\) 与一个由创新通过因果平方可和响应形成的纯非确定性部分；二者正交。上式是均方意义中的展开，若创新方差非零，归一取 \\(\\psi_0=1\\)。没有确定性部分时可只写无限滑动平均形式。随机相位的单频正弦即使 WSS，也可以从足够的过去线性样本完全预测，创新为零；因此 WSS 不等价于存在非退化的白噪声驱动且无确定性部分。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "有限 AR、MA 与 ARMA 的符号和条件",
+              "body": "**自回归模型**（Autoregressive model, AR）用有限过去信号加白色驱动描述当前样本，本章写为 \\[X[n]=\\sum_{j=1}^p a_jX[n-j]+W[n]\\]\\[A(z)=1-\\sum_{j=1}^p a_jz^{-j}.\\] 对有限阶 AR，若 \\(1/A(z)\\) 为因果 BIBO 稳定有理滤波器（约去公因子之后极点在单位圆内），白色驱动产生因果 WSS 输出。**滑动平均模型**（Moving-average model, MA）写为 \\(X[n]=\\sum_{j=0}^q b_jW[n-j]\\)，取有限响应、\\(b_0=1\\)，白色驱动下总可形成 WSS 输出，但其逆系统是否因果稳定取决于零点。结合两者得到 ARMA 模型。因果稳定与 MA 可逆不是同一个性质；仅凭 WSS 不能断言模型采用过去驱动而非未来驱动。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "有限预测模型不是自动识别真实阶数",
+              "body": "若真实模型为稳定因果 AR，且驱动白噪声与全部过去观测正交，则有限阶 AR 系数就是相应最优线性预测系数，残差为创新。对一般 WSS 数据，用有限 \\(p\\) 的尤尔–沃克方程构造的是一个预测器或本阶 AR 近似，不保证真实数据就由该模型生成。对纯非确定性过程的 Wold 表示也可能需要无限长响应，而非某个固定有限 AR 或 MA。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令真实模型为 \\(X[n]=(1/2)X[n-1]+W[n]\\)，其中 \\(W\\) 为零均值方差 3 的白噪声，从无穷过去经稳定因果递推产生 \\(X\\)。求方差、一拍相关、最佳一步预测及其误差谱。",
+              "solution": "因稳定递推的过去样本只含过去驱动，当前白噪声与过去样本正交。\\(R[0]=(1/4)R[0]+3\\)，故 \\(R[0]=4\\)；\\(R[1]=(1/2)R[0]=2\\)。一阶预测系数 \\(a_1=R[1]/R[0]=1/2\\)，误差为 \\(W[n]\\)，其谱恒为 3。原过程谱由 \\(H=1/(1-(1/2)e^{-j\\Omega})\\) 得到 \\[S_X(\\Omega)=\\frac{3}{5/4-\\cos\\Omega}.\\] 对同样的前两阶相关值拟合一阶预测器，如果不另给真实模型，不能断言误差谱也恒为 3。"
+            }
+          ],
+          "example": "令真实模型为 \\(X[n]=(1/2)X[n-1]+W[n]\\)，其中 \\(W\\) 为零均值方差 3 的白噪声，从无穷过去经稳定因果递推产生 \\(X\\)。求方差、一拍相关、最佳一步预测及其误差谱。",
+          "mistake": "Wold 是关于线性创新的表示，不表示所有随机过程都有有限 ARMA 模型，更不保证白色创新独立。AR 系数符号先与预测误差多项式统一，讨论 MA 可逆必须指定因果稳定逆。",
+          "diagram": ""
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -1120,6 +1298,18 @@ window.ATLAS_FOCUS = {
     "os-model-states": {
       "caption": "简化单线程状态机：运行者可能被抢占、等待事件或结束；事件完成先回到就绪。",
       "body": "<defs><marker id=\"model-state-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"47.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">创建</text><rect x=\"126\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">就绪</text><rect x=\"245\" y=\"17\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"38.5\" text-anchor=\"middle\" font-size=\"13\">运行</text><rect x=\"245\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"282.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">终止</text><rect x=\"126\" y=\"130\" width=\"75\" height=\"35\" rx=\"7\" fill=\"#fff3db\" stroke=\"#8ba6bf\"/><text x=\"163.5\" y=\"151.5\" text-anchor=\"middle\" font-size=\"13\">阻塞</text><path class=\"axis\" d=\"M85 34L126 34\" marker-end=\"url(#model-state-arr)\"/><path class=\"axis\" d=\"M201 29L245 29\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"17\" text-anchor=\"middle\" font-size=\"11\">调度</text><path class=\"axis\" d=\"M245 46L201 46\" marker-end=\"url(#model-state-arr)\"/><text x=\"223\" y=\"62\" text-anchor=\"middle\" font-size=\"11\">抢占</text><path class=\"axis\" d=\"M282 52L282 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"302\" y=\"96\" text-anchor=\"middle\" font-size=\"11\">结束</text><path class=\"axis\" d=\"M255 52 Q217 66 206 90 L181 130\" marker-end=\"url(#model-state-arr)\"/><text x=\"212\" y=\"91\" text-anchor=\"middle\" font-size=\"12\">等待事件</text><path class=\"axis\" d=\"M163 130L163 52\" marker-end=\"url(#model-state-arr)\"/><text x=\"111\" y=\"87\" text-anchor=\"middle\" font-size=\"12\">事件完成</text><text x=\"10\" y=\"167\" text-anchor=\"start\" font-size=\"11\">单线程简化状态</text>"
+    },
+    "prediction-taps": {
+      "caption": "示意：蓝色三拍是已知过去，橙色当前是未知目标。一步线性预测不得把当前目标本身放入观测向量。",
+      "body": "<path d=\"M26 104L307 104\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"165\" y=\"26\" text-anchor=\"middle\" font-size=\"12\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">已知过去的 p 拍 → 预测当前</text><path d=\"M55 104L55 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"55\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"55\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−3</text><text x=\"55\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M117 104L117 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"117\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"117\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−2</text><text x=\"117\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M179 104L179 66\" stroke=\"#2563eb\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"179\" cy=\"66\" r=\"5\" fill=\"#2563eb\"/><text x=\"179\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−1</text><text x=\"179\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">观测</text><path d=\"M241 104L241 66\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"241\" cy=\"66\" r=\"5\" fill=\"#dc7622\"/><text x=\"241\" y=\"121\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n</text><text x=\"241\" y=\"145\" text-anchor=\"middle\" font-size=\"10\" fill=\"#dc7622\" font-family=\"math, Cambria Math, serif\">目标</text><path d=\"M55 51L179 51\" stroke=\"#2563eb\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M179 51L241 51\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\" stroke-dasharray=\"4 3\"/><path d=\"M241 51l-7 -4v8z\" fill=\"#64748b\"/>"
+    },
+    "prediction-toeplitz": {
+      "caption": "三阶 WSS 相关矩阵，元素为 R[i−j]。同一条对角线沿用相同滞后；颜色标记延迟绝对值，但复值情况下互为共轭而非必然相等。",
+      "body": "<text x=\"165\" y=\"20\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">三阶相关矩阵：同一对角线相同</text><text x=\"56\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">行 / 列</text><text x=\"61\" y=\"62\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><text x=\"111\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><rect x=\"85\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><text x=\"168\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><rect x=\"142\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−1]</text><text x=\"225\" y=\"39\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><rect x=\"199\" y=\"45\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#fde8c9\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"63\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−2]</text><text x=\"61\" y=\"93\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><rect x=\"85\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[1]</text><rect x=\"142\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><rect x=\"199\" y=\"76\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"94\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[−1]</text><text x=\"61\" y=\"124\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><rect x=\"85\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#fde8c9\" stroke=\"#94a3b8\"/><text x=\"110\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[2]</text><rect x=\"142\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#daf1e3\" stroke=\"#94a3b8\"/><text x=\"167\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[1]</text><rect x=\"199\" y=\"107\" width=\"50\" height=\"27\" rx=\"4\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><text x=\"224\" y=\"125\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">R[0]</text><text x=\"165\" y=\"155\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">对角线固定 i−j；相反滞后互为共轭</text>"
+    },
+    "prediction-wiener-time": {
+      "caption": "非因果估计可离线利用未来观测；因果实时估计只能使用当前和过去。未来时刻被交叉标记为不可用。",
+      "body": "<path d=\"M29 66L301 66\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M29 121L301 121\" stroke=\"#64748b\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"56\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−2</text><circle cx=\"56\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"56\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"117\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n−1</text><circle cx=\"117\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"117\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"178\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n</text><circle cx=\"178\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"178\" cy=\"121\" r=\"4\" fill=\"#2563eb\"/><text x=\"239\" y=\"150\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">n+1</text><circle cx=\"239\" cy=\"66\" r=\"4\" fill=\"#0f766e\"/><circle cx=\"239\" cy=\"121\" r=\"4\" fill=\"#dc7622\"/><text x=\"165\" y=\"30\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">两类估计可使用哪些观测时刻？</text><text x=\"165\" y=\"53\" text-anchor=\"middle\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">非因果：可使用未来（绿）</text><text x=\"165\" y=\"108\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">因果：未来不可用（橙）</text><path d=\"M232 114L246 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/><path d=\"M246 114L232 128\" stroke=\"#dc7622\" stroke-width=\"2\" fill=\"none\"/>"
     }
   }
 };
