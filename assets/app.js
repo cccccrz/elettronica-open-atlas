@@ -50,6 +50,7 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
 if(canonical.size!==cards.length)throw Error("Canonical lesson coverage mismatch");
 const all=summarize({id:"all",title:"全部知识点",english:"All topics",kind:"all",children:roots});
 const topicNode=id=>canonical.get(id)||planned.get(id);
+let pendingTreeFocus=null;
 let scope=all,lastBrowseHash="",lastCard=null,currentTopic=null,search="",focusMain=false,sidebarCollapsed=false,currentChapter=null;
 const ancestors = n=>{let a=[];while(n){a.unshift(n);n=n.parent;}return a};
 const topicPath = c=>ancestors(canonical.get(c.id));
@@ -100,13 +101,27 @@ function makeBranch(n,depth=0){
  const box=el("div","branch branch-"+n.kind),row=el("div","tree-row");
  box.dataset.depth=String(depth);row.style.setProperty("--depth",String(depth));
  const children=el("div","tree-children");children.id="children-"+n.id;
- const toggle=el("button","tree-toggle");toggle.innerHTML=treeChevron(expanded.has(n.id));toggle.type="button";toggle.setAttribute("aria-label",(expanded.has(n.id)?"收起":"展开")+n.title);toggle.setAttribute("aria-expanded",String(expanded.has(n.id)));toggle.setAttribute("aria-controls",children.id);
- children.hidden=!expanded.has(n.id);
- toggle.addEventListener("click",()=>{const open=!expanded.has(n.id);if(open)expanded.add(n.id);else expanded.delete(n.id);children.hidden=!open;if(open){renderChildren(n,children,depth);}else children.replaceChildren();toggle.innerHTML=treeChevron(open);toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",(open?"收起":"展开")+n.title);updateTreeTools();});
- const a=wireLink(navLink(n,"tree-link"),n);const activePath=ancestors(currentTopic?topicNode(currentTopic):scope);if(!currentTopic&&scope.id===n.id)a.setAttribute("aria-current","page");else if(activePath.includes(n))a.classList.toggle("active-ancestor",true);
+ const open=expanded.has(n.id),toggle=el("button","tree-toggle tree-branch-button");toggle.type="button";toggle.dataset.nav=n.id;
+ const icon=el("span","tree-chevron");icon.innerHTML=treeChevron(open);
+ const title=el("span","tree-branch-label",labelOf(n));
  const count=el("span","tree-count"+(n.direct.size?"":" planned"),countText(n));count.title=countLong(n);
- a.append(count);row.append(toggle,a);box.append(row,children);
- if(expanded.has(n.id))renderChildren(n,children,depth);
+ toggle.append(icon,title,count);
+ toggle.setAttribute("aria-label",(open?"收起":"展开")+labelOf(n));toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-controls",children.id);
+ const activePath=ancestors(currentTopic?topicNode(currentTopic):scope);
+ if(!currentTopic&&scope.id===n.id)toggle.setAttribute("aria-current","page");else if(activePath.includes(n))toggle.classList.toggle("active-ancestor",true);
+ children.hidden=!open;
+ toggle.addEventListener("click",()=>{
+  const next=!expanded.has(n.id);
+  if(next)expanded.add(n.id);else expanded.delete(n.id);
+  children.hidden=!next;
+  if(next)renderChildren(n,children,depth);else children.replaceChildren();
+  icon.innerHTML=treeChevron(next);toggle.setAttribute("aria-expanded",String(next));toggle.setAttribute("aria-label",(next?"收起":"展开")+labelOf(n));
+  updateTreeTools();
+  // Expanding opens the matching chapter/subject; closing only affects the tree.
+  if(next){pendingTreeFocus=n.id;jump(nodeHash(n),{close:false,focus:false});}
+ });
+ row.append(toggle);box.append(row,children);
+ if(open)renderChildren(n,children,depth);
  return box;
 }
 function renderChildren(n,children,depth){
@@ -127,6 +142,7 @@ function renderNav(){
  const a=wireLink(navLink(all,"all-link"),all);a.append(el("span","tree-count",cards.length+"/"+(cards.length+planned.size)));
  if(!currentTopic&&scope.id==="all")a.setAttribute("aria-current","page");
  nav.replaceChildren(a,...roots.map(x=>makeBranch(x)));$("sidebar").scrollTop=old;updateTreeTools();
+ if(pendingTreeFocus){const button=nav.querySelector('[data-nav="'+pendingTreeFocus+'"]');pendingTreeFocus=null;if(button)button.focus({preventScroll:true});}
 }
 const diagrams = {
   complex:{caption:"复数 z=3+4j 的实部、虚部与模",body:'<path class="axis" d="M37 145H276M95 160V18"/><path class="guide" d="M95 38H215V145"/><path class="plot" d="M95 145 215 38"/><circle class="node" cx="215" cy="38" r="4"/><path class="accent" d="M132 145 A37 37 0 0 0 122 119"/><text x="220" y="33">3+4j</text><text x="213" y="159">3</text><text x="78" y="42">4</text><text x="258" y="137">Re</text><text x="104" y="25">Im</text><text x="148" y="85">5</text><text x="133" y="132">θ</text>'},
@@ -155,7 +171,7 @@ function makeFigure(type) {
 function makeCard(c){
  const a=wireLink(navLink(canonical.get(c.id),"card"),canonical.get(c.id));a.textContent="";a.dataset.topic=c.id;
  const p=topicPath(c),linked=scope!==all&&!scope.direct.has(c.id);
- a.append(el("span","label",(linked?"↗ 关联 · ":"")+p[1].title),el("h4","",c.title),el("span","en",c.english),el("p","",c.definition.slice(0,83)+(c.definition.length>83?"…":"")),el("span","open","阅读知识点 →"));
+ a.append(el("span","label",(linked?"↗ 关联 · ":"")+p[1].title),el("h4","",c.title),...(pilotById.has(c.id)?[]:[el("span","en",c.english)]),pilotById.has(c.id)?mathText("p","",excerpt(c)):el("p","",excerpt(c)),el("span","open","阅读知识点 →"));
  return a;
 }
 function makeScopeCard(n){
@@ -205,20 +221,44 @@ function renderBrowse(){
  }
 
 }
+// MathML only: local KaTeX is the parser/serializer, native browser renders the math.
+function mathText(tag,cls,text){
+ const node=el(tag,cls);let last=0;
+ const source=String(text||"");
+ for(const m of source.matchAll(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)){
+  if(m.index>last)node.append(el("span","",source.slice(last,m.index)));
+  const display=m[2]!==undefined,tex=display?m[2]:m[1],math=el("span",display?"math-display":"math-inline");
+  // No trust mode, arbitrary HTML or external assets. Explicit aligned/cases for long equations.
+  math.innerHTML=window.katex.renderToString(tex,{output:"mathml",displayMode:display,trust:false,strict:"error",throwOnError:true,maxExpand:100,maxSize:20}).replace(/<annotation encoding="application\/x-tex">[\s\S]*?<\/annotation>/g,"");
+  node.append(math);last=m.index+m[0].length;
+ }
+ if(last<source.length)node.append(el("span","",source.slice(last)));
+ return node;
+}
+function excerpt(c){
+ if(!pilotById.has(c.id))return c.definition.slice(0,83)+(c.definition.length>83?"…":"");
+ // Avoid cutting through an inline mathematical expression.
+ const text=c.definition,limit=110;let end=Math.min(text.length,limit);
+ const match=[...text.matchAll(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)].find(m=>m.index<end&&m.index+m[0].length>end);
+ if(match)end=match.index;
+ return text.slice(0,end)+(end<text.length?"…":"");
+}
 function makeSection(title,body,cls=""){
  const sec=el("section",cls);sec.append(el("h2","",title),el("p","",body));return sec;
 }
 function appendLessonCore(body,c,inline=false){
- if(inline)body.append(el("p","subsection-definition",c.definition));else body.append(makeSection("定义与直觉",c.definition));
+ const isPilot=pilotById.has(c.id);
+ if(isPilot)body.append(mathText("p","subsection-definition",c.definition));
+ else if(inline)body.append(el("p","subsection-definition",c.definition));else body.append(makeSection("定义与直觉",c.definition));
  const d=makeFigure(c.diagram);if(d)body.append(d);
- const formula=el("section","formula-block");formula.append(el(inline?"h3":"h2","","核心公式与条件"),el("div","formula",c.formula));body.append(formula);
- if(pilotById.has(c.id)){for(const s of c.sections||[]){const sec=el("section","pilot-explanation");sec.append(el("h3","",s.title),el("p","",s.body));body.append(sec);}}
- if(pilotById.has(c.id)){const examples=el("section","example pilot-examples");examples.append(el("h3","","算例与应用"));for(const row of c.examples||[]){examples.append(el("p","example-prompt",row.prompt));const answer=el("details","chapter-example");answer.append(el("summary","","展开题解"),el("p","",row.solution));examples.append(answer);}body.append(examples);}
+ const formula=el("section","formula-block");formula.append(el(inline?"h3":"h2","","核心公式与条件"),isPilot?mathText("div","formula math-formula",c.formula):el("div","formula",c.formula));body.append(formula);
+ if(isPilot){for(const [i,s] of (c.sections||[]).entries()){const sec=el("section","pilot-explanation"),number=s.number||(c.number?c.number+"."+String(i+1).padStart(2,"0"):"");if(number)sec.id="subtopic-"+c.id+"-"+number.replaceAll(".","-");const h=el("h3","pilot-subtopic-title");if(number)h.append(el("span","subtopic-number",number));h.append(el("span","",s.title));sec.append(h,mathText("p","",s.body));body.append(sec);}}
+ if(pilotById.has(c.id)){const examples=el("section","example pilot-examples");examples.append(el("h3","","算例与应用"));for(const row of c.examples||[]){examples.append(mathText("p","example-prompt",row.prompt));const answer=el("details","chapter-example");answer.append(el("summary","","展开题解"),mathText("p","",row.solution));examples.append(answer);}body.append(examples);}
  else if(inline){const ex=el("details","example chapter-example");ex.append(el("summary","","算例与应用 · 展开讲解"),el("p","",c.example));body.append(ex);}
  else body.append(makeSection("算例与应用",c.example,"example"));
  if(window.ATLAS_DEMOS&&window.ATLAS_DEMOS[c.id])body.append(window.ATLAS_DEMOS[c.id]());
  if(!inline&&window.ATLAS_PILOT_DEMOS?.[c.id])body.append(window.ATLAS_PILOT_DEMOS[c.id]());
- if(inline){const caution=el("section","mistake chapter-mistake");caution.append(el("h3","","容易混淆的点"),el("p","",c.mistake));body.append(caution);}
+ if(inline||isPilot){const caution=el("section","mistake chapter-mistake");caution.append(el("h3","","容易混淆的点"),isPilot?mathText("p","",c.mistake):el("p","",c.mistake));body.append(caution);}
  else body.append(makeSection("容易混淆的点",c.mistake,"mistake"));
 }
 function showLesson(id){
@@ -232,7 +272,7 @@ function showLesson(id){
  for(const n of path.slice(0,-1)){crumb.append(wireLink(navLink(n,"crumb-link"),n),el("span","","/"));}
  crumb.append(el("span","",labelOf(path[path.length-1])));
  const shell=el("article","reader-shell"),header=el("div","reader-header"),body=el("div","reader-body");
- header.append(el("div","eyebrow blue",root.english.toUpperCase()+" · "+path.at(-1).number),el("h1","",c.title),el("p","en",c.english));
+ header.append(el("div","eyebrow blue",root.english.toUpperCase()+" · "+path.at(-1).number),el("h1","",c.title));if(!pilotById.has(id))header.append(el("p","en",c.english));
  appendLessonCore(body,c);
  const aliases=entries.get(id).filter(e=>e.alias);
  if(aliases.length){
@@ -249,13 +289,14 @@ function showLesson(id){
  shell.append(header,body);reader.append(crumb,shell);document.title=c.title+" · Elettronica";
  window.scrollTo(0,0);reader.focus({preventScroll:true});focusMain=false;
 }
-function focusChapterSection(section){
+function focusChapterSection(section,keepTreeFocus=false){
  const reader=$("reader"),old=reader.querySelector(".subsection-current");if(old)old.classList.toggle("subsection-current",false);
  if(section){const selected=reader.querySelector('[data-topic="'+section.id+'"]');if(selected){selected.classList.toggle("subsection-current",true);selected.focus({preventScroll:true});selected.scrollIntoView({block:"start"});}}
- else{window.scrollTo(0,0);reader.focus({preventScroll:true});}
+ else{window.scrollTo(0,0);if(!keepTreeFocus)reader.focus({preventScroll:true});}
  focusMain=false;
 }
 function showChapter(ch,section=null){
+ const keepTreeFocus=!!pendingTreeFocus;
  currentChapter=ch.id;currentTopic=section?.id||null;
  document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");
  expandPath(section||ch);renderNav();$("browse").hidden=true;
@@ -265,16 +306,8 @@ function showChapter(ch,section=null){
  for(const n of path.slice(0,-1)){crumb.append(wireLink(navLink(n,"crumb-link"),n),el("span","","/"));}crumb.append(el("span","",labelOf(ch)));
  const shell=el("article","reader-shell"),header=el("div","reader-header"),body=el("div","reader-body");
  header.append(el("div","eyebrow blue",path[0].english.toUpperCase()+" · 第"+ch.number+"章"),el("h1","",ch.title),el("p","plan-note",countLong(ch)));
- const lessons=el("section","chapter-sections");lessons.append(el("h2","","本章小节"));
- for(const t of ch.children.filter(n=>!n.alias)){
-  const a=wireLink(navLink(t,"chapter-section"),t);a.textContent="";
-  a.append(el("span","lesson-no",t.number));
-  const box=el("span","lesson-description");box.append(el("b","",t.title));
-  if(t.kind==="topic")box.append(el("small","",t.c.english));
-  a.append(box,el("span",t.kind==="planned"?"lesson-state planned":"lesson-state available",t.kind==="planned"?"待建":"定位 →"));lessons.append(a);
- }
- body.append(lessons);
- if(ch.id===pilotContent.chapterId&&pilotContent.intro)body.append(el("p","pilot-intro",pilotContent.intro));
+
+ if(ch.id===pilotContent.chapterId&&pilotContent.intro)body.append(mathText("p","pilot-intro",pilotContent.intro));
  let labMounted=false;
  for(const t of ch.children.filter(n=>!n.alias)){
   const sub=el("section",t.kind==="planned"?"chapter-subsection subsection-planned":"chapter-subsection subsection-written");
@@ -282,7 +315,7 @@ function showChapter(ch,section=null){
   const heading=el("h2","subsection-title");heading.append(el("span","subsection-number",t.number),el("span","",t.title));
   sub.append(heading);
   if(t.kind==="planned")sub.append(el("p","plan-placeholder","正文待建设"));
-  else{ sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true);if(ch.id===pilotContent.chapterId&&!labMounted&&window.ATLAS_PILOT_DEMOS?.["probability-distribution-lab"]){sub.append(window.ATLAS_PILOT_DEMOS["probability-distribution-lab"]());labMounted=true;} }
+  else{ if(!pilotById.has(t.id))sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true);if(ch.id===pilotContent.chapterId&&!labMounted&&window.ATLAS_PILOT_DEMOS?.["probability-distribution-lab"]){sub.append(window.ATLAS_PILOT_DEMOS["probability-distribution-lab"]());labMounted=true;} }
   body.append(sub);
  }
  if(ch.children.some(n=>n.alias)){
@@ -296,7 +329,7 @@ function showChapter(ch,section=null){
  if(prev){const a=wireLink(navLink(prev,"previous-chapter"),prev);a.textContent="← 上一章 · "+labelOf(prev);paging.append(a);}else paging.append(el("span","","已是第一章"));
  if(next){const a=wireLink(navLink(next,"next-chapter"),next);a.textContent="下一章 · "+labelOf(next)+" →";paging.append(a);}else paging.append(el("span","","已是最后一章"));body.append(paging);
  shell.append(header,body);reader.append(crumb,shell);document.title=labelOf(ch)+" · "+ch.parent.title+" · Elettronica";
- focusChapterSection(section);
+ focusChapterSection(section,keepTreeFocus);
 }
 function showPlanned(id){
  currentChapter=null;const t=planned.get(id);if(!t){jump("#");return;}
@@ -317,7 +350,7 @@ function route(){
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id))showPlanned(id);else showLesson(id);return;}
  const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+))?$/);
  const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
- expandPath(scope);lastBrowseHash=scope===all?(hash==="#overview"?"#overview":"#"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&section.parent!==scope)section=null;if(currentChapter===scope.id&&!$("reader").hidden){currentTopic=section?.id||null;expandPath(section||scope);renderNav();focusChapterSection(section);}else showChapter(scope,section);return;}renderBrowse();
+ expandPath(scope);lastBrowseHash=scope===all?(hash==="#overview"?"#overview":"#"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&section.parent!==scope)section=null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;expandPath(section||scope);renderNav();focusChapterSection(section,keepTreeFocus);}else showChapter(scope,section);return;}renderBrowse();
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }

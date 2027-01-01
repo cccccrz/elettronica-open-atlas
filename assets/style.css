@@ -255,3 +255,23 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#7a8492;font-si
 .distribution-lab{max-width:100%;overflow-wrap:anywhere}
 /* Avoid a wrapped two-character phase label in the original compact hero. */
 .phasor-controls label{white-space:nowrap;flex:none}
+/* One accessible control covers each complete expandable branch row. */
+.tree-row{gap:0}
+.tree-branch-button{display:flex;align-items:center;gap:6px;flex:1;min-width:0;width:100%;padding:7px 7px 7px 3px;text-align:left;font:inherit;font-size:13px;color:#425875;line-height:1.4;border-radius:7px;overflow-wrap:anywhere;white-space:normal}
+.tree-branch-label{min-width:0;flex:1}
+.tree-chevron{flex:0 0 23px;width:23px;display:grid;place-items:center}
+.tree-branch-button:hover{background:#ebf1fa;color:#1c4f96}
+.tree-branch-button.active-ancestor{color:#285891;font-weight:670}
+.tree-branch-button[aria-current=page]{background:#e0eafd;color:#16498e;box-shadow:inset 3px 0 #3975ce;font-weight:700}
+.branch-domain>.tree-row>.tree-branch-button{font-weight:720}
+.branch-chapter>.tree-row>.tree-branch-button{font-size:12px}
+.tree-branch-button:focus-visible{outline:2px solid #3975ce;outline-offset:1px}
+.pilot-subtopic-title{display:flex;gap:9px;align-items:baseline}
+.subtopic-number{font-variant-numeric:tabular-nums;font-size:12px;flex:none;color:#6382ad}
+.math-inline{font-family:math,serif;white-space:nowrap;display:inline}
+.math-display{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:5px 0;margin:6px 0;text-align:center;white-space:normal}
+.math-display math{font-family:math,serif}
+.math-formula{white-space:normal;min-width:0;max-width:100%;overflow-wrap:normal}
+.math-formula .math-display{color:inherit}
+@media(max-width:730px){.math-display{font-size:0.91em}.math-inline{white-space:normal}.tree-branch-button{min-height:40px}}
+@media(max-width:360px){.math-display{font-size:.84em}}
