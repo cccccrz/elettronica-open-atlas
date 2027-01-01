@@ -144,10 +144,10 @@ function renderChildren(n,children,depth){
  if(!(n.subtopics||n.children).length)children.append(el("div","tree-planned","知识点待建设"));
 }
 function renderNav(){
- const nav=$("categories"),old=$("sidebar").scrollTop;
+ const nav=$("categories"),scroller=$("tree-scroll"),old=scroller.scrollTop;
  const a=wireLink(navLink(all,"all-link"),all);a.append(el("span","tree-count",cards.length+"/"+(cards.length+planned.size)));
  if(!currentTopic&&scope.id==="all")a.setAttribute("aria-current","page");
- nav.replaceChildren(a,...roots.map(x=>makeBranch(x)));$("sidebar").scrollTop=old;updateTreeTools();
+ nav.replaceChildren(a,...roots.map(x=>makeBranch(x)));scroller.scrollTop=old;updateTreeTools();
  if(pendingTreeFocus){const button=nav.querySelector('[data-nav="'+pendingTreeFocus+'"]');pendingTreeFocus=null;if(button)button.focus({preventScroll:true});}
 }
 const diagrams = {

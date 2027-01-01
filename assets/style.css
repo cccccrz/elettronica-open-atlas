@@ -304,3 +304,19 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#7a8492;font-si
  body:has(#reader:not([hidden])) .layout,
  body:has(#reader:not([hidden])) .topbar-inner{max-width:none}
 }
+
+/* r5: controls remain fixed; only the navigation tree and its note scroll. */
+.sidebar{overflow:hidden;display:flex;flex-direction:column}
+.sidebar-body{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1 1 auto}
+.sidebar-controls{flex:none;min-width:0}
+.tree-scroll{min-height:0;min-width:0;flex:1 1 auto;overflow:auto;scrollbar-width:thin;padding:2px 3px 4px 2px;scroll-padding:4px}
+@media(max-width:730px){
+ .sidebar{display:none}
+ .sidebar.mobile-open{display:flex}
+}
+@media(max-width:730px) and (max-height:450px){
+ .sidebar.mobile-open{max-height:min(65vh,calc(100vh - 74px));padding-top:6px;padding-bottom:5px}
+ .sidebar-heading{margin-bottom:3px}
+ .tree-search{margin-bottom:2px;min-height:36px;height:36px}
+ .tree-help{padding-block:3px}
+}
