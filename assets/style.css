@@ -320,3 +320,15 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#7a8492;font-si
  .tree-search{margin-bottom:2px;min-height:36px;height:36px}
  .tree-help{padding-block:3px}
 }
+
+/* Optional chapter-end examples: literal source, independent of math. */
+.chapter-code-examples{margin:24px 0;padding-top:18px;border-top:1px solid #dfe6ef;min-width:0;max-width:100%}
+.chapter-code-example{margin:16px 0 24px;min-width:0;max-width:100%}
+.chapter-code-example h3{margin:12px 0;font-size:16px;color:#2a476d}
+.chapter-code-example h4{margin:12px 0 6px;font-size:13px;color:#425875}
+.chapter-code-source,.chapter-code-output{box-sizing:border-box;display:block;margin:12px 0;padding:14px 15px;max-width:100%;overflow-x:auto;white-space:pre;border-radius:10px;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;tab-size:4}
+.chapter-code-source{background:#193149;color:#f1f5f9;border:1px solid #263f56}
+.chapter-code-source code{font:inherit;color:inherit;white-space:inherit}
+.chapter-code-output{background:#f0f5fa;color:#243f62;border:1px solid #cfdfec}
+.chapter-code-source:focus-visible,.chapter-code-output:focus-visible{outline:2px solid #3975ce;outline-offset:2px}
+@media(max-width:730px){.chapter-code-source,.chapter-code-output{padding:10px 12px;font-size:12px}}
