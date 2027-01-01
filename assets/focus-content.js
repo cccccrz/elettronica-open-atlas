@@ -7645,6 +7645,180 @@ window.ATLAS_FOCUS = {
           "output": "8 8 0.641 1000\n8 32 1.000 1000\n32 32 1.000 250\n2.000 2.000\n[1, 4, 6, 8, 10, 6, -5]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-cache",
+      "chapterTitle": "高速缓存与局部性",
+      "intro": "本章从缓存的时间与空间复用出发，学习地址位域和映射，区分写传递与写分配及组内替换，最后用局部/全局缺失率计算串行多级缓存平均访问时间。",
+      "lessons": [
+        {
+          "id": "architecture-cache-locality",
+          "title": "时间局部性与空间局部性",
+          "english": "Temporal and spatial locality",
+          "number": "03.01",
+          "definition": "**高速缓存**（Cache）在较慢存储和消费者之间保留部分数据副本，以较小但较快的存储减少平均访问等待。**时间局部性**（Temporal locality）指近期访问的数据可能很快再次被访问；**空间局部性**（Spatial locality）指近期访问地址附近的数据可能随后被访问。",
+          "formula": "\\[h=\\frac{N_{\\mathrm{hit}}}{N_{\\mathrm{access}}},\\quad m=1-h.\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "缓存块与命中",
+              "body": "CPU 读取或写入一个地址时，缓存通常按对齐的固定大小块管理数据，而非逐个字节独立存入。主存中的连续字节区间称为块（Block），缓存中存放该块的槽位称为缓存行（Cache line）；实现中两词有时互用。若所需块已在适用缓存中且可服务本次访问，则命中；否则缺失（Miss），通常需要向下一级请求或执行相应写策略。示例均为单核、字节寻址、无预取、忽略一致性状态、请求不跨块的简化模型。真实系统中跨块访问、一致性状态、预取及写缓冲可影响计数。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "把相邻与重复访问变成复用",
+              "body": "连续遍历数组时，一个块可包含多个相邻元素，第一次访问把整个块装入以后，同块的后续元素有机会命中。若程序反复访问一个小变量或某小工作集，则利用时间局部性。块变大可能提高空间复用，却会减少固定容量下可容纳的块数，提高传输成本并可能加剧缺失。程序员常通过连续布局、合适循环顺序和分块处理改善访问局部性，但性能还取决于实际存储布局、指令与数据流、编译器和硬件，不能简单断定任何分块或大块一定更快。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "强制、容量与冲突缺失",
+              "body": "在传统 3C 分类的简化需求访问模型中，**强制缺失**（Compulsory miss）是对一个块的第一次需求访问；**容量缺失**（Capacity miss）是在相同块大小和总行数的全相联 LRU 参照缓存中也会发生的非首次缺失；**冲突缺失**（Conflict miss）是实际映射缓存缺失，但该参照缓存命中的非首次访问。此分类常配合同样访问序列、冷启动、LRU 替换（或明确以全相联 LRU 为参照）使用。缓存某组已满不代表整个缓存容量不足；不应把任何淘汰都称容量缺失。预取、写绕过、替换策略差异及多核一致性还可能引入其他类型或使简单分类不足。"
+            }
+          ],
+          "example": "缓存块16字节，初始为空，顺序读取地址0、4、8、12、16、20，每次读取4字节且读请求不跨块。假定两块可同时留在缓存且无其他访问，缺失和命中多少次？",
+          "examples": [
+            {
+              "prompt": "缓存块16字节，初始为空，顺序读取地址0、4、8、12、16、20，每次读取4字节且读请求不跨块。假定两块可同时留在缓存且无其他访问，缺失和命中多少次？",
+              "solution": "0、4、8、12属于块0，首次缺失，其余3次命中；16、20属于块1，首次缺失后1次命中。因此2次缺失、4次命中，命中率 \\(4/6=2/3\\)。"
+            },
+            {
+              "prompt": "一个64字节缓存，每块16字节，总行数4。用直接映射重复读取地址0、64、0、64，与同容量全相联 LRU 比较。",
+              "solution": "两个不同块0和4在直接映射均到同一行，4次均缺失；全相联可同时保留两个块，前2次缺失、后2次命中。因此直接映射前两次是强制缺失，后两次是冲突缺失，而不是容量不够。"
+            }
+          ],
+          "mistake": "访问附近字节不一定命中（可能过块边界）；不应仅因缓存发生淘汰就判断容量缺失。",
+          "diagram": "cache-locality"
+        },
+        {
+          "id": "architecture-cache-cache-mapping",
+          "title": "Cache 映射、块与组相联",
+          "english": "Cache mapping, blocks and set associativity",
+          "number": "03.02",
+          "definition": "**组相联缓存**（Set-associative cache）将缓存行分为若干组，每个内存块由地址决定其所在组，并可放入该组任意一路。在普通按低位索引的设计中，地址划分为标签、组索引和块内偏移。",
+          "formula": "\\[C=S\\cdot E\\cdot B\\]\\[b=\\log_2 B,\\quad s=\\log_2 S\\]\\[t=A-b-s\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "数据容量、行数与地址位域",
+              "body": "设 C 为只计数据字节的缓存容量，B 为每块字节数，E 为每组行数（路数），S 为组数；总行数为 C/B，S=C/(BE)。在字节寻址、常规位域索引且 B、S 为2的幂时，A位地址低 b 位表示块内偏移（Offset），紧邻的 s 位表示组索引（Index），剩余高 t 位是标签（Tag）。每条缓存行还需要有效位、标签，写回缓存常需脏位，且可能有替换状态和纠错位等，所以实际硬件位数大于数据容量。假设本例地址空间与缓存使用的地址一致，真实虚实地址转换与特殊索引设计另见存储层次章节。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "从十进制地址计算组号和标签",
+              "body": "对字节地址 a，先求内存块编号 \\(q=\\lfloor a/B\\rfloor\\)、偏移 \\(d=a\\bmod B\\)。在按块号取模选组的模型中，组号 \\(i=q\\bmod S\\)，标签编号 \\(g=\\lfloor q/S\\rfloor\\)。这样不用先把十六进制全部写成二进制，也能完成位域计算。命中判断必须在指定组中找到有效位为1且标签匹配的一路；只算出组号相同不表示命中。偏移选择块里的具体字节。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "直接映射、组相联和全相联",
+              "body": "直接映射（Direct-mapped）为 E=1，每个块只能进入指定一行；E>1 为多路组相联，对同组冲突具有更高容忍度。全相联（Fully associative）只有一组（S=1），任一块可放入任意行，因此组索引位数为0。固定数据容量和块大小时，提高相联度意味着组数减少、标签位数通常增加，组内比较及替换逻辑更复杂。相联度并非越高越必然更快；命中延迟、面积、功耗和访问序列都会影响取舍。"
+            }
+          ],
+          "example": "16位字节地址，Cache 数据容量256 B、块16 B、2路组相联。对地址0x1234，求组数、地址位数划分、组号、标签和偏移。",
+          "examples": [
+            {
+              "prompt": "16位字节地址，Cache 数据容量256 B、块16 B、2路组相联。对地址0x1234，求组数、地址位数划分、组号、标签和偏移。",
+              "solution": "总行数16，组数8；偏移 b=4、索引 s=3、标签 t=16−4−3=9。0x1234 的块号为0x123（291），偏移4；组号291 mod 8=3，标签 \\(\\lfloor291/8\\rfloor=36=\\text{0x24}\\)。"
+            },
+            {
+              "prompt": "沿用该Cache，判断地址0x1238、0x12B4与0x1234是否同块或同组。",
+              "solution": "0x1238的块号仍为0x123，偏移8，故同块；0x12B4的块号为0x12B（299），组号3，标签0x25，故同组但不同块。两路缓存允许二者同时驻留（若没有其他替换）。"
+            }
+          ],
+          "mistake": "容量单位、块大小和路数要先明确；块号、索引、标签是不同量，索引相同不表示地址已命中。",
+          "diagram": "cache-address-fields"
+        },
+        {
+          "id": "architecture-cache-write-policy",
+          "title": "写策略与替换策略",
+          "english": "Write and replacement policies",
+          "number": "03.03",
+          "definition": "缓存写策略包含两个不同决策：写命中时怎样更新下层，以及写缺失时是否装入新块。对应的**写直达**（Write-through）与**写回**（Write-back）是更新传播策略，**写分配**（Write-allocate）与**不写分配**（No-write-allocate）是写缺失装入策略。",
+          "formula": "\\[\\text{写命中：直达或写回}\\]\\[\\text{写缺失：分配或不分配}\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "写直达、写回及脏位",
+              "body": "写直达在更新缓存数据时也把更新送向下一存储层，常利用写缓冲降低前端等待；写缓冲尚未排空时，不能断言写操作必然已到物理存储。写回在写命中时先更新缓存行并标为脏（Dirty），当该脏行被替换或发生特定清理操作时再向下层传播更新。有效且干净的行一般可在普通替换中直接丢弃。写回可减少重复写同块的下层流量，但增加脏行状态管理及某些缺失的代价。这里的“下层”可能是另一级缓存，不一定是 DRAM，更不代表文件持久化。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "写缺失后是否装入",
+              "body": "写分配在写缺失时把目标块装入缓存，再按命中写策略更新；在常规部分块写入下通常需要取得旧块的数据或所有权。若完整块被覆盖，某些实现能省去旧数据读取。不写分配时，写缺失可绕过本级缓存，把本次写送往下一层，不在本级装入。写直达常搭配不写分配，写回常搭配写分配，但这并非逻辑上唯一可行的组合。具体策略还取决于写合并、缓冲、指令或内存属性等。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "组内替换与访问次序",
+              "body": "当读缺失或写分配缺失要装入一个块时，若目标组存在无效行，优先使用空位；该组已满才需要选择牺牲行。FIFO（先进先出）按最早装入选择，LRU（最近最少使用）按最近访问时间选择，命中必须更新其最近使用状态；随机或伪LRU等实现可减少维护元数据的成本。直接映射只剩唯一可替换行，不存在组内选择。给定有限序列，比较两种策略时必须明确初始状态、地址块编号、每次访问类型、写分配和替换规则，否则无法唯一算出缺失数与写回数。"
+            }
+          ],
+          "example": "采用03.02的2路缓存。依次读0x1234、0x12B4、0x1238、0x1334、0x12B4，初始为空，LRU，求命中顺序。",
+          "examples": [
+            {
+              "prompt": "采用03.02的2路缓存。依次读0x1234、0x12B4、0x1238、0x1334、0x12B4，初始为空，LRU，求命中顺序。",
+              "solution": "这三个块的组号为3，标签分别0x24、0x25、0x26。前两次缺失，第三次访问0x24的同块命中并更新为最新；第四次装入0x26，淘汰最久未用0x25；第五次0x25缺失并淘汰0x24。结果 M、M、H、M、M，共4次缺失。"
+            },
+            {
+              "prompt": "某一行写回、写分配缓存，初始为空，依次对块 A 写两次，再读映射到同一行的不同块 B。假设每次写仅修改块内部分数据，读/写无缓冲优化。估算下一级块读取和块写回次数。",
+              "solution": "首次写A缺失且分配，读取A块；第二次写A命中，仍只有同一脏行；读取B缺失，先（或按实现规定顺序）写回脏A，再读取B。总计两次块读取、一次块写回，不是每次写都产生下层块写入。"
+            }
+          ],
+          "mistake": "写命中更新策略和写缺失分配策略是两项独立设计；LRU 命中必须更新次序。",
+          "diagram": "cache-write-back"
+        },
+        {
+          "id": "architecture-cache-amat",
+          "title": "AMAT、多级 Cache 与缺失率",
+          "english": "Average memory access time and multilevel caches",
+          "number": "03.04",
+          "definition": "**平均存储访问时间**（Average memory access time, AMAT）是在规定访问模型下每个原始存储请求的平均耗时。多级串行缓存中，外层只有内层缺失才被访问；局部缺失率与相对于所有 CPU 请求的全局缺失率必须区分。",
+          "formula": "\\[\\mathrm{AMAT}=T_1+m_1(T_2+m_2T_M)\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "一级公式与额外缺失代价",
+              "body": "在串行、不重叠、一级缓存必查的简化模型中，设命中时间 T₁，缺失率 m₁，从缺失之后开始额外支出的平均时间 P₁，则 \\(\\mathrm{AMAT}=T_1+m_1P_1\\)。若题目给的“缺失时间”本来就是包含一级查询在内的完整耗时 M₁，则应采用 \\((1-m_1)T_1+m_1M_1\\)；它与前式在 \\(M_1=T_1+P_1\\) 时相同。尤其不要把总缺失时间再加一次命中时间。如果脏行写回或缓冲产生额外代价，可纳入缺失条件下的平均额外 P₁，前提是模型能描述实际执行顺序。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "多级访问概率与 n 层展开",
+              "body": "设第 i 级缓存访问时间 T_i 是一旦到达该级就付出的额外代价，局部缺失率 \\(m_i=P(\\text{第 i 级缺失}\\mid\\text{到达第 i 级})\\)。在只由上一级缺失触发下一次查询、无预取/额外回写流量的简化模型中，CPU 原始请求到达第 i+1 级的概率为 \\(\\prod_{j=1}^i m_j\\)。全局缺失率是相对全部原始请求的比例，第 i 级局部 m_i 与全局量通常不同。所以 n 级串行 AMAT 可展开为 \\[\\mathrm{AMAT}=\\sum_{i=1}^{n}T_i\\prod_{j=1}^{i-1}m_j\\]\\[+T_M\\prod_{j=1}^{n}m_j,\\] 空乘积为1。也可从外层递归计算 \\(A_i=T_i+m_i A_{i+1}\\)，最外层下一站 \\(A_{n+1}=T_M\\)。上式利用条件概率链式法则，不需要假设各级缺失独立。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "从计数和时延到性能判断",
+              "body": "设 CPU 原始需求访问数 N₀，第 i 级需求访问次数 N_i，其缺失数 M_i。在该简化链式模型下 \\(N_{i+1}=M_i\\)，局部缺失率 \\(M_i/N_i\\)，全局缺失率 \\(M_i/N_0\\)（到达次数为零时局部率未定义，此路径对总体代价贡献为零）。对实现而言，额外写回流量、预取、多路并行访问、非阻塞缓存、命中下缺失、访存重叠、多核干扰等都会使真实流水执行时间不等于简单 AMAT 乘请求数。不同系统的硬件计数器事件定义也可能不同；比较性能需明确请求类型、层级、时间口径及实测条件。"
+            }
+          ],
+          "example": "L1查询1 ns，局部缺失率10%；L2查询额外4 ns，局部缺失率20%；主存额外60 ns。求AMAT及到达主存请求比例。",
+          "examples": [
+            {
+              "prompt": "L1查询1 ns，局部缺失率10%；L2查询额外4 ns，局部缺失率20%；主存额外60 ns。求AMAT及到达主存请求比例。",
+              "solution": "到L2概率0.1，到主存概率 \\(0.1\\times0.2=0.02\\)。\\(\\mathrm{AMAT}=1+0.1(4+0.2\\times60)=2.6\\,\\mathrm{ns}\\)。若有1000个原始请求，则期望100个查询L2、20个查询主存。路径全耗时也可加权为0.9×1+0.08×5+0.02×65=2.6 ns。"
+            },
+            {
+              "prompt": "三层串行模型 T₁=1、T₂=4、T₃=12、T_M=80 ns，局部缺失率依次0.2、0.25、0.1。求 AMAT 与各级全局缺失率。",
+              "solution": "全局缺失率依次为0.2、0.05、0.005。\\(\\mathrm{AMAT}=1+0.2\\times4+0.05\\times12+0.005\\times80=2.8\\,\\mathrm{ns}\\)。这使用的是每层额外查询时间；若题给完整路径时延，应改为互斥路径概率加权。"
+            }
+          ],
+          "mistake": "不要把 L2 局部缺失率直接当作 CPU 全局缺失率，也不要重复计入已经包含在总缺失耗时中的查询时间。",
+          "diagram": "cache-amat-path"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：组相联读缓存与两级 AMAT",
+          "language": "python",
+          "intro": "使用 Python 3 标准库列表直接实现简化的读缓存，模拟初始空缓存、固定块、组内LRU及无预取情况。不是实机性能跑分；最后按本章模型计算两级AMAT。",
+          "code": "def simulate(addresses, capacity, block_size, ways):\n    # 简化的读缓存：初始为空、按块装入、LRU、无预取\n    assert block_size > 0 and ways > 0 and capacity > 0\n    assert capacity % (block_size * ways) == 0\n    sets = capacity // (block_size * ways)\n    lines = [[] for _ in range(sets)]  # 每组由最旧到最新的 tag\n    result = []\n    for address in addresses:\n        block = address // block_size\n        index = block % sets\n        tag = block // sets\n        group = lines[index]\n        hit = tag in group\n        result.append(\"H\" if hit else \"M\")\n        if hit:\n            group.remove(tag)\n        elif len(group) == ways:\n            group.pop(0)\n        group.append(tag)  # 命中或新装入都成为最新使用项\n    return result\n\ntrace = [0x00, 0x40, 0x00, 0x40]\n# 相同容量64字节、块16字节；只改变相联度\nfor ways in (1, 2):\n    r = simulate(trace, 64, 16, ways)\n    print(f\"{ways}-way: {' '.join(r)}, misses={r.count('M')}\")\n\n# 两级串行访问模型；下一级时间是额外代价\nt1, m1 = 1.0, 0.1\nt2, m2 = 4.0, 0.2\nmemory = 60.0\namat = t1 + m1 * (t2 + m2 * memory)\nprint(f\"AMAT={amat:.2f} ns, memory fraction={m1*m2:.2%}\")",
+          "explanation": [
+            "块号除组数得标签、取余得组号。每组列表按最久未用到最新访问排序。命中先移除旧位置，再追加到尾端；缺失且满组时删除最旧标签。",
+            "相同容量、块大小和访问序列，改变相联度后典型冲突从4次缺失降至2次。其他访问序列不保证总是相同结果。",
+            "最后1 ns、4 ns、60 ns分别为各级额外查询时间，局部缺失率0.1和0.2，因此总访问期望为2.6 ns，主存比例2%。"
+          ],
+          "output": "1-way: M M M M, misses=4\n2-way: M M H H, misses=2\nAMAT=2.60 ns, memory fraction=2.00%"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -8195,6 +8369,22 @@ window.ATLAS_FOCUS = {
     "dsp03-fast-filtering": {
       "caption": "每次推进三个样本。上图橙格给出 8 和 10 的两对加数。下图绿格把 2 和 3 送到下一块开头。只画前两块，保留法还需送零取尾。",
       "body": "<text x=\"8\" y=\"18\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">相加法 · 两块输出</text><text x=\"322\" y=\"18\" text-anchor=\"end\" style=\"font-size:17px;fill:#a63c12;font-weight:600\">同列相加</text><rect x=\"7\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"25\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">1</text><rect x=\"47\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"65\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">4</text><rect x=\"87\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"105\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">6</text><rect x=\"127\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"145\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">4</text><rect x=\"167\" y=\"24\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"185\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">−3</text><rect x=\"127\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"145\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">4</text><rect x=\"167\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#ffecdb\"/><text x=\"185\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#a63c12;font-weight:600\">13</text><rect x=\"207\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"225\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">6</text><rect x=\"247\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"265\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">−5</text><rect x=\"287\" y=\"52\" width=\"36\" height=\"25\" rx=\"5\" fill=\"#e6f1fc\"/><text x=\"305\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17589c;font-weight:600\">0</text><text x=\"8\" y=\"103\" text-anchor=\"start\" style=\"font-size:17px;fill:#183853;font-weight:600\">保留法 · 两块输入</text><text x=\"322\" y=\"103\" text-anchor=\"end\" style=\"font-size:17px;fill:#006b63;font-weight:600\">复用历史</text><rect x=\"7\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"25\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><rect x=\"47\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"65\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text><rect x=\"87\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"105\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">1</text><rect x=\"127\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"145\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">2</text><rect x=\"167\" y=\"110\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"185\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">3</text><rect x=\"127\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"145\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">2</text><rect x=\"167\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#dbf4ea\"/><text x=\"185\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#006b63;font-weight:600\">3</text><rect x=\"207\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"225\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">4</text><rect x=\"247\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"265\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">5</text><rect x=\"287\" y=\"139\" width=\"36\" height=\"26\" rx=\"5\" fill=\"#edf1f6\"/><text x=\"305\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#183853;font-weight:600\">0</text>"
+    },
+    "cache-locality": {
+      "caption": "块大小16字节，读取地址0、4、8、12、16、20。前四个地址在块0，后两个在块1；假定两块可同时驻留，第一次读每个块缺失，同块后续地址命中。",
+      "body": "<text x=\"117\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">块 0</text><text x=\"258\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">块 1</text><rect x=\"23\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"46.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"70\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"93.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"117\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"140.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">8</text><rect x=\"164\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"187.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">12</text><rect x=\"211\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"234.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"258\" y=\"39\" width=\"47\" height=\"37\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"281.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">20</text><text x=\"46\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">M</text><text x=\"93\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">H</text><text x=\"140\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">H</text><text x=\"187\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">H</text><text x=\"234\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">M</text><text x=\"281\" y=\"102\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">H</text><text x=\"165\" y=\"141\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">M 缺失 / H 命中</text>"
+    },
+    "cache-address-fields": {
+      "caption": "16位地址、256 B数据容量、16 B块、2路组相联：标签9位、组索引3位、偏移4位。地址0x1234分解为标签0x24、组3、偏移4。各字段宽度按位数比例绘制。",
+      "body": "<text x=\"165\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">16 位字节地址</text><rect x=\"14\" y=\"34\" width=\"169.875\" height=\"46\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"183.875\" y=\"34\" width=\"56.625\" height=\"46\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"240.5\" y=\"34\" width=\"75.5\" height=\"46\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"98.9375\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">标签</text><text x=\"212.1875\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">组号</text><text x=\"278.25\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">偏移</text><text x=\"98.9375\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9 bit</text><text x=\"212.1875\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3 bit</text><text x=\"278.25\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 bit</text><text x=\"98.9375\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0x24</text><text x=\"212.1875\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"278.25\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"165\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">原地址：0x1234</text>"
+    },
+    "cache-write-back": {
+      "caption": "写回缓存中重复写已驻留的A块，先在本级保留修改并标脏。普通淘汰该行时才向下层写回脏数据；实际实现还可能有主动清理等其他传播事件。",
+      "body": "<rect x=\"21\" y=\"8\" width=\"128\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"85\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">缓存 A</text><rect x=\"181\" y=\"8\" width=\"128\" height=\"40\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"245\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">下层 A</text><text x=\"85\" y=\"72\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">写入两次</text><path d=\"M85 48L85 81 M81.16459569116637 73.97933950487702L85 81L88.83540430883362 73.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"21\" y=\"82\" width=\"128\" height=\"40\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"85\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">脏 A</text><path d=\"M149 103L181 103 M173.97933950487703 106.83540430883363L181 103L173.97933950487703 99.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"181\" y=\"82\" width=\"128\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"245\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">写回 A</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">淘汰时传播修改</text>"
+    },
+    "cache-amat-path": {
+      "caption": "两级串行示例，从CPU原始请求看90%在L1命中，10%查询L2，其中8%（相对CPU）在L2命中、2%到主存；L2局部缺失率为20%。每次到达对应层才付该层查询的额外时间。",
+      "body": "<rect x=\"13\" y=\"10\" width=\"78\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"52\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">CPU</text><path d=\"M91 30L122 30 M114.97933950487702 33.835404308833624L122 30L114.97933950487702 26.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"122\" y=\"10\" width=\"82\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"163\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">L1</text><text x=\"163\" y=\"68\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1 ns</text><path d=\"M204 30L248 30 M240.97933950487703 33.835404308833624L248 30L240.97933950487703 26.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"248\" y=\"10\" width=\"68\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">90%</text><text x=\"282\" y=\"68\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">命中</text><path d=\"M163 73L163 91 M159.16459569116637 83.97933950487702L163 91L166.83540430883363 83.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"211\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10%</text><rect x=\"122\" y=\"92\" width=\"82\" height=\"32\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"163\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">L2</text><text x=\"82\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 ns</text><path d=\"M204 108L246 108 M238.97933950487703 111.83540430883363L246 108L238.97933950487703 104.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"248\" y=\"92\" width=\"68\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">8%</text><path d=\"M163 125L163 143 M159.16459569116637 135.97933950487703L163 143L166.83540430883363 135.97933950487703\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"212\" y=\"143\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2%</text><rect x=\"102\" y=\"144\" width=\"122\" height=\"30\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"163\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">主存 60 ns</text>"
     }
   }
 };
