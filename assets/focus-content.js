@@ -11096,6 +11096,142 @@ window.ATLAS_FOCUS = {
           "output": "[1. 7.] 10.0\n[2.3333 9.    ] 12.6667\n[0.7143 0.6    0.     0.5   ]\nmean 0.4536\n[[0.75 0.25]\n [0.5  0.5 ]\n [0.25 0.75]]\n[0.5 0.5] [0.5 1.5]\n[0.75 0.75]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-pipeline",
+      "chapterTitle": "处理器流水线与执行",
+      "intro": "本章延续流水线延迟与吞吐的理想模型，解释真实指令为何产生冒险、分支预测如何隐藏控制延迟，以及超标量和乱序处理器如何在保持语义正确的前提下发掘指令级并行。",
+      "lessons": [
+        {
+          "id": "architecture-pipeline-hazards",
+          "title": "结构、数据与控制冒险",
+          "english": "Structural, data and control hazards",
+          "number": "02.02",
+          "definition": "**流水线冒险**（Pipeline hazard）是指在指令重叠执行期间，由于资源不足、操作数尚未就绪或下一条指令地址未确定，某条指令不能按理想流水时序继续执行的情况。处理冒险的首要目标是维持程序语义，之后才是减少停顿。",
+          "formula": "\\[\\mathrm{CPI}=\\frac{\\text{总时钟周期数}}{\\text{提交指令数}}\\]\\[T=\\mathrm{IC}\\times\\mathrm{CPI}\\times T_c.\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "结构冲突与五级教学模型",
+              "body": "以下以一种经典单发射、顺序五级教学流水线为例：IF取指、ID译码及读寄存器、EX执行或地址计算、MEM数据访问、WB写回。每级一拍、分离指令和数据访问端口，其他变量时延暂不计。**结构冒险**（Structural hazard）来自同拍的资源需求超过可用数量。例如指令与数据若共用一个单端口存储器，则某条访存指令在MEM阶段使用端口时，新的IF取指可能必须等待。分离端口、缓存或复制执行资源可以缓解某类结构冲突，但并不自动消除其他冒险。不同实际微体系结构具有不同阶段和端口数量，不能将这五级时序视作所有CPU的通用规则。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "数据依赖、前递与load-use气泡",
+              "body": "**数据冒险**（Data hazard）来自访问操作数的时序违反指令间的数据关系。RAW（Read after write，写后读）表示后一指令需要前一指令的结果，是真依赖；WAR（Write after read，读后写）和WAW（Write after write，写后写）是复用同一名字时的反依赖和输出依赖，在更复杂的乱序或多执行单元模型中需要特别处理。对于本节顺序五级流水线，若ALU结果在EX末尾可用并能前递至下一拍EX，那么相邻ALU指令即可能无停顿；但紧随读取的访存数据在MEM末尾才可用，下一条指令原定同一拍EX开始时仍未获得操作数。图中**前递**（Forwarding）配合一拍暂停，在第4拍让后一指令保持在ID，插入EX气泡，第5拍再使用已就绪的LOAD结果。具体前递路径及寄存器写读时序必须依据模型确认，不能通用地声称所有RAW都只产生一拍停顿。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "控制冒险与周期账目",
+              "body": "**控制冒险**（Control hazard）来自分支等指令可能改变后续程序计数器。在分支结果尚未确定时，处理器可等待、提前判定或按预测取指；预测错误时须取消错误路径的年轻指令并重定向取指。气泡（Bubble）不代表一条用户程序指令提交，因此计算CPI时不能把气泡当作正常指令增加分母。若\\(N\\)条指令经过理想\\(k\\)级单发射流水线、各级一拍，且额外停顿共\\(B\\)拍而无其他开销，则总拍数 \\(k+N-1+B\\)。这里\\(B\\)应按实际造成的附加周期计算，若两个事件重叠不能机械相加。"
+            }
+          ],
+          "example": "经典五级顺序流水线，一条LOAD紧接依赖该读取寄存器的ADD。假设MEM末尾数据可用、前递到下一拍EX，无其他冲突。写出ADD各阶段与总拍数。",
+          "examples": [
+            {
+              "prompt": "经典五级顺序流水线，一条LOAD紧接依赖该读取寄存器的ADD。假设MEM末尾数据可用、前递到下一拍EX，无其他冲突。写出ADD各阶段与总拍数。",
+              "solution": "LOAD在第1至5拍依次IF、ID、EX、MEM、WB。ADD第2拍IF、第3拍ID、第4拍保持ID，第5拍EX、第6拍MEM、第7拍WB。第4拍EX是气泡，因此总用7拍，较无冲突两条指令的6拍多1拍。"
+            },
+            {
+              "prompt": "单发射五级流水线有100条最终提交指令，额外停顿共9拍，无其他延迟，时钟周期\\(2\\,\\mathrm{ns}\\)。求总时间及有限批次CPI。",
+              "solution": "总周期 \\(5+100-1+9=113\\)。总时间\\(226\\,\\mathrm{ns}\\)，\\(\\mathrm{CPI}=113/100=1.13\\)；若忽略填充排空只作长程序近似，则会得到\\(1.09\\)而不是本题精确结果。"
+            }
+          ],
+          "mistake": "区分真实依赖与名称依赖；已知前递路径与结果可用时刻后才能计算气泡数，不能把气泡当作提交指令。",
+          "diagram": "pipeline-load-use-new"
+        },
+        {
+          "id": "architecture-pipeline-branches",
+          "title": "分支预测及代价",
+          "english": "Branch prediction and cost",
+          "number": "02.03",
+          "definition": "**分支预测**（Branch prediction）在分支方向或目标地址尚未实际确定时，估计程序的下一取指位置，使流水线继续工作。预测可能错误，处理器必须能重新取指并取消错误路径上尚未正式提交的操作。",
+          "formula": "\\[\\mathrm{CPI}\\approx\\mathrm{CPI}_0+f_b\\,p_m\\,L_m.\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "方向与目标地址是不同问题",
+              "body": "条件分支的方向预测回答是否跳转；若预测跳转，还需要目标地址。静态策略例如统一预测不跳转，动态策略使用该分支以前的执行结果或分支历史。分支目标缓冲（Branch target buffer，BTB）可缓存某些跳转目标；正确预测方向却没有及时获得正确目标，也可能造成额外延迟。预测沿某条路径执行不等于立即允许修改体系结构可见状态：当实际方向或目标确定并与先前预测不一致，应恢复正确路径，取消年轻的投机结果。不同流水线分支解析位置、宽度、前端恢复机制会改变错预测代价。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "两位饱和计数器的状态与更新",
+              "body": "一种简单动态模型是**两位饱和计数器**（Two-bit saturating counter）：每项分支关联状态0、1、2、3，0和1预测不跳转（N），2和3预测跳转（T）。真实结果为T则状态加1但最高为3，真实结果为N则状态减1但最低为0。图中两行箭头给出四态之间的移动，极端状态上的同向输入保持原状态。必须先按当前状态产生预测，再根据实际结果更新；不能先更新后预测。相对于只记忆上次结果的单比特模型，该计数器在已经处于强跳转状态时能容忍一次不跳转而不反转下一次预测，适合某些重复短循环，但不保证对所有分支序列更准确。有限表可能出现不同分支地址共享同一项的冲突，实际预测器常有更复杂的局部、全局或混合历史结构。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "错预测的性能代价",
+              "body": "在简化分析中，分支占已提交指令的比例为 \\(f_b\\)，对这些分支的错预测概率为 \\(p_m\\)，每次错预测引起的平均附加周期为 \\(L_m\\)。若其他因素与错预测停顿近似不重叠，且基本CPI不含这部分代价，就有本节的附加CPI估算。需要先明确错率以分支数为分母，而不是全部指令数。实际处理器中缓存未命中、投机执行、流水并行以及不同分支代价会重叠，测量的CPI不能总是分解成互相独立的标量项。热启动与冷启动也可能导致预测表现不同。"
+            }
+          ],
+          "example": "单个分支实际方向依次TTTN、TTTN、TTTN。两位计数器从状态1开始，先预测再更新。求错预测数、最终状态及各轮结果。",
+          "examples": [
+            {
+              "prompt": "单个分支实际方向依次TTTN、TTTN、TTTN。两位计数器从状态1开始，先预测再更新。求错预测数、最终状态及各轮结果。",
+              "solution": "第一轮更新状态依次2、3、3、2，首次T及末次N预测错误，共2次。第二、三轮从2开始，状态依次3、3、3、2，每轮仅末次N错误。故总错预测\\(4/12\\)，准确率\\(8/12\\approx66.7\\%\\)，最终状态2。若改为单比特记忆上次结果、初始预测N，则每轮首次T和末次N均错，共6次。"
+            },
+            {
+              "prompt": "理想基本CPI为\\(1.0\\)，分支占\\(20\\%\\)，错预测率\\(10\\%\\)，平均错预测损失4拍，其他开销不重叠。求估计CPI；若错率降至\\(5\\%\\)其余不变呢？",
+              "solution": "初始附加CPI \\(0.20\\times0.10\\times4=0.08\\)，总\\(\\mathrm{CPI}\\approx1.08\\)。改进后附加CPI \\(0.04\\)，总\\(\\mathrm{CPI}\\approx1.04\\)。若同指令数和时钟周期保持不变，估计相对加速为\\(1.08/1.04\\approx1.0385\\)。"
+            }
+          ],
+          "mistake": "预测正确不等于提前知道真实结果；错预测率以分支数为分母，方向与目标预测的代价须按实现区分。",
+          "diagram": "pipeline-predictor-counter-new"
+        },
+        {
+          "id": "architecture-pipeline-ooo",
+          "title": "超标量与乱序执行",
+          "english": "Superscalar and out-of-order execution",
+          "number": "02.04",
+          "definition": "**超标量**（Superscalar）指处理器具备同一时钟周期内处理多条指令的能力，其实际并行程度取决于指令依赖及硬件资源。**乱序执行**（Out-of-order execution）允许部分年轻指令在较老但暂时无法执行的指令之前开始或完成执行，以发掘指令级并行。",
+          "formula": "\\[\\mathrm{IPC}=\\frac{N}{C},\\quad\\mathrm{CPI}=\\frac{C}{N}\\]\\[\\mathrm{IPC}\\le w\\quad\\text{(稳态理想提交上限)}.\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "多发射和执行顺序的区别",
+              "body": "**指令级并行**（Instruction-level parallelism，ILP）是同一指令流中可同时进行的多个操作。超标量宽度通常指某阶段每拍能接收或发射的条数，而取指、译码、发射、执行及提交宽度并不一定相同。顺序超标量也可能在同一拍发射多条互不依赖的合法指令；乱序执行则允许就绪的年轻指令绕过等待的较老指令。设统计区间提交\\(N\\)条指令经过\\(C\\)拍，IPC和CPI互为倒数。当提交宽度为\\(w\\)条/拍时，若按该提交口径统计且没有计数边界错配，实际IPC不超过\\(w\\)。真实可达值还受执行单元类型、前端、依赖图窗大小及内存访问影响。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "重命名去除名称依赖",
+              "body": "**寄存器重命名**（Register renaming）以不同物理寄存器保存同一体系结构寄存器名称在不同时间的值。译码时为每条指令的源操作数记录正确版本，目的端分配新的物理版本，因此后写者不必破坏较早读者尚需的值；两个写者也可分别得到独立物理目的，从而减少WAR、WAW名称依赖。但RAW是实际数据传递，后续消费者仍须等到生产者结果就绪。内存操作还存在别名及可见顺序问题，须通过访存依赖检查和相应内存顺序机制处理，不能仅靠寄存器重命名解决。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "就绪调度与按序提交",
+              "body": "典型乱序处理器将译码后的指令放入等待结构，当前驱结果完成并且执行资源可用时发射；其结果可先写入物理寄存器或临时缓冲并唤醒消费者。**重排序缓冲区**（Reorder buffer，ROB）记录程序顺序和每条在途指令的完成、异常或预测状态。许多处理器按程序顺序提交以保持精确异常和正确的体系结构可见状态；已完成的年轻指令若前面还有未完成指令，可能继续等待提交。若分支错预测，取消较年轻的错误路径指令、恢复重命名状态及取指位置；投机执行可能留下微体系结构痕迹，因此不等于所有内部影响都会被完全回滚。图中的理想两执行单元例子展示可以提前完成\\(C\\)与\\(D\\)，但提交次序仍是\\(A,B,C,D\\)。"
+            }
+          ],
+          "example": "按程序顺序有四条指令：\\(I_1\\)写\\(r_1\\)并读\\(r_2\\)；\\(I_2\\)写\\(r_2\\)；\\(I_3\\)再次写\\(r_1\\)；\\(I_4\\)读\\(r_1\\)。忽略其他寄存器，列出\\(I_1/I_2\\)、\\(I_1/I_3\\)、\\(I_3/I_4\\)之间依赖，并说明重命名效果。",
+          "examples": [
+            {
+              "prompt": "按程序顺序有四条指令：\\(I_1\\)写\\(r_1\\)并读\\(r_2\\)；\\(I_2\\)写\\(r_2\\)；\\(I_3\\)再次写\\(r_1\\)；\\(I_4\\)读\\(r_1\\)。忽略其他寄存器，列出\\(I_1/I_2\\)、\\(I_1/I_3\\)、\\(I_3/I_4\\)之间依赖，并说明重命名效果。",
+              "solution": "\\(I_1\\)先读\\(r_2\\)、\\(I_2\\)后写\\(r_2\\)为WAR；\\(I_1\\)与\\(I_3\\)都写\\(r_1\\)是WAW；\\(I_4\\)需要\\(I_3\\)产生的最新\\(r_1\\)，是真正RAW。重命名可让\\(I_1\\)使用旧\\(r_2\\)物理版本、\\(I_2\\)写新\\(r_2\\)，且\\(I_1/I_3\\)分别写不同物理\\(r_1\\)；但\\(I_4\\)仍需等待\\(I_3\\)结果。"
+            },
+            {
+              "prompt": "程序顺序\\(A,B,C,D\\)，\\(A\\)需3拍，\\(B\\)依赖\\(A\\)需1拍；\\(C\\)独立需1拍，\\(D\\)依赖\\(C\\)需1拍。假定两个相同执行单元、所有指令自第1拍可在依赖就绪后发射、完成结果下一拍可用，无其他限制。给出可行执行时序，是否可以按完成顺序提交？",
+              "solution": "第1拍执行\\(A,C\\)，\\(A\\)占第1–3拍、\\(C\\)第1拍末完成；第2拍空闲单元执行\\(D\\)。第4拍执行依赖\\(A\\)的\\(B\\)。所有计算第4拍末完成，\\(C,D\\)先于\\(B\\)完成；若采用按序提交，仍须按\\(A,B,C,D\\)次序提交。题目没有给出提交宽度与提交时序，不可仅凭执行完成时刻确定最终程序时长或精确IPC。"
+            }
+          ],
+          "mistake": "超标量不必然乱序，乱序也不能绕开真实RAW；执行完成与提交是不同事件。",
+          "diagram": "pipeline-ooo-execution-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：两位饱和分支预测器",
+          "language": "python",
+          "intro": "用Python 3标准库语言功能模拟单个合成条件分支，不依赖外部库或实际CPU性能计数器；运行 python predictor_example.py。",
+          "code": "def simulate(outcomes, initial=1):\n    # 0/1预测不跳转，2/3预测跳转；状态在0与3饱和。\n    if type(initial) is not int or not 0 <= initial <= 3:\n        raise ValueError(\"state must be an integer from 0 to 3\")\n    state, misses, total = initial, 0, 0\n    trace = []\n    for actual in outcomes:\n        if actual not in (\"T\", \"N\"):\n            raise ValueError(\"outcome must be T or N\")\n        prediction = \"T\" if state >= 2 else \"N\"\n        misses += prediction != actual\n        total += 1\n        # 先预测，再用真实结果更新；不提前读取真实结果。\n        new_state = min(3, state+1) if actual == \"T\" else max(0, state-1)\n        trace.append((state, prediction, actual, new_state))\n        state = new_state\n    return misses, total, state, trace\n\n# 单个合成分支：短循环重复三次（每轮三次跳转、一次退出）。\noutcomes = \"TTTN\"*3\nmisses, total, final, trace = simulate(outcomes)\nprint(f\"misses={misses}/{total}, accuracy={1-misses/total:.3f}\")\nprint(\"states after each outcome:\", \"\".join(str(row[3]) for row in trace))\nprint(f\"final={final}\")",
+          "explanation": [
+            "0、1预测N，2、3预测T。每次先根据旧状态预测，再比较实际方向T/N，最后将状态加一或减一并在0到3饱和。",
+            "合成序列TTTN连续三轮，初态1。每轮结束状态2，第一轮错2次，后两轮各错1次，准确率约0.667。",
+            "模型只模拟一个分支的一项计数器，不包括真实BTB、历史表冲突、错预测恢复或实际硬件性能。无效方向与非法初始状态会明确报错，空序列返回零条记录而不是计算比例。"
+          ],
+          "output": "misses=4/12, accuracy=0.667\nstates after each outcome: 233233323332\nfinal=2"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -11894,6 +12030,18 @@ window.ATLAS_FOCUS = {
     "machine-learning-unsupervised-evaluation": {
       "caption": "左列为读数。两条竖线分别代表零和一，横条长度为轮廓系数，圆点标出零值。蓝、橙对应左、右两簇。右列保留两位小数。",
       "body": "<title>按读数逐点比较轮廓系数，横条从零起算</title><path d=\"M60 6V170M260 6V170\" fill=\"none\" stroke=\"#93a8b8\" stroke-width=\"2\"/><text x=\"24\" y=\"31\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">0</text><path d=\"M60 24h200\" fill=\"none\" stroke=\"#d7e3ed\" stroke-width=\"3\"/><path d=\"M60 24h142.8571\" fill=\"none\" stroke=\"#18558e\" stroke-width=\"16\"/><text x=\"294\" y=\"31\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">0.71</text><text x=\"24\" y=\"73\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">2</text><path d=\"M60 66h200\" fill=\"none\" stroke=\"#d7e3ed\" stroke-width=\"3\"/><path d=\"M60 66h120.0000\" fill=\"none\" stroke=\"#18558e\" stroke-width=\"16\"/><text x=\"294\" y=\"73\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">0.60</text><text x=\"24\" y=\"115\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">5</text><path d=\"M60 108h200\" fill=\"none\" stroke=\"#d7e3ed\" stroke-width=\"3\"/><circle cx=\"60\" cy=\"108\" r=\"6\" fill=\"#a84215\"/><text x=\"294\" y=\"115\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">0.00</text><text x=\"24\" y=\"157\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">9</text><path d=\"M60 150h200\" fill=\"none\" stroke=\"#d7e3ed\" stroke-width=\"3\"/><path d=\"M60 150h100.0000\" fill=\"none\" stroke=\"#a84215\" stroke-width=\"16\"/><text x=\"294\" y=\"157\" text-anchor=\"middle\" style=\"font-size:20px;fill:#233d54\">0.50</text>"
+    },
+    "pipeline-load-use-new": {
+      "caption": "经典五级教学流水例题，M为MEM，W为WB；第4拍ADD停在ID、EX插入气泡，LOAD在第4拍末取回数据，ADD第5拍使用前递结果。格子等宽表示一拍。",
+      "body": "<text x=\"23\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">拍</text><text x=\"25\" y=\"65\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">LD</text><text x=\"25\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">ADD</text><text x=\"69.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><rect x=\"50\" y=\"40\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"69.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">IF</text><text x=\"108.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><rect x=\"89\" y=\"40\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"108.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">ID</text><rect x=\"89\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"108.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">IF</text><text x=\"147.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><rect x=\"128\" y=\"40\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"147.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">EX</text><rect x=\"128\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"147.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">ID</text><text x=\"186.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><rect x=\"167\" y=\"40\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"186.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">M</text><rect x=\"167\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"186.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">ID</text><text x=\"225.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><rect x=\"206\" y=\"40\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"225.5\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">W</text><rect x=\"206\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"225.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">EX</text><text x=\"264.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">6</text><rect x=\"245\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"264.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">M</text><text x=\"303.5\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">7</text><rect x=\"284\" y=\"82\" width=\"39\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"303.5\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">W</text><path d=\"M186 117L186 133\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><text x=\"186\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">第4拍EX气泡</text>"
+    },
+    "pipeline-predictor-counter-new": {
+      "caption": "两位计数器：矩形内二进制状态与预测方向，青箭头表示真实T加一，橙箭头表示真实N减一；00遇N和11遇T时状态保持（饱和）。",
+      "body": "<rect x=\"8\" y=\"56\" width=\"64\" height=\"59\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"40\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">00</text><text x=\"40\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">N</text><path d=\"M72 62L91 62 M84.8569220667674 65.35597877022943L91 62L84.8569220667674 58.64402122977058\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M91 109L72 109 M78.1430779332326 105.64402122977057L72 109L78.1430779332326 112.35597877022943\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><text x=\"81.5\" y=\"46\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">T</text><text x=\"81.5\" y=\"139\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">N</text><rect x=\"91\" y=\"56\" width=\"64\" height=\"59\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"123\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">01</text><text x=\"123\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">N</text><path d=\"M155 62L174 62 M167.8569220667674 65.35597877022943L174 62L167.8569220667674 58.64402122977058\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M174 109L155 109 M161.1430779332326 105.64402122977057L155 109L161.1430779332326 112.35597877022943\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><text x=\"164.5\" y=\"46\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">T</text><text x=\"164.5\" y=\"139\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">N</text><rect x=\"174\" y=\"56\" width=\"64\" height=\"59\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"206\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"206\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">T</text><path d=\"M238 62L257 62 M250.8569220667674 65.35597877022943L257 62L250.8569220667674 58.64402122977058\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M257 109L238 109 M244.1430779332326 105.64402122977057L238 109L244.1430779332326 112.35597877022943\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><text x=\"247.5\" y=\"46\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">T</text><text x=\"247.5\" y=\"139\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">N</text><rect x=\"257\" y=\"56\" width=\"64\" height=\"59\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><text x=\"289\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">11</text><text x=\"289\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">T</text><text x=\"40\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">不跳转</text><text x=\"288\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">跳转</text><text x=\"165\" y=\"167\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">边界饱和</text>"
+    },
+    "pipeline-ooo-execution-new": {
+      "caption": "理想两单元的执行时序。A在1–3拍，B第4拍，C第1拍，D第2拍；每一拍最多两个任务同时执行。C、D可提前完成，但按序提交仍须遵循原程序顺序。图不表示实际提交时刻。",
+      "body": "<text x=\"25\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">拍</text><text x=\"98.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"159.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"220.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"281.5\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"29\" y=\"47\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A</text><rect x=\"68\" y=\"28\" width=\"183\" height=\"23\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 28L68 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 28L129 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 28L190 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 28L251 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 28L312 51\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"75\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B</text><rect x=\"251\" y=\"56\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 56L68 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 56L129 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 56L190 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 56L251 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 56L312 79\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">C</text><rect x=\"68\" y=\"84\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 84L68 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 84L129 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 84L190 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 84L251 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 84L312 107\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"29\" y=\"131\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">D</text><rect x=\"129\" y=\"112\" width=\"61\" height=\"23\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.4\"/><path d=\"M68 112L68 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M129 112L129 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M190 112L190 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M251 112L251 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><path d=\"M312 112L312 135\" stroke=\"#718aa5\" stroke-width=\"0.6\" fill=\"none\"/><text x=\"165\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">提交顺序：A B C D</text>"
     }
   }
 };
