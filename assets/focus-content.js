@@ -7298,6 +7298,141 @@ window.ATLAS_FOCUS = {
           "output": "t=0.0625: exact=0.974495, estimate=0.974495, error=3.20e-07\nt=0.1875: exact=0.784213, estimate=0.784214, error=9.60e-07\nt=0.3125: exact=0.470528, estimate=0.470526, error=1.60e-06\naliased sample arrays equal: True"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-storage",
+      "chapterTitle": "文件系统与持久化",
+      "intro": "本章从路径、目录及文件描述符的对象关系出发，介绍文件读写、缓冲与I/O行为，再讨论写入完成、名字变更和介质持久化之间的区别。最后用一个只在自建目录运行的C/POSIX程序验证基本操作。",
+      "lessons": [
+        {
+          "id": "os-concurrency-storage-filesystem",
+          "title": "文件、目录和 inode",
+          "english": "Files, directories and inodes",
+          "number": "06.01",
+          "definition": "**文件系统**（File system）组织存储设备上的数据与元数据，为程序提供文件、目录及访问接口。在类 Unix 文件系统中，**inode**（Index node）是标识文件对象并记录其元数据与数据位置的结构；文件名通常保存在目录项中，而不是作为文件对象唯一身份。",
+          "formula": "\\[\\text{路径}\\to\\text{目录项}\\to\\text{文件对象}\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "路径、目录项与文件数据",
+              "body": "文件名属于某个目录。绝对路径从根目录解析，相对路径通常从当前工作目录开始（部分系统调用可相对目录描述符解析）。在典型 Unix 文件系统中，目录项建立名字到 inode 编号的关联；inode 保存文件类型、权限、属主、长度、链接数、时间戳和定位数据的映射信息。数据块保存文件内容，空闲空间分配结构记录哪些块可使用，超级块等结构保存文件系统总体信息。实际文件系统可能采用 extents、树索引、写时复制或其他数据布局，不必等同简化的直接块指针模型。多个硬链接可以在同一文件系统内指向同一个 inode；符号链接则是独立文件对象，其内容指定另一条路径，目标可以不存在。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "权限与删除名字",
+              "body": "POSIX 常见权限位区分所有者、所属组和其他用户的读 r、写 w、执行 x；文件的 r/w/x 分别控制读内容、修改和执行的相应访问，目录的 x 表示路径搜索/进入，r 表示读取目录项列表，w 配合必要的搜索权限用于增删改目录项。创建文件时提供的 mode 会受 umask 等机制影响，ACL、有效用户身份、挂载状态和特权也可能改变实际检查结果。删除普通文件使用 unlink，通常主要检查父目录权限而非文件内容是否可写（还要考虑 sticky bit 等约束）。若最后一个硬链接被删除但仍有打开引用，在典型 Unix 语义下文件数据可继续由现有描述符访问，直到相关引用释放后才有资格回收。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "文件描述符与打开文件说明",
+              "body": "**文件描述符**（File descriptor, FD）是进程用于引用已打开对象的小整数；它不是 inode 编号。open 成功时建立打开文件说明（Open file description），记录当前文件偏移及文件状态标志，描述符引用该说明。独立 open 同一文件通常有各自偏移；dup 或 fork 继承的描述符可引用同一打开文件说明，因此共享偏移和相应状态标志。描述符自身某些标志（如 close-on-exec）则独立保存。close 释放描述符引用，不必立即销毁底层对象。路径后来被重命名不会使现有打开描述符自动失效；文件表和描述符表的具体内核实现依系统而异。"
+            }
+          ],
+          "example": "文件 A 和 B 是指向同一 inode 的两个硬链接。删除 A 后 B 是否还可以读取？若再删除 B，但有进程保持原文件打开，会发生什么？",
+          "examples": [
+            {
+              "prompt": "文件 A 和 B 是指向同一 inode 的两个硬链接。删除 A 后 B 是否还可以读取？若再删除 B，但有进程保持原文件打开，会发生什么？",
+              "solution": "删除 A 只移除该名字，B 仍引用同一对象。再删除 B 后无目录名；仍打开该对象的进程可继续通过描述符读取，直到最后相关引用释放后数据才有资格回收。删除名字不等于立即擦除所有数据。"
+            },
+            {
+              "prompt": "进程 open 一个普通文件得到 fd1，再 dup 得 fd2。fd1 从文件开头成功读了3字节，随后 fd2 读2字节，若文件足够长且无其他访问，它从哪里开始？",
+              "solution": "两描述符共享一个打开文件说明及偏移；fd1 读完后偏移为3，fd2 从零基字节偏移3开始读，成功读2字节后偏移为5。若是同一文件的独立 open，则通常分别维护自己的偏移。"
+            }
+          ],
+          "mistake": "文件名、inode、打开文件说明和进程描述符不是同一个对象；删除路径也不等于立刻释放打开文件。",
+          "diagram": "os-file-links"
+        },
+        {
+          "id": "os-concurrency-storage-io",
+          "title": "文件 I/O、阻塞与异步",
+          "english": "File I/O, blocking and asynchronous operations",
+          "number": "06.02",
+          "definition": "**文件输入输出**（File input/output, I/O）通过操作系统接口读取或写入已打开对象。**阻塞 I/O**（Blocking I/O）允许调用等待所需操作完成或数据就绪，**非阻塞 I/O**（Non-blocking I/O）在适用对象尚不就绪时通常立即报告暂时不能完成；**异步 I/O**（Asynchronous I/O）允许先提交工作，再经通知或完成队列取得其结果。",
+          "formula": "\\[\\text{open}\\to\\text{read/write}\\to\\text{close}\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "系统调用接口与库缓冲",
+              "body": "open、read、write、lseek、close 是常见 POSIX 文件操作接口，在 Linux 上通常通过 C 库包装调用进入内核（具体实现可能选择不同的底层系统调用）。read(fd,buffer,count) 返回实际读取字节数；write 返回实际接受的字节数。相比之下，C 标准 I/O 的 fopen/fread/fwrite/printf 管理 FILE 流，可能在用户态缓冲数据并合并底层读写。fflush 将适用的输出流中尚未交给底层文件的缓冲数据推送出去，但不等于存储介质持久化。读写时不要将字符串终止符与文件实际字节数混淆；read 不自动追加空字符。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "部分读写、文件偏移及错误",
+              "body": "即使请求很大，一次 read/write 仍可能仅成功处理其中部分字节，例如遇到信号、对象可用空间不足或其他限制；应按实际返回值推进缓冲区位置和剩余长度。对于普通文件，read 请求大于零且返回0通常表示在当前位置到达文件末尾（EOF）；请求零字节时返回0则不说明已到文件末尾。返回−1表示错误并可检查 errno，包括被信号中断的 EINTR 或非阻塞时 EAGAIN/EWOULDBLOCK。POSIX lseek 可以调整支持定位对象的偏移；例如普通文件通常支持，而管道不支持。O_APPEND 语义是每次写操作在当前文件末尾进行偏移定位与写入，不能据此把多个 write 调用当作同一个不可分割事务。write 成功也不保证介质持久化。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "同步调用、非阻塞与真实异步",
+              "body": "阻塞 read（如从空管道读取）可能等待数据或 EOF，阻塞 write 也可能等待可用空间。非阻塞模式下，支持这一语义的对象尚未就绪时可报告 EAGAIN，应用可用 poll/select 等待就绪再重试；就绪只是提示，仍应处理返回值及可能竞争。普通文件在 Linux 上不能简单依靠 O_NONBLOCK 获得真正不会等待存储设备的磁盘 I/O；应结合对象类型和平台。真正异步接口把请求及完成分离，提交成功不是 I/O 已经完成，缓冲区和对象必须维持到操作完成所要求的生命周期。异步完成也与数据是否持久化不同，持久化需独立的同步语义。"
+            }
+          ],
+          "example": "read 请求8字节第一次返回3，第二次返回2，第三次返回0。第一次调用前文件偏移为0，三次调用请求长度均大于0，无其他访问。如何解释？",
+          "examples": [
+            {
+              "prompt": "read 请求8字节第一次返回3，第二次返回2，第三次返回0。第一次调用前文件偏移为0，三次调用请求长度均大于0，无其他访问。如何解释？",
+              "solution": "实际读到5字节，然后在当前位置观察到 EOF；偏移为5。程序应按 3+2 处理有效数据而不是填满8字节假定；不能对剩余未初始化缓冲数据进行字符串操作。"
+            },
+            {
+              "prompt": "在支持非阻塞语义的空管道中，写端仍打开，非阻塞 read 返回−1且 errno=EAGAIN。是否可以认定 EOF？",
+              "solution": "不能。EAGAIN 表示暂时没有可读数据，写端仍可能写入；可等待就绪后再次读取。普通管道 EOF 条件见进程通信章节。"
+            }
+          ],
+          "mistake": "read/write 返回实际数量而非必然等于请求；非阻塞就绪不等于异步完成，异步完成又不等于数据持久化。"
+        },
+        {
+          "id": "os-concurrency-storage-crash",
+          "title": "持久化、日志与崩溃一致性",
+          "english": "Persistence, journaling and crash consistency",
+          "number": "06.03",
+          "definition": "**持久化**（Persistence）指数据达到系统所承诺的可在指定故障模型后保留的存储状态。**崩溃一致性**（Crash consistency）是当更新被突然中断时，恢复过程仍能得到满足规定一致性约束的文件系统状态。两者需要明确操作顺序与系统保证。",
+          "formula": "\\[\\text{应用缓冲}\\to\\text{内核缓存}\\to\\text{存储设备}\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "为什么 write 成功还不够",
+              "body": "应用的 fwrite 可能只修改用户态缓冲；底层 write 成功也可能只是将数据提交至内核页缓存，脏页稍后才写入设备。设备本身还可能有易失性写缓存。fsync(fd) 请求将该打开文件相关的数据及为恢复文件所需的元数据同步到存储系统，fdatasync 对非必要元数据的同步要求较少。成功与否必须检查：例如空间不足、I/O 错误或系统不支持某操作可能导致失败。普通 close 不等于 fsync，close 也可能报告先前写入错误；Linux 上通常不要简单重试失败的 close，因为描述符可能已释放并被复用。持久化保证取决于文件系统、设备、驱动、正确的刷新语义及实际故障模型；不能声称 fsync 能抵抗任意硬件故障。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "原子重命名与目录同步",
+              "body": "在支持相应语义的本地类 Unix 文件系统中，常见更新模式是在同一目录建立新临时文件，完整 write 并检查，fsync 临时文件，随后成功 rename 为目标名字。对于同一文件系统中普通文件的适用 rename，运行时名字切换具有原子命名语义，避免读者看到新文件逐段写入的过程；但 rename 本身不等于断电持久化。Linux 上还需在支持目录 fsync 的文件系统中打开并 fsync 相关目录，特别是创建、删除、重命名改变目录项时。跨目录、跨文件系统、网络文件系统及其他平台有额外限制；例如跨文件系统 rename 可能失败。任何步骤失败都应向上层报告，不能保证新版本已持久化，也不能盲目覆盖旧内容。应用若要求多个对象间事务原子性，需要更完整的协议或事务存储。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "日志、提交和崩溃后恢复",
+              "body": "文件更新可能同时改变数据块、inode 与空闲块分配信息，如果只写入其中部分就断电，结构可能不一致。**日志文件系统**（Journaling file system）通常先按规定顺序记录事务相关更新，在满足提交条件后写入提交记录，再把更新复制到最终位置（checkpoint）。恢复时识别有效且已提交的事务并按日志协议重做，未提交、不完整或损坏的记录不能当成已提交事务。日志策略可能只保护元数据，也可能保护数据，具体保证因文件系统与配置不同。文件系统结构一致不代表每笔应用写都持久化，更不代表应用多文件事务一致。工程上需根据目标存储协议、失败路径及恢复测试建立可信保证。"
+            }
+          ],
+          "example": "某程序 fwrite 返回成功，随后 fflush 返回成功，就准备向用户承诺断电后新数据必然存在。有什么问题？",
+          "examples": [
+            {
+              "prompt": "某程序 fwrite 返回成功，随后 fflush 返回成功，就准备向用户承诺断电后新数据必然存在。有什么问题？",
+              "solution": "fflush 仅将适用的标准I/O用户态缓冲推进到底层；写入可能仍在内核或设备缓存中。需要检查写入结果、适用的文件 fsync 及涉及目录项时的目录同步，还应明确文件系统和硬件的保证，不能以 fflush 成功给出绝对断电承诺。"
+            },
+            {
+              "prompt": "旧文件内容为 A，程序把 B 写入同目录临时文件，文件 fsync 成功，尚未 rename 时发生断电。是否应认定 B 已成为旧路径的新内容？",
+              "solution": "不能，因为还未进行名字切换；按该应用更新协议，旧目标路径并未完成新版本提交。若旧内容 A 先前已经持久化，正常恢复应以既定文件系统保证为准保留旧目标；临时文件是否存在取决于目录项更新与恢复条件。若实际在 rename 之后、目录同步之前断电，同样不能仅凭运行时名字切换断言断电后新名字必然存在。"
+            }
+          ],
+          "mistake": "写成功、fflush、close、原子 rename 都不能直接代替持久化同步；日志保证范围取决于协议与故障模型。",
+          "diagram": "os-storage-persistence"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "C/POSIX：写入、同步、重命名和读回",
+          "language": "c",
+          "intro": "在 Linux 支持目录 fsync 的本地文件系统中，将以下保存为 storage_example.c，用 cc -Wall -Wextra -Werror -std=c11 storage_example.c -o storage_example 编译并运行。程序仅在当前目录建立独立临时子目录，无需管理员权限，不会访问其他用户文件。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <fcntl.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <unistd.h>\n\nstatic int write_all(int fd, const char *p, size_t n) {\n    while (n > 0) {\n        ssize_t k = write(fd, p, n);\n        if (k < 0 && errno == EINTR) continue;\n        if (k < 0) return -1;\n        if (k == 0) { errno = EIO; return -1; }\n        p += k; n -= (size_t)k;\n    }\n    return 0;\n}\n\nint main(void) {\n    char dir[] = \"./storage-demo-XXXXXX\";\n    if (mkdtemp(dir) == NULL) {\n        perror(\"mkdtemp\");\n        return 1;\n    }\n    int dfd = -1, fd = -1, rc = 1;\n    int created = 0, renamed = 0;\n    const char data[] = \"sample=42\\n\";\n    char buf[sizeof data];  // 多留一个字节检测异常多出的内容\n    size_t used = 0;\n\n    // 仅在刚创建的私有目录内操作，不读写其他文件。\n    dfd = open(dir, O_RDONLY | O_DIRECTORY);\n    if (dfd < 0) { perror(\"open directory\"); goto cleanup; }\n    fd = openat(dfd, \"draft\", O_CREAT | O_EXCL | O_RDWR, 0600);\n    if (fd < 0) { perror(\"openat\"); goto cleanup; }\n    created = 1;\n\n    // 写入返回值可能小于请求，因此循环写完。\n    if (write_all(fd, data, sizeof data - 1) < 0) {\n        perror(\"write\"); goto cleanup;\n    }\n    // 同步文件内容，错误必须检查。\n    if (fsync(fd) < 0) { perror(\"fsync file\"); goto cleanup; }\n    if (renameat(dfd, \"draft\", dfd, \"record\") < 0) {\n        perror(\"renameat\"); goto cleanup;\n    }\n    renamed = 1;\n    // Linux 支持目录同步的文件系统：同步名称更新。\n    if (fsync(dfd) < 0) { perror(\"fsync directory\"); goto cleanup; }\n\n    // rename 改变名字；原来的打开描述符仍可使用。\n    if (lseek(fd, 0, SEEK_SET) < 0) {\n        perror(\"lseek\"); goto cleanup;\n    }\n    while (used < sizeof buf) {\n        ssize_t k = read(fd, buf + used, sizeof buf - used);\n        if (k < 0 && errno == EINTR) continue;\n        if (k < 0) { perror(\"read\"); goto cleanup; }\n        if (k == 0) break;\n        used += (size_t)k;\n    }\n    if (used != sizeof data - 1 || memcmp(buf, data, used) != 0) {\n        fputs(\"unexpected file content\\n\", stderr); goto cleanup;\n    }\n    printf(\"read: %.*s\", (int)used, buf);\n    puts(\"file sync and directory sync succeeded\");\n    rc = 0;\n\ncleanup:\n    // 只清理自己创建的文件及目录；不重试失败的 close。\n    if (fd >= 0 && close(fd) < 0) { perror(\"close\"); rc = 1; }\n    if (created && unlinkat(dfd, renamed ? \"record\" : \"draft\", 0) < 0) {\n        perror(\"unlinkat\"); rc = 1;\n    }\n    if (dfd >= 0 && close(dfd) < 0) { perror(\"close directory\"); rc = 1; }\n    if (rmdir(dir) < 0) { perror(\"rmdir\"); rc = 1; }\n    return rc;\n}",
+          "explanation": [
+            "mkdtemp 创建唯一私有目录；openat 以目录描述符为基准，使用 O_CREAT|O_EXCL 创建新文件。循环 write 处理部分写入与 EINTR。",
+            "文件 fsync 后 renameat 切换名称，再检查目录 fsync。已经打开的描述符仍能定位、读取与核对内容；读循环按真实字节数推进并检测 EOF。",
+            "成功或错误都会清理本程序创建的文件、关闭描述符及删除自建目录；错误时返回非零。实际运行只证明正常调用及读回成功，并未模拟断电，不把该输出冒充崩溃测试。"
+          ],
+          "output": "read: sample=42\nfile sync and directory sync succeeded"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -7820,6 +7955,14 @@ window.ATLAS_FOCUS = {
     "sampling-zoh-response": {
       "caption": "理想零阶保持的有效幅频响应 |sinc(f/fₛ)|，已抵消冲激列尺度，直流增益1；Nyquist 处为2/π，fₛ、2fₛ处为零，但中间谱像不会全部消失。",
       "body": "<path d=\"M42 136L307 136\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M42 136L42 15\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"24\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"24\" y=\"136\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><path d=\"M42.000 18.000 L42.880 18.009 L43.760 18.035 L44.640 18.078 L45.520 18.138 L46.400 18.216 L47.280 18.310 L48.160 18.422 L49.040 18.551 L49.920 18.698 L50.800 18.861 L51.680 19.041 L52.560 19.238 L53.440 19.453 L54.320 19.684 L55.200 19.931 L56.080 20.196 L56.960 20.477 L57.840 20.775 L58.720 21.090 L59.600 21.421 L60.480 21.768 L61.360 22.131 L62.240 22.511 L63.120 22.907 L64.000 23.318 L64.880 23.746 L65.760 24.189 L66.640 24.648 L67.520 25.122 L68.400 25.612 L69.280 26.117 L70.160 26.638 L71.040 27.173 L71.920 27.723 L72.800 28.287 L73.680 28.867 L74.560 29.460 L75.440 30.068 L76.320 30.690 L77.200 31.326 L78.080 31.976 L78.960 32.640 L79.840 33.316 L80.720 34.006 L81.600 34.710 L82.480 35.426 L83.360 36.154 L84.240 36.896 L85.120 37.649 L86.000 38.415 L86.880 39.192 L87.760 39.982 L88.640 40.783 L89.520 41.595 L90.400 42.418 L91.280 43.253 L92.160 44.098 L93.040 44.953 L93.920 45.819 L94.800 46.694 L95.680 47.580 L96.560 48.475 L97.440 49.380 L98.320 50.293 L99.200 51.216 L100.080 52.147 L100.960 53.087 L101.840 54.035 L102.720 54.990 L103.600 55.954 L104.480 56.925 L105.360 57.903 L106.240 58.888 L107.120 59.880 L108.000 60.879 L108.880 61.884 L109.760 62.894 L110.640 63.911 L111.520 64.933 L112.400 65.960 L113.280 66.992 L114.160 68.029 L115.040 69.070 L115.920 70.116 L116.800 71.165 L117.680 72.218 L118.560 73.275 L119.440 74.335 L120.320 75.398 L121.200 76.463 L122.080 77.531 L122.960 78.601 L123.840 79.673 L124.720 80.746 L125.600 81.821 L126.480 82.897 L127.360 83.974 L128.240 85.052 L129.120 86.129 L130.000 87.207 L130.880 88.285 L131.760 89.363 L132.640 90.439 L133.520 91.515 L134.400 92.590 L135.280 93.663 L136.160 94.735 L137.040 95.804 L137.920 96.872 L138.800 97.937 L139.680 98.999 L140.560 100.059 L141.440 101.115 L142.320 102.168 L143.200 103.218 L144.080 104.264 L144.960 105.305 L145.840 106.342 L146.720 107.375 L147.600 108.403 L148.480 109.426 L149.360 110.444 L150.240 111.456 L151.120 112.463 L152.000 113.464 L152.880 114.458 L153.760 115.447 L154.640 116.429 L155.520 117.404 L156.400 118.372 L157.280 119.334 L158.160 120.288 L159.040 121.234 L159.920 122.173 L160.800 123.103 L161.680 124.026 L162.560 124.941 L163.440 125.847 L164.320 126.744 L165.200 127.633 L166.080 128.513 L166.960 129.383 L167.840 130.244 L168.720 131.096 L169.600 131.938 L170.480 132.771 L171.360 133.593 L172.240 134.406 L173.120 135.208 L174.000 136.000 L174.880 135.219 L175.760 134.448 L176.640 133.688 L177.520 132.939 L178.400 132.201 L179.280 131.473 L180.160 130.758 L181.040 130.053 L181.920 129.360 L182.800 128.679 L183.680 128.009 L184.560 127.351 L185.440 126.705 L186.320 126.071 L187.200 125.448 L188.080 124.838 L188.960 124.240 L189.840 123.654 L190.720 123.081 L191.600 122.520 L192.480 121.971 L193.360 121.435 L194.240 120.912 L195.120 120.401 L196.000 119.903 L196.880 119.417 L197.760 118.944 L198.640 118.484 L199.520 118.037 L200.400 117.602 L201.280 117.180 L202.160 116.771 L203.040 116.375 L203.920 115.992 L204.800 115.622 L205.680 115.265 L206.560 114.920 L207.440 114.588 L208.320 114.269 L209.200 113.963 L210.080 113.670 L210.960 113.390 L211.840 113.122 L212.720 112.867 L213.600 112.625 L214.480 112.396 L215.360 112.179 L216.240 111.975 L217.120 111.783 L218.000 111.604 L218.880 111.437 L219.760 111.282 L220.640 111.140 L221.520 111.010 L222.400 110.893 L223.280 110.787 L224.160 110.694 L225.040 110.612 L225.920 110.542 L226.800 110.484 L227.680 110.438 L228.560 110.403 L229.440 110.380 L230.320 110.368 L231.200 110.368 L232.080 110.378 L232.960 110.400 L233.840 110.433 L234.720 110.476 L235.600 110.531 L236.480 110.596 L237.360 110.671 L238.240 110.757 L239.120 110.853 L240.000 110.960 L240.880 111.076 L241.760 111.202 L242.640 111.338 L243.520 111.483 L244.400 111.638 L245.280 111.802 L246.160 111.976 L247.040 112.158 L247.920 112.349 L248.800 112.549 L249.680 112.758 L250.560 112.974 L251.440 113.199 L252.320 113.433 L253.200 113.674 L254.080 113.922 L254.960 114.179 L255.840 114.443 L256.720 114.714 L257.600 114.992 L258.480 115.277 L259.360 115.569 L260.240 115.867 L261.120 116.172 L262.000 116.483 L262.880 116.800 L263.760 117.123 L264.640 117.452 L265.520 117.786 L266.400 118.125 L267.280 118.470 L268.160 118.819 L269.040 119.174 L269.920 119.533 L270.800 119.896 L271.680 120.264 L272.560 120.636 L273.440 121.012 L274.320 121.391 L275.200 121.774 L276.080 122.160 L276.960 122.549 L277.840 122.942 L278.720 123.337 L279.600 123.735 L280.480 124.135 L281.360 124.537 L282.240 124.942 L283.120 125.348 L284.000 125.756 L284.880 126.166 L285.760 126.577 L286.640 126.989 L287.520 127.402 L288.400 127.816 L289.280 128.230 L290.160 128.645 L291.040 129.060 L291.920 129.476 L292.800 129.891 L293.680 130.306 L294.560 130.721 L295.440 131.135 L296.320 131.548 L297.200 131.961 L298.080 132.372 L298.960 132.782 L299.840 133.191 L300.720 133.598 L301.600 134.004 L302.480 134.407 L303.360 134.809 L304.240 135.208 L305.120 135.605 L306.000 136.000\" stroke=\"#4ca9b1\" fill=\"none\" stroke-width=\"2.5\"/><path d=\"M108.0 136L108.0 60.88\" stroke=\"#e2a85c\" stroke-width=\"1.8\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"108.0\" cy=\"60.88\" r=\"4\" fill=\"#e2a85c\"/><text x=\"125\" y=\"52\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2/π</text><text x=\"42\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"108.0\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.5</text><text x=\"174\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"306\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"284\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">f/fₛ</text>"
+    },
+    "os-file-links": {
+      "caption": "两个硬链接目录项引用同一 inode；inode 定位其文件数据块。删除一个目录项不必删除仍被其他目录项或打开引用使用的文件对象。",
+      "body": "<text x=\"77\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">目录项 A</text><text x=\"253\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">目录项 B</text><rect x=\"14\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"32\" width=\"126\" height=\"37\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">名称 A</text><text x=\"253\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">名称 B</text><path d=\"M77 70L139 92 M131.10093779670765 93.26681344661255L139 92L133.66613171887633 86.0376305750463\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M253 70L191 92 M196.33386828112367 86.0376305750463L191 92L198.89906220329235 93.26681344661255\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"108\" y=\"93\" width=\"114\" height=\"34\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"165\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">inode</text><path d=\"M165 128L165 141 M161.16459569116637 133.97933950487703L165 141L168.83540430883363 133.97933950487703\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"108\" y=\"143\" width=\"114\" height=\"30\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"165\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">数据块</text>"
+    },
+    "os-storage-persistence": {
+      "caption": "缓冲文件写入的分层示意：fflush 把标准 I/O 应用缓冲推进至底层（可能调用 write），write 可能仅进入内核缓存；fsync 请求把相关文件状态同步到存储系统，并需要检查返回值与文件系统/设备语义。",
+      "body": "<rect x=\"23\" y=\"7\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"103\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">应用缓冲</text><path d=\"M103 47L103 67 M99.16459569116637 59.97933950487702L103 67L106.83540430883362 59.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"246\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">fflush / write</text><rect x=\"23\" y=\"68\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"103\" y=\"93\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">内核页缓存</text><path d=\"M103 108L103 132 M99.16459569116637 124.97933950487702L103 132L106.83540430883362 124.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"247\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">fsync</text><rect x=\"23\" y=\"133\" width=\"160\" height=\"40\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"103\" y=\"158\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">存储系统</text>"
     }
   }
 };
