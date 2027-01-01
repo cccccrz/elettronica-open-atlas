@@ -8322,6 +8322,179 @@ window.ATLAS_FOCUS = {
           "output": "DRAM model: [('closed', 30), ('hit', 15), ('conflict', 45), ('hit', 15), ('conflict', 45)]\ntotal: 150 ns\nMLP=1: bound=0.8 GB/s\nMLP=4: bound=3.2 GB/s\nMLP=8: bound=4.0 GB/s\ntranslation model: 5.48 ns"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-multiprocessor",
+      "chapterTitle": "多核处理器与系统互连",
+      "intro": "本章从共享缓存副本的协调与多核内存观察顺序出发，区分SIMD/ILP与多核心任务，再认识PCIe、CXL和内存互连的语义及实际性能边界。",
+      "lessons": [
+        {
+          "id": "architecture-multiprocessor-coherence",
+          "title": "缓存一致性协议",
+          "english": "Cache coherence protocols",
+          "number": "05.01",
+          "definition": "**缓存一致性**（Cache coherence）是共享内存中多个缓存持有同一物理内存位置的副本时，维持对该位置更新的相容观察的一类机制。它主要解决同一地址的写传播及写入顺序问题，而不是自动规定所有不同地址的全局访问顺序。",
+          "formula": "\\[\\text{核心 A 缓存}\\leftrightarrow\\text{一致性互连}\\]\\[\\text{一致性互连}\\leftrightarrow\\text{核心 B 缓存}\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "共享内存与私有缓存副本",
+              "body": "多个核心可以访问共同的物理内存，但是各自的私有缓存可能分别保存同一个内存块。如果核心 A 修改了它，核心 B 不应无期限地读取已失效的旧副本；一致性机制会按协议传播更新或使其他副本失效，并为同一位置的更新提供一致排序。许多系统以缓存行为一致性管理粒度。有些处理器采用嗅探（Snooping），监听互连上的相关事务；较大系统常使用目录（Directory）记录共享者或所有者并向相关节点发消息，不一定需要广播给每个核心。具体协议取决于体系结构，不能因系统使用共享内存就假定具有某种特定一致性机制。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "MESI 稳定状态与写失效",
+              "body": "MESI 是典型的写失效一致性协议。I（Invalid）为无效；S（Shared）为干净的可能共享副本；E（Exclusive）为无其他缓存持有的干净独占副本；M（Modified）为唯一持有的已修改副本，下一存储层可能尚未更新。简化模型中，初始两核均 I，核 A 首次读且无其他副本，可获 E；核 B 再读时两者转 S。核 A 若要写共享行，须获得独占写权限并使核 B 副本失效，转为 M/I；若原为 E，常可在本地直接转 M。核 B 随后读取时，一致性事务必须取得最新数据；在基本 MESI 模型中可由持有 M 的核供给并使相应下层副本更新，两核再为 S/S。实际协议存在其他状态、瞬时状态及不同级别缓存，此例仅说明稳定态，不把 MESI 等同于所有架构。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "真实共享、伪共享与开销",
+              "body": "**伪共享**（False sharing）指不同线程访问逻辑上独立变量，但它们位于同一缓存行，至少有一个线程写该行，使整行权限在核心间转移、导致额外一致性流量。例如64字节缓存行中相邻两个计数器分别由两个核频繁更新，虽然业务变量彼此独立，却可能争用同一行。通过合适的对齐/填充或按线程分块可降低风险，但也可能增加内存占用，缓存行实际粒度及布局需核实。缓存一致性不等于线程同步或线程安全，不能据此避免数据竞争、保证多操作事务原子性。"
+            }
+          ],
+          "example": "简化MESI两核均I。A读某行、B读同一行、A写该行、B读该行，列出稳定状态变化。假定没有其他副本且不考虑瞬时状态。",
+          "examples": [
+            {
+              "prompt": "简化MESI两核均I。A读某行、B读同一行、A写该行、B读该行，列出稳定状态变化。假定没有其他副本且不考虑瞬时状态。",
+              "solution": "状态(A,B)依次为 (E,I)、(S,S)、(M,I)、(S,S)。最后一次读取从最新修改数据来源取得内容，而不是直接使用B之前失效的内容；基本MESI的共享干净状态要求相应下层副本同步。"
+            },
+            {
+              "prompt": "假设64字节缓存行，两个4字节变量分别位于0x1000、0x1004，两个核心各频繁写自己的变量。若把第二个变量移动到0x1040，有何区别？",
+              "solution": "原两地址均落在从0x1000开始的同一行，存在伪共享风险。0x1040为下一64字节对齐边界，两变量位于不同缓存行，此布局避免它们直接争用同一行；实际性能还取决于其它数据和访问。"
+            }
+          ],
+          "mistake": "M 状态不表示主存已更新；一致性只解决单地址/行副本协调，不能代替同步或全局内存顺序规则。",
+          "diagram": "multicore-mesi"
+        },
+        {
+          "id": "architecture-multiprocessor-consistency",
+          "title": "内存一致性模型",
+          "english": "Memory consistency models",
+          "number": "05.02",
+          "definition": "**内存一致性模型**（Memory consistency model）规定多处理器程序的读取可以观察到哪些写入结果，以及不同地址访问之间需要满足哪些排序约束。缓存一致性与内存一致性相互关联但处理的问题不同。",
+          "formula": "\\[\\text{同一地址：副本和写排序}\\]\\[\\text{不同地址：观察顺序约束}\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "顺序一致性及抽象交错",
+              "body": "**顺序一致性**（Sequential consistency, SC）要求程序观察结果可解释为全部处理器内存操作的某种单一顺序，且该顺序保持每个处理器自身的程序顺序。这里不要求真实硬件每步全局串行执行，只需可观察行为满足规则。例如从 x=y=0 开始，A执行写x=1再读y；B执行写y=1再读x。在原子访存的SC抽象模型下，两次读不可能都为0：假设都为0，就要求A读y在B写y之前，B读x在A写x之前，同时每核写在自身读之前，形成循环先后关系。其他结果可以由某些合法交错获得。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "弱排序、存储缓冲和屏障",
+              "body": "现代体系结构为提升并行效率，可能允许不同地址间的部分重排，或把写先放入存储缓冲（Store buffer）再传播到共享可观察状态。沿用上一示例，如果两核各自的写仍在局部缓冲中，随后对不同地址的读可观察到0，则弱排序允许出现 SC 不允许的结果；具体可见行为取决于ISA模型。内存屏障（Memory fence）用于建立规定的排序约束，某些原子指令也带有特定顺序语义；不同屏障并不保证所有读写全部串行、写回持久存储或其他平台完全相同的行为。RISC-V 的 RVWMO 使用规定的 preserved program order 等规则约束内存操作；其他 ISA 的规则可能不同。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "硬件模型与语言同步不能混用",
+              "body": "高级语言还规定编译器及运行时可观察的并发语义。C/C++ 多线程中无同步的冲突非原子访问可能构成数据竞争，程序出现未定义行为，不能以硬件缓存一致性为由直接证明结果正确。可用合适的原子变量、互斥或其他同步原语建立顺序。在规范的发布/获取示例中，生产者先写共享数据，再对标志执行 release 原子写；消费者使用 acquire 原子读且读到了对应 release 写（或适用的释放序列）时，正确满足其它条件并无并发冲突，就能依据语言的 happens-before 关系读取已发布数据。仅使用普通变量、volatile 或孤立的屏障并不构成通用线程同步替代品。详细锁/信号量与条件变量用法见并发与同步章节。"
+            }
+          ],
+          "example": "抽象SC模型初始 x=y=0，A执行 x←1 后读 y 得 r₀，B执行 y←1 后读 x 得 r₁。枚举可能的读取值对。",
+          "examples": [
+            {
+              "prompt": "抽象SC模型初始 x=y=0，A执行 x←1 后读 y 得 r₀，B执行 y←1 后读 x 得 r₁。枚举可能的读取值对。",
+              "solution": "保留各核写先于读的所有交错，可能结果为(0,1)、(1,0)、(1,1)。若(0,0)，A读y先于B写y、B读x先于A写x，与两核内部先后关系连成环，因此不可能。"
+            },
+            {
+              "prompt": "同一抽象示例若两核可将各自写暂存在局部存储缓冲，同时允许读取另一地址旧值，能否获得(0,0)？是否意味着C/C++普通共享变量直接这样写就合法？",
+              "solution": "在允许这类行为的硬件排序模型中可以出现(0,0)：两次读都先观察共享状态旧值，随后缓冲写传播。C/C++非原子并发冲突仍可能是数据竞争与未定义行为，这不是硬件模型能替语言证明的合法性。"
+            }
+          ],
+          "mistake": "缓存一致性不等于顺序一致性，弱内存排序实验不应通过C/C++未定义数据竞争程序解释结果。"
+        },
+        {
+          "id": "architecture-multiprocessor-simd",
+          "title": "SIMD、向量处理与指令级并行",
+          "english": "SIMD, vector processing and instruction-level parallelism",
+          "number": "05.03",
+          "definition": "**单指令多数据**（Single Instruction Multiple Data, SIMD）通过一个指令在多个元素上执行同类操作；指令级并行（Instruction-level parallelism, ILP）是在同一核心内重叠或并行执行相互独立的指令。二者可同时利用，但概念不同。",
+          "formula": "\\[L=\\frac{W_{\\rm vec}}{W_{\\rm elem}}\\]\\[q=\\lfloor N/L\\rfloor,\\quad r=N\\bmod L\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "固定向量宽度、元素宽度与尾部",
+              "body": "对于固定宽度且可以整除元素宽度的向量指令，W_vec 为向量寄存器数据位宽，W_elem 为元素位宽，L 表示一条相应打包运算可包含的元素数（lane数）。例如256位向量对32位浮点元素可容纳8项，64位则4项。处理N个独立元素需要 q 个完整向量和 r 个尾元素，可根据 ISA 用掩码、较窄向量或标量收尾。若采用掩码尾部且零掩码元素不访问越界位置，向量指令数可为 \\(\\lceil N/L\\rceil\\)（仅计此类运算指令）。某些向量ISA支持可变有效长度或不同向量组配置，不能以固定宽度一次套用所有指令。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "吞吐与每指令运算数",
+              "body": "假设每个周期可启动 q_v 条某种向量指令，每条对 L 个元素独立执行，且每元素对应 k 次所定义运算，则该类算术理想吞吐为 \\(q_v L k f_{\\rm clk}\\) 次运算/s。若每个浮点元素执行 FMA（融合乘加），许多浮点性能指标按一次乘及一次加合计2 FLOP，此处应声明计数方式。向量指令的发射吞吐与其结果延迟是不同量；处理器可能将向量分解成多个微操作，实际发射率取决于执行单元、数据类型和频率。载入、存储、掩码、跨lane重排和归约还会消耗资源，必须根据基准任务判断。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "ILP、多核与向量化的取舍",
+              "body": "超标量核心通过多个发射/执行资源发出相互独立的指令；乱序执行可能动态调度，隐藏部分等待。SIMD 则减少对多个元素重复执行同类标量指令的需要。多核是不同核心并行执行线程或任务，和单核心内部的SIMD/ILP不相同。数据依赖、分支、内存不连续、对齐限制和归约的串行依赖会降低向量利用率；浮点归约次序变化还可能改变舍入结果，必须符合精度要求。更多lane或核心并不自动达到相应倍数速度，仍应结合实际数据带宽、基准及加速比模型。"
+            }
+          ],
+          "example": "固定256位向量指令处理19个32位元素，每元素执行独立加法。求向量lane数、完整向量数、尾元素数。若支持安全掩码尾部，需要几条该加法指令？",
+          "examples": [
+            {
+              "prompt": "固定256位向量指令处理19个32位元素，每元素执行独立加法。求向量lane数、完整向量数、尾元素数。若支持安全掩码尾部，需要几条该加法指令？",
+              "solution": "L=256/32=8，完整向量 q=2，剩余3个元素；可用一个带3有效lane的尾向量，所以合计3条向量加法指令（不含加载、存储等指令）。"
+            },
+            {
+              "prompt": "某假设单位每周期启动1条256位、32位浮点FMA向量指令，时钟2 GHz且资源无停顿。按FMA每元素2 FLOP计求理想吞吐。",
+              "solution": "每条指令8元素、每元素2 FLOP，共16 FLOP。按假定发射速率 \\(16\\times2\\times10^9=32\\) GFLOP/s；实际运行还依赖执行单元、带宽、指令配比和频率，不能将此模型值当成实机成绩。"
+            }
+          ],
+          "mistake": "向量lane数不等于运行时速度提升倍数；ILP、SIMD与多核线程级并行应分别计量。",
+          "diagram": "multicore-simd"
+        },
+        {
+          "id": "architecture-multiprocessor-interconnect",
+          "title": "PCIe、CXL 与内存互连",
+          "english": "PCIe, CXL and memory interconnects",
+          "number": "05.04",
+          "definition": "**系统互连**（System interconnect）在处理器、存储控制器、加速器及I/O设备间传递数据、请求与控制信息。PCI Express（PCIe）提供常见高速分组交换 I/O 接口；Compute Express Link（CXL）在共享物理连接技术基础上增加面向设备高速I/O、缓存一致性和内存访问的协议能力。",
+          "formula": "\\[B_{\\rm line}=\\frac{R L\\eta}{8}\\] 在每次传输对应所声明比特率的指定编码模型下，R为每lane原始比特传输率，L为lane数，η为编码有效比例。协议有效载荷带宽还需扣除其他开销。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "PCIe、拓扑与 NUMA",
+              "body": "PCIe 链路由一个或多个全双工 lane 组成，并通过点到点连接、根复合体和交换机连接端点。通道数与每lane传输率影响吞吐；每一方向应分别计算，双向总和不能当作单向带宽。PCIe 3.0–5.0 的传统128b/130b编码模型可以用128/130扣除编码开销；更高代际引入不同编码/Flit/FEC等，不能沿用同一效率。实际吞吐还受协议头、信用流控、有效载荷大小、交换机及端点实现影响。多处理器系统若内存分布在不同节点，访问本地与远端内存代价不同，这称非均匀内存访问（NUMA）；合理放置数据和线程可减少不必要跨互连访问。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "CXL三种协议与传统设备类型",
+              "body": "CXL.io 提供基于PCIe的发现、配置、I/O事务等语义；CXL.cache 允许设备以一致性方式缓存访问主机内存；CXL.mem 提供对设备附加内存的读写事务，典型是主机访问扩展内存。传统设备分类中，Type 1 为缓存型设备：CXL.io+.cache；Type 2 为具有可由主机访问设备附加内存的加速器：.io+.cache+.mem；Type 3 为内存扩展类型：.io+.mem。注意Type 1并不排斥设备私有本地存储，只是传统分类不向主机提供该类设备附加内存的 CXL.mem 接口。新版本还引入更复杂的点对点访问、共享及拓扑能力；具体设备支持哪些路径以实际协议/拓扑协商和实现为准。CXL一致性访问不代替应用同步，也不保证远端扩展内存时延与本地DRAM相同。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "版本演进和内存池不等于共享访问",
+              "body": "CXL 1.x 建立传统三协议及设备类型，常用点对点连接。CXL 2.0 （基于PCIe 5.0、最高32 GT/s）增加交换支持和内存池化，以及持久内存支持；池化可将容量按需分配给不同主机，并不意味着主机同时拥有同一内存区域的一致共享访问。CXL 3.0 （最高64 GT/s）引入增强的交换/fabric能力、内存共享和池化、点对点通信等；后续3.x继续发展协议与管理功能。CXL 4.0公布的最高速率为128 GT/s，并增加端口聚合及增强内存RAS能力。以上是指定版本规范的功能和最高速率，实际硬件可选能力、lane宽度、分配策略和端到端吞吐必须根据设备协商、拓扑与软件栈确认，不能把GT/s直接当GB/s或把规格升级当作已购买设备实际速度增加。相较直接连接的本地DRAM，CXL扩展与池化可增加容量、改善资源利用率或部署灵活性，但会引入链路、交换、控制器和一致性开销；带宽与时延取决于实际访问路径，共享也需要内存分配管理和软件同步。"
+            }
+          ],
+          "example": "传统PCIe 5.0链路x8，每lane为32 GT/s，使用128b/130b编码，按NRZ每次传输对应1比特且不计其他开销，求单向编码后理论上界。",
+          "examples": [
+            {
+              "prompt": "传统PCIe 5.0链路x8，每lane为32 GT/s，使用128b/130b编码，按NRZ每次传输对应1比特且不计其他开销，求单向编码后理论上界。",
+              "solution": "\\(B=32\\times8\\times(128/130)/8\\approx31.508\\) GB/s（十进制）。协议有效载荷还要扣除其他开销，双向合计也不能被当成单向传输。该编码计算不要套到PCIe 6.0及以上或任意CXL链路。"
+            },
+            {
+              "prompt": "某场景是主机通过CXL增加可加载/存储的设备附加内存，不需设备一致性缓存主机内存。按传统分类选择设备类型与协议；若主机间共享池容量是否意味着自动并发共享所有地址？",
+              "solution": "传统 Type 3 内存扩展设备，使用 CXL.io 与 CXL.mem。内存池分配按主机或逻辑设备进行，容量可动态分配不等于所有主机同时访问同一内存地址；共享能力需核对版本、配置和一致性域，并配合软件同步。"
+            }
+          ],
+          "mistake": "GT/s不等于GB/s；.io/.cache/.mem分工不同，版本支持、拓扑与设备实现不能混为一种能力。",
+          "diagram": "multicore-cxl"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：顺序一致性枚举、SIMD分批与链路上界",
+          "language": "python",
+          "intro": "用Python 3标准库枚举两个抽象原子访存程序在SC模型下的合法交错，计算固定宽度向量批数，并依据指定PCIe 5.0编码模型估计理论链路上界。不是并发硬件或实际 PCIe 设备测速。",
+          "code": "from itertools import permutations\n\n# 抽象SC模型：枚举两核各自保持程序顺序的原子访存交错。\n# 不是并发硬件实验，也不是有数据竞争的C/C++程序。\noutcomes = set()\nfor order in permutations((\"Wx\", \"Ry\", \"Wy\", \"Rx\")):\n    if order.index(\"Wx\") > order.index(\"Ry\"):\n        continue\n    if order.index(\"Wy\") > order.index(\"Rx\"):\n        continue\n    x = y = r0 = r1 = 0\n    for op in order:\n        if op == \"Wx\":\n            x = 1\n        elif op == \"Wy\":\n            y = 1\n        elif op == \"Ry\":\n            r0 = y\n        else:\n            r1 = x\n    outcomes.add((r0, r1))\nprint(\"SC outcomes:\", sorted(outcomes))\n\n# 固定宽度向量的理想分批：不足整向量的元素仍需掩码/尾处理。\nn, width, element = 19, 256, 32\nlanes = width // element\nfull, tail = divmod(n, lanes)\nprint(f\"SIMD: lanes={lanes}, full={full}, tail={tail}\")\n\n# PCIe 5.0 x8 的单方向、只扣编码开销的理论上界\nbw = 32 * 8 * (128/130) / 8   # GT/s * lanes * efficiency / bits per byte\nprint(f\"PCIe 5.0 x8 coding-bound={bw:.3f} GB/s\")",
+          "explanation": [
+            "枚举24个排列并剔除不满足各核程序顺序的排列，模拟共享原子变量的读写。结果不包含(0,0)。",
+            "256位/32位=8 lane，19个元素分成两个完整向量及3个尾元素。实际实现需考虑有效掩码、越界与加载存储。",
+            "PCIe 5.0 x8 只扣除128b/130b编码开销，结果不含分组头、控制流或系统瓶颈。"
+          ],
+          "output": "SC outcomes: [(0, 1), (1, 0), (1, 1)]\nSIMD: lanes=8, full=2, tail=3\nPCIe 5.0 x8 coding-bound=31.508 GB/s"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -8920,6 +9093,18 @@ window.ATLAS_FOCUS = {
     "memory-mlp": {
       "caption": "往返80ns、每请求64B时，1/4/8条在途请求的窗口吞吐上界分别0.8、3.2、6.4GB/s。橙虚线为假设持续带宽4GB/s，超过部分不能实现；不代表真实实机测速。",
       "body": "<text x=\"39\" y=\"26\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1条</text><text x=\"39\" y=\"79\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4条</text><text x=\"39\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">8条</text><rect x=\"76\" y=\"8\" width=\"28.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"128.0\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.8</text><rect x=\"76\" y=\"61\" width=\"112.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"212.0\" y=\"85\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3.2</text><rect x=\"76\" y=\"114\" width=\"224.0\" height=\"34\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"216\" y=\"114\" width=\"84.00000000000001\" height=\"34\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"296\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">6.4</text><path d=\"M216 4L216 151\" stroke=\"#cd995e\" stroke-width=\"2\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"216\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 GB/s</text>"
+    },
+    "multicore-mesi": {
+      "caption": "两核初始I/I，简化MESI稳定状态变化。A首次读获E；B读使两核S；A写获M并使B失效；B读最新值后恢复S/S。真实协议可能有更多瞬时状态及消息。",
+      "body": "<text x=\"75\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">操作</text><text x=\"191\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A</text><text x=\"270\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B</text><text x=\"75\" y=\"56\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A读</text><rect x=\"158\" y=\"33\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"191\" y=\"54\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">E</text><rect x=\"237\" y=\"33\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"54\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">I</text><text x=\"75\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B读</text><rect x=\"158\" y=\"68\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"191\" y=\"89\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">S</text><rect x=\"237\" y=\"68\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"89\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">S</text><text x=\"75\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A写</text><rect x=\"158\" y=\"103\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"191\" y=\"124\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">M</text><rect x=\"237\" y=\"103\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"124\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">I</text><text x=\"75\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B读</text><rect x=\"158\" y=\"138\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"191\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">S</text><rect x=\"237\" y=\"138\" width=\"66\" height=\"29\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">S</text>"
+    },
+    "multicore-simd": {
+      "caption": "固定256位/32位元素示意：两条完整向量处理1–16号元素，第三条仅启用17–19号元素；×为不活动lane，需合适掩码或尾部处理，不能越界访问。",
+      "body": "<text x=\"165\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">256 bit / 32 bit = 8 lane</text><rect x=\"21\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"38\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"57\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"74\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"93\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"110\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">3</text><rect x=\"129\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"146\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"165\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"182\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">5</text><rect x=\"201\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"218\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">6</text><rect x=\"237\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"254\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">7</text><rect x=\"273\" y=\"40\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"290\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">8</text><rect x=\"21\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"38\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">9</text><rect x=\"57\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"74\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">10</text><rect x=\"93\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"110\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">11</text><rect x=\"129\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"146\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">12</text><rect x=\"165\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"182\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">13</text><rect x=\"201\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"218\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">14</text><rect x=\"237\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"254\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">15</text><rect x=\"273\" y=\"83\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"290\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"21\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"38\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">17</text><rect x=\"57\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"74\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">18</text><rect x=\"93\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"110\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">19</text><rect x=\"129\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"146\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">×</text><rect x=\"165\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"182\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">×</text><rect x=\"201\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"218\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">×</text><rect x=\"237\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"254\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">×</text><rect x=\"273\" y=\"126\" width=\"34\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"290\" y=\"149\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">×</text>"
+    },
+    "multicore-cxl": {
+      "caption": "传统CXL设备类型与协议关系：Type 1为.io和.cache，Type 2包含全部三个，Type 3为.io和.mem。新版本的互连拓扑、点对点路径等额外能力需检查具体设备和协议支持。",
+      "body": "<text x=\"70\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">类型</text><text x=\"153\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.io</text><text x=\"219\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.cache</text><text x=\"288\" y=\"23\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">.mem</text><text x=\"70\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 1</text><rect x=\"127\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"261\" y=\"40\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"70\" y=\"106\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 2</text><rect x=\"127\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"261\" y=\"82\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"105\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"70\" y=\"148\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">Type 3</text><rect x=\"127\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"153\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text><rect x=\"194\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#F3F4F5\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"220\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">—</text><rect x=\"261\" y=\"124\" width=\"52\" height=\"32\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"287\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">✓</text>"
     }
   }
 };
