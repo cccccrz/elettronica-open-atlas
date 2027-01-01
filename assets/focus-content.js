@@ -9223,6 +9223,165 @@ window.ATLAS_FOCUS = {
           "output": "tile=1: [[4, 5, 5], [10, 11, 14]]\ntile=2: [[4, 5, 5], [10, 11, 14]]\ntile=4: [[4, 5, 5], [10, 11, 14]]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "optimization-formulation",
+      "chapterTitle": "目标函数、可行域与优化建模",
+      "intro": "本章将工程决策转化为目标与约束，通过资源分配、凸性判别和反例理解局部与全局最优，最后区分无可行解、最优值未达到与目标无界，为后续优化算法建立准确的问题模型。",
+      "lessons": [
+        {
+          "id": "optimization-formulation-objective",
+          "title": "目标、变量及约束",
+          "english": "Objective, decision variables and constraints",
+          "number": "01.01",
+          "definition": "**优化问题**（Optimization problem）是在约束允许的选择中寻找使给定目标最小或最大的决策。决策变量是可以改变的数量，目标函数用数值表示希望改善的性能，而约束描述不可违反的限制。",
+          "formula": "\\[\\min_{x\\in\\mathcal X} f(x)\\]\\[\\mathcal X=\\{x:g_i(x)\\le0,\\ h_j(x)=0\\}.\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "变量、参数与目标量",
+              "body": "用向量 \\(x\\in\\mathbb R^n\\) 表示连续决策，例如不同计算任务分配的时间；若变量表示设备个数，则需整数限制。数据、容量及允许误差通常是已给定参数，不是待优化变量。**目标函数**（Objective function）将一组决策转为可比较的数值，例如某设备的测量误差、耗电量或任务完成时间。多个目标如何形成一个合理的目标需要有明确的物理意义和单位，不是把不同量纲的数字随意相加。最大化收益等价于最小化负收益，但最优值的符号随目标变换而变。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "把工程要求转成可行域",
+              "body": "**可行域**（Feasible set）包含所有同时满足变量取值范围、等式及不等式约束的点，图中五边形是两类连续任务的资源约束形成的区域。假设任务量为 x、y，非负，资源消耗分别为1与2，每类任务最高4与3，总资源8，则 \\[\\begin{aligned}x+2y&\\le8,\\\\0\\le x&\\le4,\\\\0\\le y&\\le3.\\end{aligned}\\] 边界是满足等式的点；可行域不等于任一条约束单独允许的区域，而是它们的交集。如果每单位任务收益分别为3、2，可最大化 \\(3x+2y\\)。线性目标在非空有界多面体上至少有一个顶点达到最优，但也可能在整条边或更高维面上取得同样最优值。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "模型校验与约束意义",
+              "body": "把每项约束代入一个实际可解释的候选点，核对量纲、方向、边界及极端情况。非负约束可能源自物理数量；整数或二元变量不能仅因为计算方便就被当作连续变量，尽管连续松弛有时可用于分析。如果限制是严格小于而非小于等于，边界可能不属于可行集，进而影响极值是否达到。参数不确定时，应明确当前是确定性模型，不能把估计容量当成保证成立的实际容量。"
+            }
+          ],
+          "example": "两类连续任务的收益分别3、2，限制 x+2y≤8、0≤x≤4、0≤y≤3。求最大收益。",
+          "examples": [
+            {
+              "prompt": "两类连续任务的收益分别3、2，限制 x+2y≤8、0≤x≤4、0≤y≤3。求最大收益。",
+              "solution": "可行多边形顶点为(0,0)、(4,0)、(4,2)、(2,3)、(0,3)。代入收益得到0、12、16、12、6，故最优决策(4,2)，最大收益16。也可用 \\(3x+2y=(x+2y)+2x\\le8+8=16\\) 说明全局上界达到。"
+            },
+            {
+              "prompt": "两个非负变量满足 x+y=4，最大化 x+y。是否存在唯一最优点？",
+              "solution": "可行点均满足目标值4，因此每个可行点都是全局最优，无唯一解。最优值唯一并不等于最优决策唯一。"
+            }
+          ],
+          "mistake": "约束和目标都要经过量纲、边界及可行性验证；线性目标也可能有多个最优决策。",
+          "diagram": "optimization-resource-region"
+        },
+        {
+          "id": "optimization-formulation-convexity",
+          "title": "凸集、凸函数与凸性判别",
+          "english": "Convex sets and convex functions",
+          "number": "01.02",
+          "definition": "**凸集**（Convex set）是包含其任意两点之间整条线段的集合。定义在凸域上的**凸函数**（Convex function）在两个点之间的函数值不超过这两个端点函数值的线性插值。",
+          "formula": "\\[\\theta x+(1-\\theta)y\\in C,\\quad 0\\le\\theta\\le1\\]\\[\\begin{aligned}f(\\theta x+(1-\\theta)y)&\\le\\theta f(x)\\\\&\\quad+(1-\\theta)f(y).\\end{aligned}\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "线段条件与可行域交集",
+              "body": "对任意两点 \\(x,y\\in C\\)，若每个线段内点仍在 C 内，则 C 为凸集。半空间、仿射子空间及欧氏球都是常见凸集，任意多个凸集的交集仍为凸集：取交集中两点，在每一个集合中都满足线段条件，所以整条线段属于交集。凸集不必闭合或有界，例如开区间和整个实轴都是凸的。如果两点可行而其中点不可行，即可构造反例证明集合非凸。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "弦上界与微分判别",
+              "body": "图示为函数 \\(f(x)=x^2\\) 在区间[-1,1]的端点连线；中点函数值0，小于弦的高度1。对于凸域上可微函数，凸性等价于 \\[f(y)\\ge f(x)+\\nabla f(x)^T(y-x).\\] 即一阶线性近似是全局下界。在开凸域上二阶连续可微的函数，凸性等价于 Hessian 矩阵处处半正定；一维即二阶导数非负。二阶导数处处严格为正是严格凸的充分条件之一，而非必要条件。严格凸指不同端点与内部权重使弦不等式严格成立。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "如何识别凸优化问题",
+              "body": "最小化凸函数，且可行域为凸集，即构成凸优化问题。常见充分识别规则是不等式左侧 \\(g_i\\) 凸且要求 \\(g_i(x)\\le0\\)，等式约束为仿射函数等于0。非线性等式往往破坏凸性，但不能说所有非线性等式的解集都必然非凸，例如 \\(x^2=0\\) 的可行域只有一点。最大化凹函数同样可转成凸最小化。若要求变量为整数，一般会破坏实向量空间中的凸集条件。"
+            }
+          ],
+          "example": "证明 f(x)=x² 是凸函数。",
+          "examples": [
+            {
+              "prompt": "证明 f(x)=x² 是凸函数。",
+              "solution": "对任意实数 x,y 与 \\(0\\le\\theta\\le1\\)，计算弦差：\\[\\begin{aligned}&\\theta x^2+(1-\\theta)y^2\\\\&\\quad-(\\theta x+(1-\\theta)y)^2\\\\&=\\theta(1-\\theta)(x-y)^2\\ge0.\\end{aligned}\\] 当 x≠y 且0<θ<1，严格大于0，因此严格凸。"
+            },
+            {
+              "prompt": "设 f(x,y)=2x²+2xy+3y²，判定在实平面是否严格凸；再判断集合 x²=1 是否凸。",
+              "solution": "Hessian为 \\(\\begin{bmatrix}4&2\\\\2&6\\end{bmatrix}\\)，首阶主子式4、行列式20均大于0，正定，故严格凸。可行集合 x²=1 包括(−1,0)与(1,0)，其线段中点(0,0)不满足约束，因此非凸。"
+            }
+          ],
+          "mistake": "凸函数并不保证任意约束下的优化问题为凸；严格凸不保证最优点存在。",
+          "diagram": "optimization-convex-chord-new"
+        },
+        {
+          "id": "optimization-formulation-local-global",
+          "title": "局部/全局极值",
+          "english": "Local and global extrema",
+          "number": "01.03",
+          "definition": "若一个可行点的目标值不大于其某个邻域内所有可行点的目标值，则为**局部最小点**（Local minimizer）；若不大于整个可行域所有点的目标值，则为**全局最小点**（Global minimizer）。最大点的定义反转不等号。",
+          "formula": "\\[f(x^*)\\le f(x)\\quad \\forall x\\in C\\]\\[\\begin{aligned}&f(x^*)\\le f(x)\\\\&\\forall x\\in C:\\|x-x^*\\|<\\delta.\\end{aligned}\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "邻域必须与可行域相交",
+              "body": "局部最小判断只比较满足约束的邻近点，例如在区间[0,2]最小化 x，点0是最小点，尽管导数不为0。对于开域内可微的局部极小点，梯度为零是必要条件，但不是充分条件；约束边界上的最优点不能直接使用这一条件。驻点也可能是局部最大、鞍点或非极值，后章将进一步讨论微分条件和优化算法。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "凸问题中局部最小就是全局最小",
+              "body": "设 C 凸、f 在 C 上凸，且 \\(x^*\\) 是局部最小点。假设存在另一个可行点 y 使 \\(f(y)<f(x^*)\\)。取很小的正数 \\(t<1\\)，令 \\(z=(1-t)x^*+ty\\)。凸集保证 z 可行，小 t 使 z 落在局部邻域内；凸性给出 \\[f(z)\\le(1-t)f(x^*)+tf(y)\\] 严格小于 \\(f(x^*)\\)，与局部最小矛盾。所以局部最小一定为全局最小。若 f 严格凸且存在最优点，该点唯一：若两不同最优点并存，中点会有更低目标值。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "非凸情况下的多个局部候选",
+              "body": "当可行域非凸或目标函数非凸，局部最小不一定全局最小。图中目标 \\(f(x)=x^2\\) 虽严格凸，但可行域由[-3,-2]与[1,2]组成，两区间边界的局部最小值分别为4和1。局部算法可能只能在当前连通分支内改进，不能依赖凸目标本身保证全局结果。是否需要全局优化或多起点策略取决于问题结构，不能将找到一个驻点等同于找到全局最优。"
+            }
+          ],
+          "example": "在 C=[−3,−2]∪[1,2] 上最小化 x²，哪些点是局部最小？哪个是全局最小？",
+          "examples": [
+            {
+              "prompt": "在 C=[−3,−2]∪[1,2] 上最小化 x²，哪些点是局部最小？哪个是全局最小？",
+              "solution": "左侧区间函数随 x 增大而减小，局部最小点−2、值4；右侧区间函数随 x 增大而增大，局部最小点1、值1。全局最小点1，点−2并非全局最小。"
+            },
+            {
+              "prompt": "函数 f(x)=x³−3x，定义域[−3,2]。检查驻点1是否为局部与全局最小。",
+              "solution": "一阶导数 \\(3x^2-3\\)，驻点为−1和1。二阶导数 \\(6x\\)，在1为正，故1是严格局部最小，值−2。端点−3的值−18更小；结合另一驻点−1值2及右端点2值2，最小值−18在−3达到。"
+            }
+          ],
+          "mistake": "局部最优的邻域只比较可行点；凸目标加非凸可行域仍不具有局部即全局的保证。",
+          "diagram": "optimization-disconnected-local"
+        },
+        {
+          "id": "optimization-formulation-feasibility",
+          "title": "可行性、最优性与无界性",
+          "english": "Feasibility, optimality and unboundedness",
+          "number": "01.04",
+          "definition": "**可行性**（Feasibility）询问约束能否同时满足；在最小化问题中，**下确界**（Infimum）是所有可行目标值的最大下界，可以是有限值而未被任何点达到。若目标值可以任意降低，则称最小化问题向下无界（Unbounded below）。",
+          "formula": "\\[p^*=\\inf_{x\\in C} f(x)\\]\\[f(x^*)=p^*,\\quad x^*\\in C.\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "无可行点、有限最优与无界",
+              "body": "首先判断 C 是否为空，约束矛盾时没有可行决策。采用扩展实数约定时空集上的下确界为正无穷，但这表示不可行而非实际目标值。非空 C 还需区分三种最小化情形：有限下确界在可行点达到；有限下确界没有可行点达到；目标无有限下界，最优值为负无穷。例如最小化 x 且 x≥0 得0且达到；同一目标且 x>0 下确界仍为0但不达到；若 x 无约束，则向下无界。可行域无界并不意味着目标无界，例如在整个实轴最小化 x² 有有限最小值0。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "极值存在的充分条件",
+              "body": "若非空可行域 C 在有限维欧氏空间中闭且有界，并且实值目标 f 在 C 上连续，则由最值定理保证最小值与最大值均达到。对无界的闭非空 C，如果 f 连续且在 C 上具有强制性（Coercivity），即任意可行点序列的范数趋于无穷时其目标值也趋于正无穷，则最小值也达到：选任一可行点，目标不超过该点的子水平集非空、闭且有界，在其中取最小即可，其他点的目标更大。上述都是充分条件，不是所有有最优解的问题都必须满足。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "用可行上界或下界确认最优性",
+              "body": "找到某个可行点只能给最小化问题一个目标值上界。若能通过不等式证明所有可行点目标值至少为某个有限量 L，且一个可行点恰好达到 L，就可证明它是全局最优；不需要遍历全部可行点。数值求解器返回的失败或迭代终止并不自动证明问题不可行或无界，应结合求解器诊断、约束检查和数学证据。若存在正的可行性误差或只得到近似解，还应报告误差容限而不是直接称精确最优。"
+            }
+          ],
+          "example": "判断三个最小化问题：A要求 x≥1 且 x≤0；B在 x>0 上最小化 x；C在 x≥0 上最小化 −x。",
+          "examples": [
+            {
+              "prompt": "判断三个最小化问题：A要求 x≥1 且 x≤0；B在 x>0 上最小化 x；C在 x≥0 上最小化 −x。",
+              "solution": "A约束矛盾，不可行。B下确界0，但严格约束排除0，有限下确界不达到。C令 x 趋于正无穷，−x 趋于负无穷，向下无界。"
+            },
+            {
+              "prompt": "在实轴上最小化 (x−2)²+3，是否达到最优？说明强制性及全局证明。",
+              "solution": "目标连续，且当 |x| 趋于无穷时目标趋于正无穷，实轴闭非空，故存在最小值。平方项非负，目标至少3，x=2可行且目标3，证明其唯一全局最优。"
+            }
+          ],
+          "mistake": "可行域无界与目标无界不同；有限下确界未必达到；数值求解中止不等于数学证明。"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -9889,6 +10048,18 @@ window.ATLAS_FOCUS = {
     "parallel-matrix-tiles": {
       "caption": "A的第二块行、第一块列与B的第一块行、第三块列相乘，累加到C的第二块行、第三块列；其余内维块继续累加。",
       "body": "<text x=\"58\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A</text><rect x=\"16\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"16\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"16\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"44\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"72\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"164\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B</text><rect x=\"122\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"122\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"122\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"178\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"270\" y=\"30\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">C</text><rect x=\"228\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"41\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"228\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"69\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"228\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"256\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"284\" y=\"97\" width=\"28\" height=\"28\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"165\" y=\"153\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">对应内维块相乘并累加</text>"
+    },
+    "optimization-resource-region": {
+      "caption": "线性资源分配例题的可行域，五边形顶点可直接检查。橙色点(4,2)为最大收益点；横纵轴使用独立比例。",
+      "body": "<path d=\"M42 140L302 140\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M42 140L42 16\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M42 140L242 140L242 72L142 38L42 38Z\" fill=\"#D2F1EE\" stroke=\"#4ca9b1\" stroke-width=\"2\"/><circle cx=\"242\" cy=\"72\" r=\"4.5\" fill=\"#e2a85c\"/><text x=\"273\" y=\"61\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">(4,2)</text><text x=\"122\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">可行域</text><text x=\"42\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"142\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"242\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"24\" y=\"78\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"24\" y=\"44\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"307\" y=\"160\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><text x=\"23\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text>"
+    },
+    "optimization-convex-chord-new": {
+      "caption": "函数y=x²的端点弦位于曲线上方；中点(0,0)在坐标轴，弦在y=1处。横纵轴使用独立比例。",
+      "body": "<path d=\"M38 140L300 140\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 140L165 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M70 40Q165 240 260 40\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M70 40L260 40\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><path d=\"M165 40L165 140\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"70\" cy=\"40\" r=\"4.5\" fill=\"#e2a85c\"/><circle cx=\"260\" cy=\"40\" r=\"4.5\" fill=\"#e2a85c\"/><circle cx=\"165\" cy=\"140\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"221\" y=\"28\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">弦</text><text x=\"267\" y=\"87\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">曲线</text><text x=\"70\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><text x=\"165\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"260\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"307\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text>"
+    },
+    "optimization-disconnected-local": {
+      "caption": "仅绘出可行域[-3,-2]和[1,2]上的y=x²；局部最小(−2,4)与全局最小(1,1)都在各自可行分支的边界。",
+      "body": "<path d=\"M34 142L303 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 142L165 13\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M45 25Q65 64 85 90 M205 129Q225 116 245 90\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><circle cx=\"85\" cy=\"90\" r=\"4.5\" fill=\"#e2a85c\"/><circle cx=\"205\" cy=\"129\" r=\"4.5\" fill=\"#e2a85c\"/><text x=\"115\" y=\"78\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">局部</text><text x=\"246\" y=\"139\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">全局</text><text x=\"45\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−3</text><text x=\"85\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"165\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"205\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"245\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"307\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text>"
     }
   }
 };
