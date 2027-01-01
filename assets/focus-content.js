@@ -3460,6 +3460,235 @@ window.ATLAS_FOCUS = {
           "diagram": "markov-queueing"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "power-electronics-inverters-pwm",
+      "chapterTitle": "逆变器与 PWM",
+      "intro": "一条 \\(12\\,\\mathrm V\\) 直流母线，怎样让负载两端先出现正电压，再出现负电压？如果把电压翻转，电流会在同一瞬间掉头吗？我们沿着一股电流，从单相桥走到三相桥，再用每个开关周期内的电压面积解释基波、纹波和制动时的母线升压。以下都是低压理想模型，仅用于计算与仿真。",
+      "lessons": [
+        {
+          "id": "power-electronics-inverters-pwm-inverter-bridge",
+          "title": "单相桥式逆变及直流母线",
+          "english": "Single-phase full bridge and DC link",
+          "number": "05.01",
+          "definition": "把负载跨在两个可切换的端点之间，就能交换哪一端电位更高。**电压源型逆变器**（voltage source inverter，VSI）利用近似恒压的**直流母线**（DC link）合成交变电压。图中的**全桥**（full bridge）有两个桥臂，每臂用一对理想开关把中点接到正轨 \\(P\\) 或负轨 \\(O\\)。电容 \\(C\\) 跨在两轨之间。定义 \\(V= v_{PO}>0\\)，交流端电压 \\(v_{AB}\\) 取左正右负，电流 \\(i\\) 从 \\(A\\) 经负载流向 \\(B\\) 为正。",
+          "formula": "下标 \\(XY\\) 表示点 \\(X\\) 对点 \\(Y\\) 的电压。桥臂状态 \\(s_X=1\\) 表示上管通、下管断，\\(s_X=0\\) 时相反。忽略压降与换流时间，允许通路双向传流。**桥臂极点电压**（pole voltage）为 \\(v_{XO}=s_X V\\)。负载读到两个极点的差，\\[v_{AB}=v_{AO}-v_{BO}\\]\\[=(s_A-s_B)V.\\]因此一个极点只有两个电平，全桥却能给出三个差模电平。",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "沿图追踪四种导通路径",
+              "body": "按 \\(s_As_B\\) 读状态。图示 \\(10\\) 时，若 \\(i>0\\)，电流从正轨经 \\(A\\)、负载、\\(B\\) 到负轨，\\(v_{AB}=+V\\)。改为 \\(01\\) 时，\\(A\\) 接低、\\(B\\) 接高，\\(v_{AB}=-V\\)。若原电流尚为正，它从负轨经负载流回正轨，直流侧收能。实际反向电流可经反并联二极管或允许反向导通的器件流动。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "为什么零电平仍有电流",
+              "body": "在 \\(00\\) 时，两端都接负轨，正电流从负轨到 \\(A\\)，经负载到 \\(B\\) 再回负轨。\\(11\\) 则借正轨闭合。这种维持电感电流的过程称为**续流**（freewheeling）。对串联电阻 \\(R\\) 与电感 \\(L\\)，\\[L\\,\\frac{\\mathrm di}{\\mathrm dt}=v_{AB}-Ri.\\]在零电平，电流按时间常数 \\(L/R\\) 衰减。若 \\(R=0\\)，它保持原值。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "把脉宽换算成电压面积",
+              "body": "**脉宽调制**（pulse-width modulation，PWM）用各状态的持续时间安排电压面积。令 \\(T_s\\) 为开关周期，横线表示在这一个周期内取平均。若只用正负两态，即**双极性调制**（bipolar modulation），正电平占比 \\(D\\) 给出\\[\\bar v_{AB}=DV-(1-D)V\\]\\[=(2D-1)V.\\]若还用零态，令正、负电平各占 \\(d_+,d_-\\)，则 \\(\\bar v_{AB}=(d_+-d_-)V\\)。逐周期改变面积的正负，就能合成交流。母线电容缓冲脉动电流，持续供能仍需直流源。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令 \\(V=12\\,\\mathrm V\\)，\\(T_s=100\\,\\mu\\mathrm s\\)。要得到 \\(+6\\,\\mathrm V\\) 的周期平均值，分别安排双极性和只用正、零两态的时间。若此刻 \\(i=1\\,\\mathrm A\\)，\\(R=2\\,\\Omega\\)，\\(L=2\\,\\mathrm{mH}\\)，切入负态时斜率多大？",
+              "solution": "双极性要求 \\(2D-1=1/2\\)，故 \\(10\\) 共 \\(75\\,\\mu\\mathrm s\\)，\\(01\\) 共 \\(25\\,\\mu\\mathrm s\\)。若用 \\(10\\) 和 \\(00\\)，正态只需半周期，各用 \\(50\\,\\mu\\mathrm s\\)。两者净面积均为 \\(600\\,\\mathrm{V\\,\\mu s}\\)。切入 \\(01\\) 的瞬间电感电压为 \\(-12-2=-14\\,\\mathrm V\\)，斜率为 \\(-7000\\,\\mathrm{A/s}\\)。电流仍为正，只是开始下降。"
+            }
+          ],
+          "example": "令 \\(V=12\\,\\mathrm V\\)，\\(T_s=100\\,\\mu\\mathrm s\\)。要得到 \\(+6\\,\\mathrm V\\) 的周期平均值，分别安排双极性和只用正、零两态的时间。若此刻 \\(i=1\\,\\mathrm A\\)，\\(R=2\\,\\Omega\\)，\\(L=2\\,\\mathrm{mH}\\)，切入负态时斜率多大？",
+          "mistake": "零态要求两臂选同一条轨。同臂上下管同时导通会造成**直通**（shoot-through），短接母线。换流时插入的**死区**（dead time）内两管都关断，极点可能由电流方向与续流路径决定，不能把死区一律算成零电压。",
+          "diagram": "inv05-inverter-bridge"
+        },
+        {
+          "id": "power-electronics-inverters-pwm-three-phase-inverter",
+          "title": "三相逆变、线电压与相电压",
+          "english": "Three-phase bridge, line and phase voltages",
+          "number": "05.02",
+          "definition": "给全桥再加一个桥臂，让 \\(A,B,C\\) 各接一支相同的串联电阻电感支路，三支另一端汇于悬浮星点 \\(n\\)。**线电压**（line-to-line voltage）量两个输出端之间的电位差，**相电压**（phase voltage）在这里量一条支路两端。把表中三个状态位按 \\(A,B,C\\) 读，后三列都是对 \\(n\\) 的相电压，表内电压单位为伏，母线为 \\(12\\,\\mathrm V\\)。",
+          "formula": "记 \\(S=s_A+s_B+s_C\\)。三线制对称星形负载、无零序电动势、忽略对地支路时，\\[v_{nO}=VS/3,\\]\\[v_{An}=V(s_A-S/3),\\]\\[v_{AB}=V(s_A-s_B).\\]循环替换下标即可求出其余电压。若用虚拟母线中点 \\(M\\) 作参考，还要减去半个母线电压，即 \\(v_{nM}=v_{nO}-V/2\\)。",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "星点电位为什么等于三个极点的平均",
+              "body": "规定各相电流从桥流向星点。星点无第四条支路，故 \\(i_A+i_B+i_C=0\\)，电流导数之和也为零。将三条 \\(v_{Xn}=Ri_X+L\\,\\mathrm di_X/\\mathrm dt\\) 相加，右边为零。左边每项都等于 \\(v_{XO}-v_{nO}\\)，所以 \\(3v_{nO}=VS\\)。若支路不等或中性线固定星点，需重新列节点方程。极点相减求线电压仍然成立。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "从八行读出共模和差模",
+              "body": "三个独立二值选择共有 \\(2^3=8\\) 行。\\(000\\) 与 \\(111\\) 的线、相电压全为零，星点却移动了整整一个母线电压。三极点对同一参考电位的平均值称为**共模电压**（common-mode voltage），此处以 \\(O\\) 为参考时恰为 \\(v_{nO}\\)。另六行中一个高位使星点升到 \\(V/3\\)，两个高位使它升到 \\(2V/3\\)。将任一行逐位取反，所有差模电压变号。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "根号三从哪两个量相减而来",
+              "body": "设对称正序基波的相电压峰值为 \\(U\\)，电角度为 \\(\\theta\\)。取 \\(A\\) 相为 \\(U\\cos\\theta\\)，\\(B\\) 相滞后 \\(120^\\circ\\)。用和差化积，\\[v_{AB,1}=\\sqrt3 U\\cos(\\theta+30^\\circ).\\]因此基波线电压有效值 \\(V_{LL,1}=\\sqrt{3/2}\\,U\\)。这里的相位关系只用到了基波。表中开关瞬时值要直接相减。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "状态 \\(110\\) 时求三个极点、星点、三相和三条线电压。若仅将第三位改为 \\(1\\)，\\(v_{AB}\\) 能否反映这次变化？",
+              "solution": "极点对负轨依次为 \\(12,12,0\\,\\mathrm V\\)。星点对负轨为 \\(24/3=8\\,\\mathrm V\\)，对母线中点为 \\(2\\,\\mathrm V\\)。各极点减去 \\(8\\,\\mathrm V\\)，相电压依次为 \\(4,4,-8\\,\\mathrm V\\)，和为零。按 \\(AB,BC,CA\\) 相减得 \\(0,12,-12\\,\\mathrm V\\)。切到 \\(111\\) 后星点升至 \\(12\\,\\mathrm V\\)，三相电压归零，但 \\(v_{AB}\\) 前后均为零。"
+            }
+          ],
+          "example": "状态 \\(110\\) 时求三个极点、星点、三相和三条线电压。若仅将第三位改为 \\(1\\)，\\(v_{AB}\\) 能否反映这次变化？",
+          "mistake": "同一根输出线对负轨、对母线中点、对星点会有三个读数。三角形负载每相直接跨在两线间，不能沿用本表的星形支路电压。",
+          "diagram": "inv05-three-phase-inverter"
+        },
+        {
+          "id": "power-electronics-inverters-pwm-spwm-svpwm",
+          "title": "SPWM、空间矢量调制及调制度",
+          "english": "Sinusoidal PWM and space vector PWM",
+          "number": "05.03",
+          "definition": "**正弦脉宽调制**（sinusoidal PWM，SPWM）逐臂比较正弦指令与三角载波。**空间矢量脉宽调制**（space vector PWM，SVPWM）直接为整座三相桥安排状态和时长。先读下图，六个顶点对应上表中的六个非零状态，中心同时代表两种零态。绿色箭头是一个开关周期希望合成的平均量。",
+          "formula": "令三角载波在 \\([-1,1]\\) 间匀速往返。定义 SPWM **幅值调制度**（amplitude modulation index）\\(m\\) 为正弦峰值与载波峰值之比。三相参考互差 \\(120^\\circ\\)，取 \\(r_A=m\\cos\\theta\\)。定义各臂上管在一周期内导通的时间比例为**占空比**（duty cycle）\\(D_X\\)。每周期保持参考不变，参考高于载波时取 \\(s_A=1\\)。在 \\(0\\le m\\le1\\) 内，\\[D_A=(1+r_A)/2.\\]理想平均模型中，相基波峰值与线基波有效值为\\[U=mV/2,\\qquad V_{LL,1}=\\sqrt{3/2}\\,U.\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "从三角波的交点读出线性区",
+              "body": "每个半载波中，落在 \\(-1\\) 到 \\(r_A\\) 的时间占比都是 \\((1+r_A)/2\\)。三相参考和为零，故三个占空比的平均是 \\(1/2\\)。由上一节，\\[\\bar v_{An}=V(D_A-1/2).\\]随电角度缓慢变化便得到正弦。若 \\(m>1\\)，纯正弦比较会在峰顶饱和，进入**过调制**（overmodulation）。此时不能继续按比例外推。单相双极性全桥若用同一比较结果选择 \\(10\\) 或 \\(01\\)，则差模基波峰值为 \\(mV\\)。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "把三个状态位投到六边形上",
+              "body": "取虚数单位 \\(j\\)，令 \\(a=e^{j2\\pi/3}\\)，故 \\(1+a+a^2=0\\)。用幅值不变的**空间矢量**（space vector）表示三相电压，\\[\\boldsymbol v=\\frac{2V}{3}(s_A+a s_B+a^2s_C).\\]共同电压被消去。将相电压 \\(u_A,u_B,u_C\\) 代替 \\(Vs_A,Vs_B,Vs_C\\)，展开 \\(a\\)，得实部 \\((2u_A-u_B-u_C)/3\\)，虚部 \\((u_B-u_C)/\\sqrt3\\)。对正序余弦，它们分别是 \\(U\\cos\\theta\\) 和 \\(U\\sin\\theta\\)，合起来为 \\(Ue^{j\\theta}\\)，所以矢量长度就是目标相峰值。状态 \\(100\\) 给出实轴上的 \\(2V/3\\)，\\(110\\) 乘上因子 \\(1+a=e^{j\\pi/3}\\)。沿逆时针依次是 \\(100,110,010,011,001,101\\)，六个**基本矢量**（active vectors）等长。\\(000,111\\) 都是**零矢量**（zero vectors）。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "用两次投影解出三个作用时间",
+              "body": "相邻基本矢量夹出一个**扇区**（sector）。将坐标转到该扇区起始边，参考角为 \\(0\\le\\phi\\le\\pi/3\\)。令 \\(B=2V/3\\)，前后两边的**作用时间**（dwell time）依次为 \\(T_1,T_2\\)，零态合计为 \\(T_0\\)。纵向只有第二个矢量有贡献，横向两者都有，\\[UT_s\\sin\\phi=BT_2\\sin(\\pi/3),\\]\\[UT_s\\cos\\phi=B(T_1+T_2/2).\\]先解纵向，再代回横向。令 \\(\\rho=\\sqrt3 U/V\\)，得到\\[\\frac{T_1}{T_s}=\\rho\\sin(\\pi/3-\\phi),\\]\\[\\frac{T_2}{T_s}=\\rho\\sin\\phi,\\]\\[T_0=T_s-T_1-T_2.\\]扇区边界有一个相邻矢量时间为零。原点无需选扇区，整周期可用零态。"
+            },
+            {
+              "number": "05.03.04",
+              "title": "从内切圆读出母线利用率",
+              "body": "两段非零时间占比之和为 \\(\\rho\\cos(\\phi-\\pi/6)\\)，在扇区中央最大。要求整圈 \\(T_0\\ge0\\)，就有 \\(\\rho\\le1\\)，即内切圆半径 \\(U_{\\max}=V/\\sqrt3\\)。顶点虽更远，旋转一整圈时无法始终到达该半径。纯 SPWM 的上限为 \\(V/2\\)，两者之比 \\(2/\\sqrt3\\approx1.155\\)，可用基波上限提高约 \\(15.5\\%\\)。若统一用 \\(2U/V\\) 报调制度，两上限是 \\(1\\) 与 \\(1.155\\)。若用 \\(\\rho\\)，SVPWM 上限就是 \\(1\\)。"
+            },
+            {
+              "number": "05.03.05",
+              "title": "为什么三相一起平移仍能提高上限",
+              "body": "设三个目标相电压为 \\(u_X\\)，最大、最小值分别为 \\(u_h,u_l\\)。给全部指令加上同一个 \\(z=-(u_h+u_l)/2\\)，令 \\(D_X=1/2+(u_X+z)/V\\)。这把最大、最小指令居中，满足 \\(u_h-u_l\\le V\\) 就能容纳三相。线电压相减时 \\(z\\) 消失，悬浮星点也随之移动。按此法居中并对称分配零态，可实现与常用对称 SVPWM 一致的平均输出。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在 \\(12\\,\\mathrm V\\) 母线上，三相纯 SPWM 取 \\(m=0.8\\)。在 \\(\\theta=0\\) 时三臂占空比是多少？基波线电压有效值多大？改用 SVPWM 后最大可达多少？",
+              "solution": "三相指令为 \\(0.8,-0.4,-0.4\\)，故占空比分别为 \\(0.9,0.3,0.3\\)。平均极点电压为 \\(10.8,3.6,3.6\\,\\mathrm V\\)，减去星点 \\(6\\,\\mathrm V\\) 得相电压 \\(4.8,-2.4,-2.4\\,\\mathrm V\\)。于是 \\(U=4.8\\,\\mathrm V\\)，\\(V_{LL,1}\\approx5.88\\,\\mathrm V\\)。纯 SPWM 在 \\(m=1\\) 时可达 \\(7.35\\,\\mathrm V\\)，SVPWM 在线性边界可达 \\(V/\\sqrt2\\approx8.49\\,\\mathrm V\\)。保持原目标不变时仍输出 \\(5.88\\,\\mathrm V\\)。"
+            },
+            {
+              "prompt": "取图中第一扇区的 \\(U=2\\sqrt3\\,\\mathrm V\\)，\\(\\phi=30^\\circ\\)，\\(T_s=100\\,\\mu\\mathrm s\\)。安排一个对称序列，并从桥臂占空比反算目标。",
+              "solution": "此时 \\(\\rho=1/2\\)，两正弦均为 \\(1/2\\)，故 \\(T_1=T_2=25\\,\\mu\\mathrm s\\)，\\(T_0=50\\,\\mu\\mathrm s\\)。依次取 \\(000,100,110,111\\)，再按 \\(110,100,000\\) 返回。中间 \\(111\\) 保持 \\(25\\,\\mu\\mathrm s\\)，其余六段各 \\(12.5\\,\\mu\\mathrm s\\)。每次只换一位。各臂高位占比为 \\(0.75,0.5,0.25\\)，减掉星点后得到 \\(3,0,-3\\,\\mathrm V\\)。投影到平面是 \\((3,\\sqrt3)\\,\\mathrm V\\)，长度与方向均吻合。"
+            }
+          ],
+          "example": "在 \\(12\\,\\mathrm V\\) 母线上，三相纯 SPWM 取 \\(m=0.8\\)。在 \\(\\theta=0\\) 时三臂占空比是多少？基波线电压有效值多大？改用 SVPWM 后最大可达多少？",
+          "mistake": "基本矢量长度、可连续旋转的最大半径、基波线电压有效值是三种量。若算出负的零态时间，指令在该方向已超出六边形。应限幅或另行分析过调制，不能把负时间直接取绝对值。",
+          "diagram": "inv05-spwm-svpwm"
+        },
+        {
+          "id": "power-electronics-inverters-pwm-harmonics",
+          "title": "逆变波形谐波、滤波与平均模型",
+          "english": "PWM spectra, filtering and averaging",
+          "number": "05.04",
+          "definition": "图中桥端电压跳到两个固定电平，虚线却能在两者之间移动。**开关周期平均模型**（switching-period averaged model）保留每周期的净电压面积，舍去面积在周期内的分布。下面把双极性全桥的正脉冲置于周期中央，连续三次改变脉宽。它们是三个独立给定值，供章末程序复现。",
+          "formula": "设周期编号为 \\(k\\)，\\(t_k=kT_s\\)，在该周期内 \\(V\\) 恒定。双极性输出满足\\[\\bar v_k=\\frac1{T_s}\\int_{t_k}^{t_{k+1}}v_{AB}(t)\\,\\mathrm dt\\]\\[=(2D_k-1)V.\\]若负载是理想电感，积分得到精确的端点增量 \\(\\Delta i_k=T_s\\bar v_k/L\\)。即使 \\(\\Delta i_k=0\\)，周期内电流也可能有明显纹波。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "平均为零时电流走了多远",
+              "body": "看图中间一格。先负四分之一周期，后正半周期，再负四分之一周期。若 \\(L=2\\,\\mathrm{mH}\\)，由 \\(\\Delta i=v\\Delta t/L\\)，电流依次变化 \\(-0.15,+0.30,-0.15\\,\\mathrm A\\)。终点回到起点，峰峰纹波却有 \\(0.30\\,\\mathrm A\\)。若另有电阻与反电动势 \\(e\\)，端点方程变为\\[L\\Delta i_k=T_s(\\bar v_k-R\\bar i_k-\\bar e_k).\\]以周期起点电流近似平均电流需要纹波小。通常要求 \\(T_s\\) 远小于负载与指令的变化时间尺度。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "从一段固定宽度的脉冲看载波分量",
+              "body": "令 \\(f_s=1/T_s\\)。若不断重复同一占空比 \\(D\\)，以正脉冲中心为时间零点，波形等于常值 \\(-V\\) 加高 \\(2V\\)、宽 \\(DT_s\\) 的矩形。令 \\(q\\) 为正整数，\\(\\omega_s=2\\pi f_s\\)。余弦峰值系数由偶对称积分得到\\[a_q=\\frac{8V}{T_s}\\int_0^{DT_s/2}\\cos(q\\omega_s t)\\,\\mathrm dt\\]\\[=\\frac{4V}{q\\pi}\\sin(q\\pi D).\\]它描述固定占空比时 \\(qf_s\\) 的分量。将 \\(D\\) 换成随时间变化的数，不能直接把这组系数当成整段 SPWM 的频谱。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "区分基波谐波与载波边带",
+              "body": "令正弦指令频率为 \\(f_1\\)。**谐波**（harmonic）指基频的整数倍分量。正弦调制改变脉冲宽度，会在载波及其倍频附近产生**边带**（sidebands），候选频率为 \\(\\lvert k f_s\\pm n f_1\\rvert\\)，其中 \\(k\\ge1,n\\ge0\\) 为整数。哪些谱线保留取决于对称性、采样方式及测量端口。例如两臂共用载波、指令互反的单极性调制，差分会抵消共同载波项。只有确认同步与周期性后，才可按 \\(f_1\\) 的整数倍逐次计数。异步时还可能有间谐波。"
+            },
+            {
+              "number": "05.04.04",
+              "title": "电感改变电流谱，不能抹掉桥端脉冲",
+              "body": "线性串联负载在频率 \\(f\\) 的阻抗幅值为\\[|Z(f)|=\\sqrt{R^2+(2\\pi fL)^2}.\\]同一频率的电压有效值除以它，才得到电流有效值。高频更难推动电流。若另加电容，还要检查谐振和阻尼。平均模型适合估算慢变量，不能直接给出开关峰值、死区畸变、器件损耗或电磁干扰。采样分析须防混叠，有限记录还会产生谱泄漏。"
+            },
+            {
+              "number": "05.04.05",
+              "title": "限定失真计算的频带",
+              "body": "以 \\(V_h\\) 表示第 \\(h\\) 次电压谐波有效值，基波 \\(V_1>0\\)。截到 \\(H\\) 次的**总谐波失真**（total harmonic distortion，THD）取\\[\\mathrm{THD}_H=\\frac{\\sqrt{\\sum_{h=2}^H V_h^2}}{V_1}.\\]直流分量不进入分子。报告时注明电压或电流、测量点、上限和是否另计间谐波。把平均值序列拿去做频谱，会漏掉被平均掉的高频能量。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "让图中最后一格无限重复。求直流分量、总有效值和载波处的电压有效值。若串联 \\(R=2\\,\\Omega\\)、\\(L=2\\,\\mathrm{mH}\\)，载波电流有效值多大？",
+              "solution": "由 \\(D=0.75\\) 得直流分量 \\(6\\,\\mathrm V\\)。电压平方始终是 \\(144\\,\\mathrm{V^2}\\)，总有效值为 \\(12\\,\\mathrm V\\)。取 \\(q=1\\) 并将峰值除以 \\(\\sqrt2\\)，得载波有效值 \\(24/\\pi\\approx7.64\\,\\mathrm V\\)。在 \\(10\\,\\mathrm{kHz}\\) 时，感抗约 \\(125.66\\,\\Omega\\)，阻抗幅值约 \\(125.68\\,\\Omega\\)，相除得 \\(60.8\\,\\mathrm{mA}\\)。这只是一条谱线的贡献。"
+            },
+            {
+              "prompt": "另一次测量以 \\(50\\,\\mathrm{Hz}\\) 为基波，线电压基波为 \\(6\\,\\mathrm V\\)，前四十次内除基波外只有五、七次，分别为 \\(0.18,0.24\\,\\mathrm V\\)，均为有效值。求该频带的失真。若载波为 \\(10\\,\\mathrm{kHz}\\)，是否包含其左右各偏 \\(100\\,\\mathrm{Hz}\\) 的谱线？",
+              "solution": "两项平方和开根为 \\(0.30\\,\\mathrm V\\)，除以 \\(6\\,\\mathrm V\\) 得 \\(5\\%\\)。截止频率为 \\(40\\times50=2000\\,\\mathrm{Hz}\\)。若存在这两条边带，分别在第 \\(198\\) 与 \\(202\\) 次，均未纳入。不能据此推断宽带失真也只有 \\(5\\%\\)。"
+            }
+          ],
+          "example": "让图中最后一格无限重复。求直流分量、总有效值和载波处的电压有效值。若串联 \\(R=2\\,\\Omega\\)、\\(L=2\\,\\mathrm{mH}\\)，载波电流有效值多大？",
+          "mistake": "只在每周期中心取一次样，图中会连续读到 \\(+12\\,\\mathrm V\\)。这既无法恢复三个周期平均值，也不能用于估计高频纹波。平均、瞬时采样和有效值对应三种不同运算。",
+          "diagram": "inv05-harmonics"
+        },
+        {
+          "id": "power-electronics-inverters-pwm-regen",
+          "title": "整流/逆变与再生能量流",
+          "english": "Power direction and regenerative braking",
+          "number": "05.05",
+          "definition": "电机减速时，转子仍在转动。如果电磁转矩反向，机械能就可能经电机和桥返回母线。把这部分能量送回电气侧的制动称为**再生制动**（regenerative braking）。这里单独考察无稳压源钳位的母线。图中假定净回流功率恒为 \\(6\\,\\mathrm W\\)，全部进入初始电压 \\(12\\,\\mathrm V\\) 的 \\(10\\,\\mathrm{mF}\\) 电容。虚线是为这道题设定的 \\(14\\,\\mathrm V\\) 上限。",
+          "formula": "仍取 \\(i\\) 从 \\(A\\) 流向 \\(B\\)，定义 \\(i_d\\) 从正轨流入桥为正。对理想单相桥，正轨电流等于接到正轨的各端流出电流之和，\\[i_d=s_Ai+s_B(-i).\\]由此可见两端口瞬时功率相等，\\[Vi_d=v_{AB}i=p.\\]在一个完整电周期或指定能量窗口内，取 \\(P=\\langle p\\rangle\\)。\\(P>0\\) 时净能量从直流侧到交流侧，\\(P<0\\) 时方向相反。",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "电压反向与功率反向隔着一个电流符号",
+              "body": "在 \\(01\\) 时若 \\(i>0\\)，则 \\(p<0\\)。电流过零变负后，同一状态又使 \\(p>0\\)。三相桥要把三相功率相加，\\(p=\\sum_X v_{Xn}i_X\\)。因三相电流和为零，改以负轨为电压参考并不改变总功率。净功率流向交流侧时称为**逆变运行**（inverter operation），反向时称为**整流运行**（rectifier operation）。短暂负功率也可能仅来自电感储能释放。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "从相位差判断一周期的收支",
+              "body": "对单相正弦电压和电流，以 \\(U_e,I_e\\) 表示有效值，电流滞后角为 \\(\\varphi\\)。由积化和差，\\[p=U_eI_e[\\cos\\varphi+\\cos(2\\theta-\\varphi)].\\]第二项在一周期内积分为零，故 \\(P=U_eI_e\\cos\\varphi\\)。纯电感的平均功率为零。若含显著谐波，应平均瞬时乘积。实际回到母线的功率还要扣除桥的损耗。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "母线电压为何按平方根上升",
+              "body": "电容电流取流入正端为正，\\(i_C=C\\,\\mathrm dV/\\mathrm dt\\)。乘以电压并积分得储能 \\(E_C=CV^2/2\\)。在再生窗口内，设扣除损耗、其他负载与接收端吸收后剩余的功率为 \\(P_c\\)，初压为 \\(V_0\\)。若 \\(P_c\\) 恒定，\\[V(t)=\\sqrt{V_0^2+2P_ct/C}.\\]若功率随时间变化，应把 \\(P_ct\\) 换成净功率积分。此处已放开前几节的恒压假设。"
+            },
+            {
+              "number": "05.05.04",
+              "title": "回流到母线后谁来接收",
+              "body": "允许受电且容量、功率均有余量的储能端，或具备反向传能能力的前端，可以接收能量。只允许单向供电的前端不能保证这一点。电容只能暂存有限能量。系统还需考虑过压监测、限制再生功率、受控耗能支路与保护动作。制动电阻将能量转成热，不能计作回收电能。若没有接收能力，不能假设发出制动指令就能维持母线电压。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某单相正弦端口 \\(U_e=6\\,\\mathrm V\\)，\\(I_e=2\\,\\mathrm A\\)，\\(\\varphi=120^\\circ\\)。求理想平均功率。若母线在这一周期近似恒为 \\(12\\,\\mathrm V\\)，求桥的平均直流电流。",
+              "solution": "因 \\(\\cos120^\\circ=-1/2\\)，\\(P=6\\times2\\times(-1/2)=-6\\,\\mathrm W\\)。故 \\(\\langle i_d\\rangle=P/V=-0.5\\,\\mathrm A\\)。负号表示桥向母线送能。若桥平均损耗 \\(1\\,\\mathrm W\\)，送回母线只剩 \\(5\\,\\mathrm W\\)。"
+            },
+            {
+              "prompt": "另取图中的恒净功率模型。电容离上限还有多少储能空间？若回流持续 \\(50\\,\\mathrm{ms}\\)，何时达到上限？为全程不超限，至少应另行接收多少能量？",
+              "solution": "容量换为 \\(0.010\\,\\mathrm F\\)，可增储能为\\[0.005(14^2-12^2)=0.26\\,\\mathrm J.\\]除以 \\(6\\,\\mathrm W\\) 得 \\(43.33\\,\\mathrm{ms}\\)。若一直无人接收，累计 \\(0.30\\,\\mathrm J\\)，末压为 \\(\\sqrt{204}\\,\\mathrm V\\approx14.28\\,\\mathrm V\\)。至少要分流 \\(0.04\\,\\mathrm J\\)。若从起点均匀分流，相当于 \\(0.8\\,\\mathrm W\\)。若到上限才开始，则余下时间要接收全部 \\(6\\,\\mathrm W\\) 才能保持电压。"
+            }
+          ],
+          "example": "某单相正弦端口 \\(U_e=6\\,\\mathrm V\\)，\\(I_e=2\\,\\mathrm A\\)，\\(\\varphi=120^\\circ\\)。求理想平均功率。若母线在这一周期近似恒为 \\(12\\,\\mathrm V\\)，求桥的平均直流电流。",
+          "mistake": "负的瞬时功率、一个周期的净回馈和最终储存的能量要分别核算。图中越过虚线的曲线只是假定没有保护动作时的数学外推，不能用作设备允许值。",
+          "diagram": "inv05-regen"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "用三角载波还原三个周期的桥端波形",
+          "language": "python",
+          "intro": "保存为 pwm.py，在 Python 3.10 或更高版本下运行 python pwm.py，无需第三方库。每行代表 100 微秒，母线为 12 伏。按图中从左至右的顺序，指令依次为 −0.5、0、0.5。",
+          "code": "# pwm.py  双极性全桥，每个开关周期分成 16 个等长时隙\nV, N = 12, 16\nfor r in (-0.5, 0.0, 0.5):\n    wave = []\n    for k in range(N):\n        # 在时隙中心采样，三角载波从 +1 降到 -1 再上升\n        t = (k + 0.5) / N\n        carrier = 4 * abs(t - 0.5) - 1\n        wave.append(V if r > carrier else -V)\n    duty = wave.count(V) / N\n    avg = sum(wave) / N\n    signs = ''.join('+' if v > 0 else '-' for v in wave)\n    print(f'{signs}  D={duty:.2f}  mean={avg:+.1f} V')\n",
+          "explanation": [
+            "每个字符覆盖 6.25 微秒。加号代表状态 10，减号代表状态 01。正脉冲都在中央，宽度分别为 4、8、12 个时隙。",
+            "程序直接数正时隙，再把带符号的电压相加取平均。第三行有 12 个正、4 个负，净和为 96，除以 16 得 6 伏。三行总平均为零，电压有效值仍为 12 伏。",
+            "本例三组交点恰在时隙边界。换成其他指令可能产生量化误差，相等时程序选负态。可把时隙数加倍比较。这里只模拟理想开关电压，不含死区、器件损耗、寄生参数或实际电机。"
+          ],
+          "output": "------++++------  D=0.25  mean=-6.0 V\n----++++++++----  D=0.50  mean=+0.0 V\n--++++++++++++--  D=0.75  mean=+6.0 V"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -3698,6 +3927,26 @@ window.ATLAS_FOCUS = {
     "markov-queueing": {
       "caption": "单服务器 FCFS：到达流 λ 进入等待区，队首任务进入速率 μ 的服务器；图中三项等待、一项正服务，因此队列人数为 3、系统人数为 4。服务结束后任务离开系统。等待区容量在 M/M/1 理论模型中不设上限。",
       "body": "<g stroke=\"#7296b6\" fill=\"#e6eff8\"><rect x=\"83\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/><rect x=\"123\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/><rect x=\"163\" y=\"58\" width=\"36\" height=\"43\" rx=\"4\"/></g><rect x=\"226\" y=\"46\" width=\"72\" height=\"67\" rx=\"9\" fill=\"#dbede7\" stroke=\"#5b9383\" stroke-width=\"1.5\"/><g stroke=\"#547ba2\" stroke-width=\"1.9\" fill=\"none\"><path d=\"M8 80H83M72 74L83 80L72 86\"/><path d=\"M199 80H226M216 74L226 80L216 86\"/><path d=\"M298 80H322M312 74L322 80L312 86\"/><path d=\"M83 110V117H199V110\"/></g><text x=\"43\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">λ</text><text x=\"101\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">3</text><text x=\"141\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"181\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"262\" y=\"74\" text-anchor=\"middle\" style=\"font-size:18px\">服务</text><text x=\"262\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px\">μ</text><text x=\"141\" y=\"139\" text-anchor=\"middle\" style=\"font-size:18px\">等待区</text><text x=\"192\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">系统 4 项</text>"
+    },
+    "inv05-inverter-bridge": {
+      "caption": "状态 10。蓝色竖线是闭合触点，灰色斜线处断开。负载左正右负，绿色箭头规定电流正方向。左侧电容两端的母线电压给定为 12 V。",
+      "body": "<path d=\"M22 69V13H285V41M22 107V163H285V136M111 13V41M111 136V163M111 66V111M285 66V111M111 88H158M238 88H285M63 13V80M63 96V163M49 80H77M49 96H77\" fill=\"none\" stroke=\"#213d57\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/><circle cx=\"22\" cy=\"88\" r=\"19\" stroke=\"#195ca2\" stroke-width=\"2.3\" fill=\"none\"/><path d=\"M16 81H28M22 75V87M16 96H28\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"63\" cy=\"13\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"63\" cy=\"163\" r=\"3.5\" fill=\"#213d57\"/><path d=\"M111 41V66M285 111V136\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"4\" stroke-linejoin=\"round\"/><path d=\"M111 111L91 132M285 66L265 45\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"111\" cy=\"41\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"111\" cy=\"66\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"111\" cy=\"88\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"111\" cy=\"111\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"111\" cy=\"136\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"285\" cy=\"41\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"285\" cy=\"66\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"285\" cy=\"88\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"285\" cy=\"111\" r=\"3.5\" fill=\"#213d57\"/><circle cx=\"285\" cy=\"136\" r=\"3.5\" fill=\"#213d57\"/><text x=\"42\" y=\"35\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">P</text><text x=\"42\" y=\"153\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">O</text><text x=\"78\" y=\"69\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">C</text><text x=\"42.5\" y=\"130\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">12V</text><text x=\"94\" y=\"94\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">A</text><text x=\"309\" y=\"94\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">B</text><rect x=\"158\" y=\"71\" width=\"80\" height=\"34\" rx=\"3\" fill=\"#d7efe9\"/><path d=\"M158 71H238V105H158Z\" fill=\"none\" stroke=\"#007567\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/><text x=\"198\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">负载</text><text x=\"139\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">+</text><text x=\"257\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">−</text><path d=\"M164 128L231 128\" fill=\"none\" stroke=\"#007567\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M0 0L-10 -5V5Z\" fill=\"#007567\" transform=\"translate(231 128) rotate(0.00)\"/><text x=\"198\" y=\"151\" text-anchor=\"middle\" style=\"font-size:21px;font-weight:600;fill:#007567\">i</text>"
+    },
+    "inv05-three-phase-inverter": {
+      "caption": "三相桥的八种状态。nO 是星点对负轨，AB 是线电压，An、Bn、Cn 是各相对星点，均以 V 计。浅绿两行给出相同的支路电压。",
+      "body": "<rect x=\"1\" y=\"0\" width=\"328\" height=\"22\" rx=\"3\" fill=\"#dceafa\"/><rect x=\"1\" y=\"3\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#eaf0f6\"/><text x=\"29\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">状态</text><text x=\"87\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">nO</text><text x=\"139\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">AB</text><text x=\"194\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">An</text><text x=\"249\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">Bn</text><text x=\"303\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">Cn</text><rect x=\"1\" y=\"22\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#def2ec\"/><text x=\"29\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">000</text><text x=\"87\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">0</text><text x=\"139\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">0</text><text x=\"194\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"249\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"303\" y=\"38\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><rect x=\"1\" y=\"41\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#eaf0f6\"/><text x=\"29\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">100</text><text x=\"87\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">4</text><text x=\"139\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">12</text><text x=\"194\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">8</text><text x=\"249\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"303\" y=\"57\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"29\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">110</text><text x=\"87\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">8</text><text x=\"139\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">0</text><text x=\"194\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><text x=\"249\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><text x=\"303\" y=\"76\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−8</text><rect x=\"1\" y=\"79\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#eaf0f6\"/><text x=\"29\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">010</text><text x=\"87\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">4</text><text x=\"139\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">−12</text><text x=\"194\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"249\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">8</text><text x=\"303\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"29\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">011</text><text x=\"87\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">8</text><text x=\"139\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">−12</text><text x=\"194\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−8</text><text x=\"249\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><text x=\"303\" y=\"114\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><rect x=\"1\" y=\"117\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#eaf0f6\"/><text x=\"29\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">001</text><text x=\"87\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">4</text><text x=\"139\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">0</text><text x=\"194\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"249\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−4</text><text x=\"303\" y=\"133\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">8</text><text x=\"29\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">101</text><text x=\"87\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">8</text><text x=\"139\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">12</text><text x=\"194\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><text x=\"249\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">−8</text><text x=\"303\" y=\"152\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">4</text><rect x=\"1\" y=\"155\" width=\"328\" height=\"19\" rx=\"3\" fill=\"#def2ec\"/><text x=\"29\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">111</text><text x=\"87\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">12</text><text x=\"139\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">0</text><text x=\"194\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"249\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"303\" y=\"171\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text>"
+    },
+    "inv05-spwm-svpwm": {
+      "caption": "以 100 为零度，逆时针为正。中心到蓝点代表 8 V。浅绿为第一扇区，箭头指向横坐标 3 V、纵坐标约 1.73 V 的参考点。",
+      "body": "<path d=\"M165 88H243L204 20.45Z\" fill=\"#d6eee7\"/><path d=\"M87 88H243M126 20.45L204 155.55M126 155.55L204 20.45\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"1.4\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M243 88L204 20.45H126L87 88L126 155.55H204Z\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"243.0\" cy=\"88.0\" r=\"4\" fill=\"#195ca2\"/><text x=\"277\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">100</text><circle cx=\"204.0\" cy=\"20.45\" r=\"4\" fill=\"#195ca2\"/><text x=\"235\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">110</text><circle cx=\"126.0\" cy=\"20.45\" r=\"4\" fill=\"#195ca2\"/><text x=\"95\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">010</text><circle cx=\"87.0\" cy=\"88.0\" r=\"4\" fill=\"#195ca2\"/><text x=\"53\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">011</text><circle cx=\"126.0\" cy=\"155.55\" r=\"4\" fill=\"#195ca2\"/><text x=\"95\" y=\"169\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">001</text><circle cx=\"204.0\" cy=\"155.55\" r=\"4\" fill=\"#195ca2\"/><text x=\"235\" y=\"169\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">101</text><path d=\"M165 88L194.25 71.11\" fill=\"none\" stroke=\"#007567\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M0 0L-10 -5V5Z\" fill=\"#007567\" transform=\"translate(194.25 71.11) rotate(-30.00)\"/><circle cx=\"165\" cy=\"88\" r=\"3.5\" fill=\"#213d57\"/><path d=\"M165 94V120H62\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><text x=\"60\" y=\"144\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">000 / 111</text><text x=\"274\" y=\"59\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">30°</text><path d=\"M197 69L230 53H251\" fill=\"none\" stroke=\"#007567\" stroke-width=\"1.4\" stroke-linejoin=\"round\" stroke-dasharray=\"3 3\"/>"
+    },
+    "inv05-harmonics": {
+      "caption": "蓝线是桥端电压，绿虚线是各周期平均值，顶端绿字给出其伏数。横轴为时间，每格 100 μs。正脉冲依次宽 25、50、75 μs。",
+      "body": "<text x=\"25\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">V</text><text x=\"25\" y=\"44\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">+12</text><text x=\"25\" y=\"91\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"25\" y=\"139\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">−12</text><path d=\"M55 84H319M55 26V139M143 26V139M231 26V139M319 26V139\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"1.3\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M55 132H88.0V36H110.0V132H143\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M55 108.0h88\" fill=\"none\" stroke=\"#007567\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-dasharray=\"6 4\"/><text x=\"99\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">−6</text><path d=\"M143 132H165.0V36H209.0V132H231\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M143 84.0h88\" fill=\"none\" stroke=\"#007567\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-dasharray=\"6 4\"/><text x=\"187\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">0</text><path d=\"M231 132H242.0V36H308.0V132H319\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M231 60.0h88\" fill=\"none\" stroke=\"#007567\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-dasharray=\"6 4\"/><text x=\"275\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#007567\">+6</text><text x=\"55\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"143\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">100</text><text x=\"231\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">200</text><text x=\"310\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">300</text><text x=\"28\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">μs</text>"
+    },
+    "inv05-regen": {
+      "caption": "蓝线为电容独自吸收 6 W 时的母线电压。约 43.3 ms 后达到上限。橙色区域内的曲线表示没有分流时的外推结果。",
+      "body": "<rect x=\"51\" y=\"22\" width=\"250\" height=\"30\" rx=\"3\" fill=\"#f9ead7\"/><path d=\"M51 22V136H305M46 94H301\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M51 52H301M267.667 52V136\" fill=\"none\" stroke=\"#a34e05\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M51 136.0L56 133.904L61 131.817L66 129.739L71 127.669L76 125.607L81 123.554L86 121.508L91 119.471L96 117.442L101 115.42L106 113.406L111 111.4L116 109.402L121 107.411L126 105.427L131 103.451L136 101.482L141 99.52L146 97.565L151 95.618L156 93.677L161 91.743L166 89.816L171 87.896L176 85.982L181 84.075L186 82.174L191 80.28L196 78.392L201 76.511L206 74.636L211 72.767L216 70.904L221 69.047L226 67.196L231 65.352L236 63.513L241 61.68L246 59.852L251 58.031L256 56.215L261 54.405L266 52.6L271 50.801L276 49.008L281 47.219L286 45.437L291 43.659L296 41.887L301 40.12\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"3.3\" stroke-linejoin=\"round\"/><circle cx=\"51\" cy=\"136.0\" r=\"4\" fill=\"#195ca2\"/><circle cx=\"267.667\" cy=\"52.0\" r=\"4\" fill=\"#a34e05\"/><circle cx=\"301\" cy=\"40.12\" r=\"4\" fill=\"#195ca2\"/><text x=\"26\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">V</text><text x=\"26\" y=\"60\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">14</text><text x=\"26\" y=\"102\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">13</text><text x=\"26\" y=\"144\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">12</text><text x=\"51\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"148\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">时间 / ms</text><text x=\"258\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">43.3</text><text x=\"312\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">50</text><text x=\"285\" y=\"20\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">14.28</text><text x=\"125\" y=\"43\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">上限 14 V</text>"
     }
   }
 };
