@@ -2607,6 +2607,482 @@ window.ATLAS_FOCUS = {
           "output": "C: 24.00 mV\nOUT: 38.50 mV"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-random-vectors",
+      "chapterTitle": "随机向量与联合分布",
+      "intro": "由单个随机变量推广到多个同时观测的量。联合分布保留相互关系，边缘化得到单变量分布，条件化用于观测之后的推断；再由协方差和联合高斯性质刻画二阶结构。",
+      "lessons": [
+        {
+          "id": "probability-random-vectors-joint",
+          "title": "联合 PMF/PDF 与联合 CDF",
+          "english": "Joint PMF, PDF and CDF",
+          "number": "04.01",
+          "definition": "在同一个概率空间上，将多个实随机变量组成的列向量 \\(\\boldsymbol X=(X_1,\\ldots,X_n)^{\\mathsf T}\\) 称为**随机向量**（Random vector）。两个分量可以表示同一次测量的两个通道。**联合分布**（Joint distribution）描述这些分量同时落在特定区域中的概率，既记录每个分量的行为，也记录它们之间的统计依赖。",
+          "formula": "\\[F_{X,Y}(x,y)=P(X\\leq x,Y\\leq y)\\]\\[p_{X,Y}(x,y)=P(X=x,Y=y)\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "联合样本结果与离散概率表",
+              "body": "对于离散向量，**联合概率质量函数**（Joint probability mass function, PMF）在每个数值对上给出概率，非负且 \\(\\sum_x\\sum_y p_{X,Y}(x,y)=1\\)。例如令 \\(X\\in\\{0,1\\}\\) 表示设备负载类别，\\(Y\\in\\{0,1,2\\}\\) 表示同一次观测中记录的告警数，图示为一个假定的联合概率表。每格表示两个条件同时发生，不是行或列条件分布。某集合事件的概率等于其中所有格的概率相加。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "二维概率密度与支撑区域",
+              "body": "若联合分布绝对连续，存在非负的**联合概率密度函数**（Joint probability density function, PDF）\\(f_{X,Y}\\)，使区域 \\(D\\) 内的概率为 \\[P((X,Y)\\in D)=\\iint_D f_{X,Y}(x,y)\\,dx\\,dy.\\] 在整个平面上的积分须为 1，单个点或一条零面积曲线所含概率为 0。密度值并非点概率，量纲为两坐标单位乘积的倒数。若两随机变量具有各自的普通密度，并不保证联合分布也具有二维普通密度；例如 \\(Y=X\\) 时全部概率集中在对角线上。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "联合累积分布函数与矩形概率",
+              "body": "**联合累积分布函数**（Joint cumulative distribution function, CDF）适用于任意二维随机向量。它累计左下矩形内的概率，对各参数非降且分别右连续，两个阈值同时趋于正无穷时其值趋于 1。绝对连续时 \\[F_{X,Y}(x,y)=\\int_{-\\infty}^{x}\\int_{-\\infty}^{y}f_{X,Y}(u,v)\\,dv\\,du.\\] 对半开矩形 \\(a<X\\leq b,\\ c<Y\\leq d\\)，从大矩形扣除两个边带，再加回重复扣掉的左下角：\\[\\begin{aligned}P&=F(b,d)-F(a,d)\\\\&\\quad-F(b,c)+F(a,c).\\end{aligned}\\] 这里 \\(F=F_{X,Y}\\)，结果必须非负（联合 CDF 除了坐标非降，还要满足此类矩形非负条件）。"
+            }
+          ],
+          "example": "利用图中的六格联合 PMF，计算 P(X=1,Y≥1) 与 F(0,1)。",
+          "examples": [
+            {
+              "prompt": "利用图中的六格联合 PMF，计算 P(X=1,Y≥1) 与 F(0,1)。",
+              "solution": "第一项包含 \\((1,1),(1,2)\\) 两格，概率为 \\(0.1+0.3=0.4\\)。第二项包含 \\((0,0),(0,1)\\) 两格，概率为 \\(0.1+0.2=0.3\\)。"
+            },
+            {
+              "prompt": "二维密度在三角区域 0<x<y<1 内为常数 c，区域外为零。求 c 与 P(Y≤1/2)。",
+              "solution": "总积分为 \\(\\int_0^1\\int_0^y c\\,dx\\,dy=c/2=1\\)，故 \\(c=2\\)。把上界缩至 \\(1/2\\)，概率为 \\(\\int_0^{1/2}2y\\,dy=1/4\\)。结果也等于小三角面积占总三角面积的比例。"
+            }
+          ],
+          "mistake": "联合 CDF 不是各边缘 CDF 的简单乘积；该分解需要独立性。",
+          "diagram": "random-vector-joint-table"
+        },
+        {
+          "id": "probability-random-vectors-marginal",
+          "title": "边缘分布与积分",
+          "english": "Marginal distributions and integration",
+          "number": "04.02",
+          "definition": "**边缘分布**（Marginal distribution）表示忽略其他分量后，只保留所关心的分量的概率分布。忽略是把另一个分量的所有可能取值的联合概率相加或积分；不是令另一个分量等于零，也不要求分量独立。",
+          "formula": "\\[p_X(x)=\\sum_y p_{X,Y}(x,y)\\]\\[f_X(x)=\\int_{-\\infty}^{+\\infty}f_{X,Y}(x,y)\\,dy\\]\\[F_X(x)=\\lim_{y\\to+\\infty}F_{X,Y}(x,y)\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "把联合概率表投影到单变量",
+              "body": "04.01 中每行对应一个 \\(X\\) 的取值。第 0 行概率和为 \\(0.1+0.2+0.1=0.4\\)，第 1 行为 \\(0.2+0.1+0.3=0.6\\)，即 \\(X\\) 的边缘 PMF。对列求和得到 \\(Y\\) 的边缘质量 \\(0.3,0.3,0.4\\)。边缘化保留了各分量的分布，却丢失了它们如何共同变化的信息；仅给出两边缘，通常不能恢复联合分布。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "连续情形要按有效支撑积分",
+              "body": "用 04.01 的三角模型，密度 2 仅在 \\(0<x<y<1\\) 内为非零。求 \\(X\\) 的边缘时固定 \\(x\\)，沿图中竖方向扫过所有 \\(y\\)；当 \\(0<x<1\\) 时只有 \\(x<y<1\\) 有贡献，故 \\[f_X(x)=\\int_x^1 2\\,dy=2(1-x).\\] 求 \\(Y\\) 的边缘时固定 \\(y\\)，沿横方向扫过所有 \\(x\\)，当 \\(0<y<1\\) 时 \\[f_Y(y)=\\int_0^y 2\\,dx=2y.\\] 两者在 0 至 1 的范围外均为 0。注意积分变量不同，积分上下限也随固定坐标改变。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "边缘分布与独立性判据",
+              "body": "**独立随机变量**（Independent random variables）要求所有 Borel 可测集合 \\(A,B\\) 满足 \\(P(X\\in A,Y\\in B)=P(X\\in A)P(Y\\in B)\\)。这等价于联合 CDF 对所有阈值可分解为 \\(F_X(x)F_Y(y)\\)；离散情形等价于各格联合质量等于对应边缘质量的乘积，绝对连续情形等价于联合密度几乎处处等于边缘密度的乘积。04.01 表中的 \\(p(0,0)=0.1\\)，但 \\(p_X(0)p_Y(0)=0.4\\times0.3=0.12\\)，故不独立。一般零协方差不能替代此判据，联合高斯的特殊结论见 04.05。"
+            }
+          ],
+          "example": "三角模型的 f_X(x)=2(1−x)（0<x<1）是否归一化？求 P(X>1/2)。",
+          "examples": [
+            {
+              "prompt": "三角模型的 f_X(x)=2(1−x)（0<x<1）是否归一化？求 P(X>1/2)。",
+              "solution": "\\(\\int_0^1 2(1-x)\\,dx=1\\)，故正确；\\(P(X>1/2)=\\int_{1/2}^1 2(1-x)\\,dx=1/4\\)。"
+            },
+            {
+              "prompt": "两随机比特边缘均等概率取 0 和 1。模型一只允许 (0,0),(1,1)，各占 1/2；模型二四种数对各占 1/4。哪一个独立？",
+              "solution": "模型一联合概率 \\(P(0,0)=1/2\\ne1/4\\)，依赖。模型二各格联合概率等于边缘概率之积 \\(1/2\\times1/2=1/4\\)，独立。两模型边缘相同而联合不同。"
+            }
+          ],
+          "mistake": "边缘化是沿另一坐标对有效支撑积分；不能把二维密度的一条任意切片直接当作一维边缘密度。",
+          "diagram": "random-vector-triangle"
+        },
+        {
+          "id": "probability-random-vectors-conditional",
+          "title": "条件分布与条件期望",
+          "english": "Conditional distributions and expectation",
+          "number": "04.03",
+          "definition": "**条件分布**（Conditional distribution）是在另一个随机变量被观测后，重新描述目标变量的分布。已知离散 \\(X=x\\) 时，原联合概率表中只保留对应行，并以该行总概率重新归一化。连续模型虽常有 \\(P(X=x)=0\\)，仍可在联合密度模型下用条件密度描述给定数值的分布。",
+          "formula": "\\[p_{Y\\mid X}(y\\mid x)=\\frac{p_{X,Y}(x,y)}{p_X(x)}\\]\\[f_{Y\\mid X}(y\\mid x)=\\frac{f_{X,Y}(x,y)}{f_X(x)}\\] 分别要求 \\(p_X(x)>0\\) 或使用一个满足 \\(0<f_X(x)<\\infty\\) 的密度版本（几乎处处）。",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "条件分布是选择后归一化",
+              "body": "离散情形由第 01 章条件概率定义直接得到。以 04.01 表中 \\(X=1\\) 的行为例，总概率 0.6，因此 \\(Y=0,1,2\\) 的条件质量依次为 \\(1/3,1/6,1/2\\)；它们相加为 1。这个分布不能与 \\(Y\\) 的边缘分布 \\(0.3,0.3,0.4\\) 混同。若离散条件事件概率为 0，不可用上述比值定义。对于具有联合 PDF 的连续模型，条件密度是联合密度对边缘密度的归一化比，而不是零除以零的单点概率之比；严格而言，密度版本以及条件分布在边缘零测集上的值可以改变，条件密度公式只要求在边缘分布几乎处处成立。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "从切片密度读取条件均值",
+              "body": "**条件期望**（Conditional expectation）是按条件分布加权的目标变量均值。以 \\(E|Y|<\\infty\\) 为例，\\[E[Y\\mid X=x]=\\sum_y y\\,p_{Y\\mid X}(y\\mid x)\\] 对连续密度，将求和换成 \\(\\int y f_{Y\\mid X}(y\\mid x)\\,dy\\)。它是给定观测值 \\(x\\) 的函数，不是对某未知样本的必然预测。三角模型中 \\(0<x<1\\)，\\(f_X(x)=2(1-x)\\)，故 \\[f_{Y\\mid X}(y\\mid x)=\\frac1{1-x},\\quad x<y<1.\\] 图中以固定 \\(x=1/2\\) 为例，条件密度为 2，积分为 1；其均值为 \\(3/4\\)。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "由条件均值还原总体均值",
+              "body": "如果 \\(Y\\) 可积，**全期望公式**（Law of total expectation）说明先对给定 \\(X\\) 的分布平均，再对 \\(X\\) 的分布平均，结果与直接平均 \\(Y\\) 一致：\\[E[Y]=E\\big[E[Y\\mid X]\\big].\\] 其中 \\(E[Y\\mid X]\\) 是随机变量。三角模型中一般有 \\(E[Y\\mid X=x]=(1+x)/2\\)；再对 \\(X\\) 按其边缘密度加权，\\[E[Y]=\\int_0^1 (1+x)(1-x)\\,dx=\\frac23.\\] 也可直接用 \\(Y\\) 的边缘密度 \\(2y\\) 计算。条件分布与条件期望提供了研究估计问题的基础；线性最小均方估计的专门推导见统计信号处理方向。"
+            }
+          ],
+          "example": "对 04.01 的联合表计算 E[Y|X=1]，并说明为什么它不一定是一个实际可取的告警数。",
+          "examples": [
+            {
+              "prompt": "对 04.01 的联合表计算 E[Y|X=1]，并说明为什么它不一定是一个实际可取的告警数。",
+              "solution": "条件质量依次为 \\(1/3,1/6,1/2\\)，所以 \\(0\\times1/3+1\\times1/6+2\\times1/2=7/6\\)。该值为按条件分布加权的平均，实际告警数仍只能为 0、1、2。"
+            },
+            {
+              "prompt": "三角模型已观测 X=1/4，求 P(Y>3/4|X=1/4) 和条件均值。",
+              "solution": "条件密度为 \\(1/(1-1/4)=4/3\\)，支撑为 \\(1/4<y<1\\)。概率是 \\((1-3/4)\\times4/3=1/3\\)，条件均值为 \\((1+1/4)/2=5/8\\)。"
+            }
+          ],
+          "mistake": "条件密度不是点概率；给定 X=x 与忽略 X 得到的边缘分布通常不同。",
+          "diagram": "random-vector-conditional-slice"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-limit-theorems",
+      "chapterTitle": "收敛概念与大数定律",
+      "intro": "重复测量的平均为什么稳定？误差波动为什么常接近正态？本章区分不同收敛标准、两种大数定律、标准化中心极限定理和无需精确分布的概率界。",
+      "lessons": [
+        {
+          "id": "probability-limit-theorems-convergence",
+          "title": "依概率、几乎处处及均方收敛",
+          "english": "Convergence in probability, almost surely and in mean square",
+          "number": "05.01",
+          "definition": "对定义在同一概率空间上的随机变量序列 \\(X_n\\) 与随机变量 \\(X\\)，收敛可以有不同含义：大量重复试验中偏差超过阈值的概率消失；单条无限样本路径几乎必然收敛；或偏差平方的期望消失。这三种标准分别用于概率逼近、样本路径分析和二阶误差分析。",
+          "formula": "\\[X_n\\xrightarrow{P}X:\\ \\forall\\varepsilon>0,\\]\\[P(|X_n-X|>\\varepsilon)\\to0.\\]\\[X_n\\xrightarrow{a.s.}X:\\ P(\\lim_n X_n=X)=1.\\]\\[X_n\\xrightarrow{L^2}X:\\ E[|X_n-X|^2]\\to0.\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "依概率收敛与样本路径收敛",
+              "body": "**依概率收敛**（Convergence in probability）要求对任意固定正阈值 \\(\\varepsilon\\)，偏离目标超过阈值的概率随 \\(n\\) 增大趋于 0。它不保证某一条无限样本路径从此再也不会偏离。**几乎处处收敛**（Almost sure convergence）则要求逐条路径的极限等于目标，例外路径集合的概率为 0；这比每个有限时刻的偏差概率变小更强。几乎处处收敛推出依概率收敛：若 \\(X_n\\to X\\) 几乎处处，则指标变量 \\(\\mathbf 1_{\\{|X_n-X|>\\varepsilon\\}}\\to0\\) 几乎处处，且始终介于 0 与 1，取期望并应用有界收敛定理即可。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "均方误差与收敛关系",
+              "body": "**均方收敛**（Mean-square convergence）指平方误差期望趋于 0，通常在具有有限二阶矩的序列与目标上讨论。用本章 05.04 的 Markov 不等式可知 \\[P(|X_n-X|>\\varepsilon)\\leq\\frac{E[|X_n-X|^2]}{\\varepsilon^2}.\\] 因而均方收敛也推出依概率收敛。图中的两条箭头均不可反推；均方收敛与几乎处处收敛之间在一般模型下也没有蕴含关系。另一个常见概念是**依分布收敛**（Convergence in distribution）：在极限 CDF 的每个连续点，序列 CDF 收敛至该 CDF。依概率收敛可推出依分布收敛，但后者只比较分布，不要求同一概率空间中的变量逐次接近。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "少见的大误差为何危险",
+              "body": "令 \\(U\\) 在 \\((0,1)\\) 均匀分布，定义 \\(X_n=n\\mathbf1_{\\{U<1/n\\}}\\)。对任意固定 \\(U>0\\)，充分大的 \\(n\\) 使指标为零，因此 \\(X_n\\to0\\) 几乎处处，也依概率收敛。然而 \\(E[X_n^2]=n^2/n=n\\)，并不均方收敛。虽然错误发生概率下降，但错误幅值增加得太快。反过来，若 \\(A_n\\)（\\(n\\geq2\\)）独立且 \\(P(A_n)=1/n\\)，令 \\(Y_n=\\mathbf1_{A_n}\\)，则 \\(E[Y_n^2]=1/n\\to0\\)；可证明几乎必然无限次取 1，所以不几乎处处收敛到 0。因为从任意 \\(N\\geq2\\) 起一直不发生事件的概率为 \\(\\lim_{M\\to\\infty}\\prod_{n=N}^{M}(1-1/n)=0\\)，再对所有可能的 \\(N\\) 作可数并仍是零概率。"
+            }
+          ],
+          "example": "某误差 Z_n 等于 2（概率 1/n），否则等于 0。判断它是否均方收敛及依概率收敛到 0；能否仅凭这些边缘概率确定几乎处处收敛？",
+          "examples": [
+            {
+              "prompt": "某误差 Z_n 等于 2（概率 1/n），否则等于 0。判断它是否均方收敛及依概率收敛到 0；能否仅凭这些边缘概率确定几乎处处收敛？",
+              "solution": "\\(E[Z_n^2]=4/n\\to0\\)，所以均方和依概率收敛都成立。几乎处处收敛涉及不同 \\(n\\) 之间在同一概率空间上的关系，仅给出边缘概率不足以判断。"
+            },
+            {
+              "prompt": "令 X_n 恒等于确定数 1/n。它是否满足三种收敛到 0 的标准？",
+              "solution": "对每条路径均有 \\(X_n\\to0\\)，因此几乎处处收敛。任意固定正阈值最终不会被超过，因此依概率收敛；平方误差 \\(1/n^2\\to0\\)，也均方收敛。"
+            }
+          ],
+          "mistake": "某时刻的偏差概率很小，不等于整条无限样本路径最终无偏差；依概率收敛不保证均方收敛。",
+          "diagram": "limit-convergence-relations"
+        },
+        {
+          "id": "probability-limit-theorems-lln",
+          "title": "弱/强大数定律",
+          "english": "Weak and strong laws of large numbers",
+          "number": "05.02",
+          "definition": "**大数定律**（Law of large numbers, LLN）解释为什么在适当重复抽样机制下，样本平均会接近总体均值。弱大数定律使用依概率收敛；强大数定律使用几乎处处收敛。",
+          "formula": "\\[\\overline X_n=\\frac1n\\sum_{i=1}^{n}X_i\\]\\[\\overline X_n\\xrightarrow{P}\\mu\\quad\\text{(弱)}\\]\\[\\overline X_n\\xrightarrow{a.s.}\\mu\\quad\\text{(强)}\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "样本平均的期望与方差",
+              "body": "在独立同分布（Independent and identically distributed, IID）且有有限均值 \\(\\mu\\)、有限方差 \\(\\sigma^2\\) 的经典模型中，期望线性性给出 \\(E[\\overline X_n]=\\mu\\)。利用独立性令不同样本的协方差为零，从而 \\[\\begin{aligned}\\operatorname{Var}(\\overline X_n)&=\\frac1{n^2}\\sum_i\\operatorname{Var}(X_i)\\\\&=\\frac{\\sigma^2}{n}.\\end{aligned}\\] 样本平均的标准差为 \\(\\sigma/\\sqrt n\\)。图中以 \\(\\sigma=1\\) 为例，样本数增加为四倍时，平均量的标准差减半。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "弱律证明与强律条件",
+              "body": "经典 IID 有限方差形式中，直接有 \\(E[(\\overline X_n-\\mu)^2]=\\sigma^2/n\\to0\\)，所以均方收敛继而依概率收敛。也可用 05.04 的 Chebyshev 不等式得到 \\[P(|\\overline X_n-\\mu|\\geq\\varepsilon)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}\\to0.\\] 在 IID 且 \\(E|X_1|<\\infty\\) 的一般经典形式中，弱律与强律均成立；强律证明比上述有限方差推导更深入，此处不从单个时刻的 Chebyshev 界直接推出。那样的上界对所有 \\(n\\) 求和会发散，不能据此证明几乎处处收敛。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "长期频率与估计的适用边界",
+              "body": "若每次传输是否出错用数值 0 或 1 表示，IID 且出错概率为 \\(p\\) 时，样本平均就是观察到的出错频率。LLN 说明长期频率趋于 \\(p\\)，但某个有限批次仍可偏离，也不意味着下一次结果可由过去频率确定。若重复采样的误差完全相同，即所有 \\(X_i=Z\\)，平均永远等于 \\(Z\\)，不会因为增加样本数就消除随机误差。因此真实系统存在共同噪声、漂移或相关性时，不能直接套用 IID 公式，须另行核对收敛条件。"
+            }
+          ],
+          "example": "独立同分布测量噪声均值为 0，标准差为 2 mV。平均 25 次或 100 次测量的噪声标准差分别是多少？",
+          "examples": [
+            {
+              "prompt": "独立同分布测量噪声均值为 0，标准差为 2 mV。平均 25 次或 100 次测量的噪声标准差分别是多少？",
+              "solution": "由 \\(\\sigma/\\sqrt n\\)，25 次为 \\(2/5=0.4\\,\\mathrm{mV}\\)，100 次为 \\(2/10=0.2\\,\\mathrm{mV}\\)。样本数增加四倍，标准差减半。"
+            },
+            {
+              "prompt": "一串样本全部等于同一个随机变量 Z，其中 Z 等概率取 −1 或 1。尽管每项期望都是 0，样本均值是否依概率收敛到 0？",
+              "solution": "对所有 \\(n\\)，平均就是 \\(Z\\)，故 \\(P(|\\overline X_n|>1/2)=1\\)。不收敛到 0。这说明同分布但强依赖不足以推出本节 IID 大数定律。"
+            }
+          ],
+          "mistake": "大数定律不是有限样本的精确保证，也不意味着观察误差一定逐次减少。",
+          "diagram": "limit-lln-spread"
+        },
+        {
+          "id": "probability-limit-theorems-clt",
+          "title": "中心极限定理与标准化",
+          "english": "Central limit theorem and normalization",
+          "number": "05.03",
+          "definition": "**中心极限定理**（Central limit theorem, CLT）的经典 IID 形式：若各样本独立同分布，具有有限均值 \\(\\mu\\) 与有限正方差 \\(0<\\sigma^2<\\infty\\)，则标准化的样本和（等价地标准化的样本平均）的分布趋向标准正态，而不是原始数据必然变成正态。",
+          "formula": "\\[Z_n=\\frac{\\sum_{i=1}^n X_i-n\\mu}{\\sigma\\sqrt n}\\]\\[Z_n=\\frac{\\sqrt n(\\overline X_n-\\mu)}\\sigma\\]\\[Z_n\\xrightarrow{d}\\mathcal N(0,1).\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "平均值收敛与标准化波动",
+              "body": "LLN 关注 \\(\\overline X_n\\) 是否逼近 \\(\\mu\\)；CLT 关注剩余偏差乘上 \\(\\sqrt n\\) 再除以 \\(\\sigma\\) 后的分布形状。原平均量的标准差是 \\(\\sigma/\\sqrt n\\)，而 \\(Z_n\\) 的均值为 0、方差为 1，随机波动并没有缩成常量。对于大样本，可用 \\(\\overline X_n\\) 的近似正态模型 \\(\\mathcal N(\\mu,\\sigma^2/n)\\)，但不存在适用于所有分布的固定样本数保证。若原始样本本身为 IID 高斯，平均量的正态分布则对任意正整数 \\(n\\) 都精确成立。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "二项计数的正态近似",
+              "body": "对于 \\(n\\) 次独立、成功概率均为 \\(p\\) 的二值试验，成功总数 \\(K\\) 具有二项分布（第 03 章），其均值 \\(np\\)、方差 \\(np(1-p)\\)。当 \\(np\\) 与 \\(n(1-p)\\) 都足够大时，可以用匹配均值方差的正态变量近似计数分布；常见粗略经验要求两者至少为 5 或 10，越偏斜或尾部越极端，越需要谨慎。对于连续正态变量 \\(G\\) 近似整数计数 \\(K\\)，**连续性校正**（Continuity correction）将整数格的边缘移到半整数处，如图所示：\\[P(K\\geq k)\\approx P(G\\geq k-0.5).\\] 对 \\(a\\leq K\\leq b\\)，对应正态区间取 \\([a-0.5,b+0.5]\\)。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "用可核对的离散概率检验近似",
+              "body": "某组件测试独立重复 80 次，假定每次告警概率为 0.25。令 \\(K\\) 为告警次数，\\(E[K]=20\\)，\\(\\operatorname{Var}(K)=15\\)。求至少 25 次告警的概率：使用连续性校正，将阈值 25 换为 24.5，\\[z=\\frac{24.5-20}{\\sqrt{15}}\\approx1.162.\\] 若 \\(\\Phi\\) 表示标准正态 CDF，则近似概率 \\(1-\\Phi(z)\\approx0.12264\\)。精确二项尾概率为 \\(\\sum_{k=25}^{80}\\binom{80}{k}0.25^k0.75^{80-k}\\approx0.12385\\)。二者很接近，但不是相等。对罕见事件或小样本，若可直接采用精确离散概率，应优先核对。"
+            }
+          ],
+          "example": "IID 测量均值 μ=10，标准差 σ=4，样本数 100。用 CLT 近似 P(9.6≤平均值≤10.4)。",
+          "examples": [
+            {
+              "prompt": "IID 测量均值 μ=10，标准差 σ=4，样本数 100。用 CLT 近似 P(9.6≤平均值≤10.4)。",
+              "solution": "平均值的标准差为 \\(4/10=0.4\\)。两端标准化为 −1 和 1，概率近似为 \\(\\Phi(1)-\\Phi(-1)\\approx0.68269\\)。若原变量是独立高斯则为精确的正态区间概率；其他满足 CLT 条件的变量，此处为近似。"
+            },
+            {
+              "prompt": "若二项计数 K 的 n=100、p=0.3，现求 P(K≤34)，正态近似应怎样标准化？",
+              "solution": "均值 \\(30\\)，方差 \\(21\\)；右边界连续性校正为 \\(34.5\\)。故近似为 \\(\\Phi((34.5-30)/\\sqrt{21})\\approx0.83695\\)。"
+            }
+          ],
+          "mistake": "中心极限定理的正态极限是标准化的和或均值；不能把标准化之前的均值极限当作标准正态，也不能给任意相关序列直接套 IID 定理。",
+          "diagram": "limit-clt-correction"
+        },
+        {
+          "id": "probability-limit-theorems-bounds",
+          "title": "Markov、Chebyshev 与概率界",
+          "english": "Markov and Chebyshev probability bounds",
+          "number": "05.04",
+          "definition": "概率界是在不知道精确分布时，利用已知矩等条件对事件概率给出有保证的上限。**Markov 不等式**（Markov inequality）利用非负随机量的一阶矩；**Chebyshev 不等式**（Chebyshev inequality）利用中心化后的二阶矩。",
+          "formula": "\\[P(X\\geq a)\\leq\\frac{E[X]}a\\quad(a>0)\\]\\[P(|Y-\\mu|\\geq\\varepsilon)\\leq\\frac{\\sigma^2}{\\varepsilon^2}\\] 第一式要求 \\(X\\geq0\\) 几乎处处、有限期望；第二式要求 \\(E[Y]=\\mu\\)、有限方差 \\(\\sigma^2\\) 且 \\(\\varepsilon>0\\)。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "用指标事件推导 Markov 界",
+              "body": "当 \\(X\\geq a\\) 时，\\(X\\) 至少为 \\(a\\)；否则 \\(X\\geq0\\)。因此整个概率空间上均有 \\(X\\geq a\\mathbf1_{\\{X\\geq a\\}}\\)（几乎处处）。两边取期望，得到 \\(E[X]\\geq aP(X\\geq a)\\)，再除以正数 \\(a\\) 即为不等式。它给的是上界，不要求密度、对称性或独立样本。若公式算得大于 1，结合概率的基本上界取较小值即可。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "由平方偏差得到 Chebyshev 界",
+              "body": "将非负随机量 \\(X=(Y-\\mu)^2\\) 代入 Markov 不等式，阈值取 \\(a=\\varepsilon^2\\)，事件 \\((Y-\\mu)^2\\geq\\varepsilon^2\\) 等价于 \\(|Y-\\mu|\\geq\\varepsilon\\)，且 \\(E[(Y-\\mu)^2]=\\sigma^2\\)。于是得到 Chebyshev 不等式。它控制两侧偏差，例如在 \\(\\sigma>0\\) 时取 \\(\\varepsilon=k\\sigma\\) 可保证 \\(P(|Y-\\mu|<k\\sigma)\\geq1-1/k^2\\)。不要求 Y 非负，不假定正态分布；不等式通常比已知真实分布时的概率计算宽松。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "由误差容限确定充分样本数",
+              "body": "如果 IID 样本的方差为 \\(\\sigma^2\\)，想保证样本平均偏离 \\(\\mu\\) 至少 \\(\\varepsilon\\) 的概率不超过 \\(\\delta\\)（\\(0<\\delta<1\\)），由 05.02 的方差公式可得一项充分条件：\\[n\\geq\\frac{\\sigma^2}{\\delta\\varepsilon^2}.\\] 样本数必须是正整数，应取向上整并确保至少为 1。若只知道方差上界，可以用该上界替代真实方差获得保守保证。这个条件不等价于最小必需样本数；依分布模型不同，实际概率可能远小于界。"
+            }
+          ],
+          "example": "一件非负随机功耗的期望为 4 W，求功耗至少 20 W 的概率上界。另一误差的均值为 0、方差为 4 mV²，求其绝对值至少 6 mV 的概率上界。",
+          "examples": [
+            {
+              "prompt": "一件非负随机功耗的期望为 4 W，求功耗至少 20 W 的概率上界。另一误差的均值为 0、方差为 4 mV²，求其绝对值至少 6 mV 的概率上界。",
+              "solution": "前者由 Markov 界为 \\(4/20=0.2\\)；后者由 Chebyshev 界为 \\(4/6^2=1/9\\approx0.1111\\)。两者都是上界，并非等式或精确概率。"
+            },
+            {
+              "prompt": "IID 测量的标准差为 3 mV，希望平均量偏离均值至少 1 mV 的概率不超过 0.05。用 Chebyshev 界给出充分样本数。",
+              "solution": "方差为 \\(9\\,\\mathrm{mV}^2\\)，要求 \\(9/(n\\cdot1^2)\\leq0.05\\)，即 \\(n\\geq180\\)。选择 180 次满足该概率上界，但不一定是精确分布下的最小样本数。"
+            }
+          ],
+          "mistake": "Markov 不等式不能直接用于可能为负的原变量；Chebyshev 的分母是阈值的平方，且只承诺概率上界。"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "power-electronics-rectification",
+      "chapterTitle": "整流器与交流侧功率",
+      "intro": "同一个交流源接上整流桥，直流表读多少？负载发多少热？电源要送出多大的电流？沿着导通路径画出一个周期的波形，就能分别回答。全章只讨论低压理想模型与数值模拟，频率取 \\(f=50\\,\\mathrm{Hz}\\)，周期为 \\(T=20\\,\\mathrm{ms}\\)。先忽略器件压降和电源阻抗，第三节起计入指定的串联电阻。",
+      "lessons": [
+        {
+          "id": "power-electronics-rectification-diode-rectification",
+          "title": "单相与三相二极管整流波形",
+          "english": "Single-phase and three-phase diode bridges",
+          "number": "02.01",
+          "definition": "沿绿色路径看，电流从电位最高的交流端流入上母线，经电阻回到最低端。**二极管桥**（diode bridge）靠这种自动选择完成**全波整流**（full-wave rectification）。先看两端输入，再看多加一条桥臂后波谷如何抬高。",
+          "formula": "令 \\(\\theta=2\\pi ft\\)，上母线相对下母线的电压为 \\(v_d\\)，负载电流 \\(i_d\\) 向下为正。单相端间电压 \\(u=v_a-v_b=U_m\\sin\\theta\\)，\\(U_m\\) 为峰值。纯电阻 \\(R\\) 上有\\[v_d=|u|,\\qquad i_d=v_d/R.\\]三相时令 \\(v_H,v_L\\) 分别为三相瞬时电位中的最大、最小值，则\\[v_d=v_H-v_L.\\]这些关系要求桥直接带电阻，或负载一直有正向电流，且忽略换相所需的时间。",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "负载电流不换向，源电流换向",
+              "body": "把每臂接向正母线的管记为 \\(D_x^+\\)，从负母线接回交流端的管记为 \\(D_x^-\\)，其中 \\(x\\) 表示端名。去掉图中第三臂。当 \\(u>0\\)，通路为 \\(a\\to D_a^+\\to R\\to D_b^-\\to b\\)。当 \\(u<0\\)，通路改为 \\(b\\to D_b^+\\to R\\to D_a^-\\to a\\)。每次经过两管，电阻两端极性不变，每隔 \\(10\\,\\mathrm{ms}\\) 出现一个波峰。从 \\(a\\) 端流入桥的电流 \\(i_s\\) 却在负半周变负。纯电阻时 \\(i_s=u/R\\)，输入仍是正弦。若负载使 \\(i_d\\) 近似恒定，\\(i_s\\) 就近似为正负交替的方波。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "直流读数与电阻发热各看哪一个量",
+              "body": "**平均值**（mean value）保留带符号的面积，表示直流分量。**有效值**（root mean square, RMS）按同一电阻上的平均发热功率折算为等效直流值。记一周平均为\\[\\langle x\\rangle=\\frac1T\\int_0^T x(t)\\,\\mathrm dt.\\]于是 \\(V_d=\\langle v_d\\rangle\\)，\\(V_{\\rm rms}=\\sqrt{\\langle v_d^2\\rangle}\\)。单相桥折起负半波，两个半周面积相同，瞬时电压的平方保持不变，故\\[V_d=\\frac{U_m}{\\pi}\\int_0^\\pi\\sin\\theta\\,\\mathrm d\\theta\\]即\\[V_d=\\frac{2U_m}{\\pi},\\quad V_{\\rm rms}=\\frac{U_m}{\\sqrt2}.\\]把 \\(v_d\\) 写成平均值加零均值脉动，平方取平均后交叉项消失。脉动贡献的功率恰为 \\((V_{\\rm rms}^2-V_d^2)/R\\)。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "三相桥每六分之一周换一只管",
+              "body": "以对称正序电源的中性点为参考，**相电压**（phase voltage）指每相对中性点的电压，有效值记为 \\(V_{\\rm ph}\\)。三相正弦的相角依次为 \\(\\theta\\)、\\(\\theta-120^\\circ\\)、\\(\\theta+120^\\circ\\)，峰值均为 \\(\\sqrt2 V_{\\rm ph}\\)。**线电压**（line-to-line voltage）取两端之差。例如用正弦差化积得到\\[v_{ab}=\\sqrt6 V_{\\rm ph}\\sin(\\theta+30^\\circ).\\]故线电压有效值 \\(V_{LL}=\\sqrt3 V_{\\rm ph}\\)，峰值 \\(\\hat V_{LL}=\\sqrt2 V_{LL}\\)。桥只需端间电压，中性点只作计算参考。在 \\(30^\\circ<\\theta<90^\\circ\\) 内，\\(a\\) 最高、\\(b\\) 最低，图中绿色通路给出 \\(v_{ab}\\)。越过 \\(90^\\circ\\) 后，最低端变成 \\(c\\)。按最高端在前列出一周的组合为 \\(ab,ac,bc,ba,ca,cb\\)。每对占 \\(60^\\circ\\)，每只管连续导通两段。若直流电流恒为 \\(I_d\\)，每条相线依次载有 \\(+I_d\\)、零、\\(-I_d\\)、零，各持续 \\(120^\\circ,60^\\circ,120^\\circ,60^\\circ\\)，故线电流有效值为 \\(I_d\\sqrt{2/3}\\)。"
+            },
+            {
+              "number": "02.01.04",
+              "title": "用一个波峰求六脉波的平均值",
+              "body": "把局部弧度角 \\(x\\) 的原点移到每段线电压峰顶。每段都是 \\(\\hat V_{LL}\\cos x\\)，范围为 \\(|x|\\le\\pi/6\\)。一周共有六段，脉动频率为 \\(6f\\)。将一段面积除以段宽可得\\[V_d=\\frac{3\\hat V_{LL}}{\\pi}\\int_{-\\pi/6}^{\\pi/6}\\cos x\\,\\mathrm dx\\]即\\[V_d=\\frac{3\\sqrt2}{\\pi}V_{LL}.\\]同样对平方求平均，用 \\(\\cos^2x=(1+\\cos 2x)/2\\) 得到\\[V_{\\rm rms}^2=\\hat V_{LL}^2\\left(\\frac12+\\frac{3\\sqrt3}{4\\pi}\\right).\\]六个峰顶之间只降到峰值的 \\(\\sqrt3/2\\)，因此两种读数已经很接近。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中单相输入峰值为 \\(12\\,\\mathrm V\\)。接 \\(24\\,\\Omega\\) 电阻，求平均电流和发热功率。若直接用平均电流算功率，会少算多少？",
+              "solution": "平均电压为 \\(24/\\pi\\approx7.639\\,\\mathrm V\\)，平均电流为 \\(1/\\pi\\approx0.318\\,\\mathrm A\\)。有效电压为 \\(8.485\\,\\mathrm V\\)，所以 \\(P=72/24=3.00\\,\\mathrm W\\)。只计直流分量会得到 \\(24/\\pi^2\\approx2.43\\,\\mathrm W\\)，漏掉约 \\(0.57\\,\\mathrm W\\)。"
+            },
+            {
+              "prompt": "三相图中线电压峰值也是 \\(12\\,\\mathrm V\\)。反求相电压有效值，核对输出谷值、平均值与有效值。",
+              "solution": "先除以 \\(\\sqrt2\\) 得线电压有效值，再除以 \\(\\sqrt3\\)，得到 \\(V_{\\rm ph}=4.899\\,\\mathrm V\\)。谷值为 \\(12\\cos30^\\circ=10.392\\,\\mathrm V\\)。平均值为 \\(36/\\pi=11.459\\,\\mathrm V\\)，有效值约 \\(11.469\\,\\mathrm V\\)。二者均在谷值和峰值之间。"
+            }
+          ],
+          "example": "图中单相输入峰值为 \\(12\\,\\mathrm V\\)。接 \\(24\\,\\Omega\\) 电阻，求平均电流和发热功率。若直接用平均电流算功率，会少算多少？",
+          "mistake": "常说的三相桥系数 \\(1.35\\) 乘的是线电压有效值。把相电压有效值代入会少一个 \\(\\sqrt3\\) 因子。加上储能电容后，桥可能长时间截止，负载电压也不再逐点追随线电压。",
+          "diagram": "pe-rect-bridge"
+        },
+        {
+          "id": "power-electronics-rectification-controlled-rectification",
+          "title": "可控整流与相位控制",
+          "english": "Phase-controlled rectification",
+          "number": "02.02",
+          "definition": "看图中每次过零后的蓝色负段。把单相桥四只管都换成**晶闸管**（thyristor），旧的一对可能继续载流。**触发角**（firing angle）\\(\\alpha\\) 从二极管本会自然换流的时刻起算，量到下一对正向偏置器件收到门极脉冲的时刻。图取 \\(\\alpha=60^\\circ\\)，输入峰值仍为 \\(12\\,\\mathrm V\\)。",
+          "formula": "设单相全控桥无独立续流通路，电感足够大，\\(i_d\\) 始终为正。忽略交流侧电感及器件压降，换流瞬时完成。从 \\(\\alpha\\) 到 \\(\\pi+\\alpha\\) 第一对导通，桥端电压为 \\(u\\)，下一段桥端电压改为 \\(-u\\)。每段长 \\(\\pi\\)，所以\\[V_d=\\frac{U_m}{\\pi}\\int_\\alpha^{\\pi+\\alpha}\\sin\\theta\\,\\mathrm d\\theta\\]即\\[V_d=\\frac{2U_m}{\\pi}\\cos\\alpha.\\]积分用弧度。负段虽抵消平均面积，平方仍与输入相同。",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "谁决定停止导通的时刻",
+              "body": "在 \\(\\theta=\\alpha\\) 触发 \\(a\\) 端上管与 \\(b\\) 端下管，电流转入这一对。晶闸管锁定后撤掉门极脉冲仍能载流。在 \\(\\pi\\) 处电源反向，电感释放能量，使电流继续按原方向流动，故此时 \\(v_d<0\\)。到 \\(\\pi+\\alpha\\) 触发另一对，电流才从原管转走。这一转移称为**换相**（commutation）。换相后原管还需要足够的反向偏置时间来恢复阻断能力。图上电压可以跳变，电感电流却不能突变。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "从电感伏秒平衡检查连续假设",
+              "body": "设直流侧串联电阻 \\(R\\)、电感 \\(L\\) 和有符号电动势 \\(E\\)，沿正电流方向记压降。导通时\\[L\\frac{\\mathrm di_d}{\\mathrm dt}=v_d-Ri_d-E.\\]周期稳态中电感首尾电流相同，故 \\(V_d=RI_d+E\\)，其中 \\(I_d\\) 为平均电流。先核对算出的 \\(I_d\\) 是否为正，再由分段微分方程检查最小电流。**连续导通**（continuous conduction）要求最小值大于零。刚好在下次换相触零是临界情况。若在此前的熄灭角 \\(\\beta\\) 已降为零并保持一段时间，就进入**断续导通**（discontinuous conduction）。实际器件还受维持电流限制。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "同一触发角下，纯电阻为什么没有负段",
+              "body": "纯电阻无储能，电流在 \\(\\beta=\\pi\\) 归零，随后至 \\(\\pi+\\alpha\\) 桥关断，电阻电压也为零。积分只到 \\(\\pi\\)，得到\\[V_{d,R}=\\frac{U_m}{\\pi}(1+\\cos\\alpha).\\]对含电感和电动势的支路，应从触发时的初值解到电流为零，确定 \\(\\beta\\)。若断流期间仅剩串联电动势，端电压为 \\(E\\)，计算平均值时还要计入这一段。门极脉冲到来时若器件未正偏，也不能直接认定导通。"
+            },
+            {
+              "number": "02.02.04",
+              "title": "负的平均电压何时意味着回送功率",
+              "body": "在连续且电流近似恒为 \\(I_d>0\\) 时，直流侧吸收功率约为 \\(V_d I_d\\)。当 \\(\\alpha<90^\\circ\\) 时为整流，理想的 \\(90^\\circ\\) 对应零平均电压。超过 \\(90^\\circ\\) 后若直流侧有合适极性的能源维持正电流，交流侧能接收能量，就可进入**有源逆变**（line-commutated inversion）。纯无源电阻电感负载无法持续供能。实际电源电感会引起**换相重叠**（commutation overlap），若重叠角为 \\(\\mu\\)，留给原管的关断角约为 \\(\\pi-\\alpha-\\mu\\)，必须覆盖恢复时间并留裕量。因而不能把角度任意推到 \\(180^\\circ\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中第一对何时触发？连续电流与纯电阻两种情况下平均电压各是多少？",
+              "solution": "延时为 \\(T/6=3.33\\,\\mathrm{ms}\\)。连续时平均值为 \\(12/\\pi=3.820\\,\\mathrm V\\)。电阻负载删去了两个负段，平均值反而升至 \\(18/\\pi=5.730\\,\\mathrm V\\)。两者在零延迟时都回到二极管桥结果。"
+            },
+            {
+              "prompt": "保持 \\(12\\,\\mathrm V\\) 峰值，令 \\(\\alpha=120^\\circ\\)、\\(R=2\\,\\Omega\\)。要维持近似恒定的 \\(1\\,\\mathrm A\\)，直流电源的有符号压降是多少？",
+              "solution": "按连续模型 \\(V_d=-12/\\pi\\approx-3.82\\,\\mathrm V\\)，所以 \\(E=V_d-RI_d=-5.82\\,\\mathrm V\\)。直流源约供出 \\(5.82\\,\\mathrm W\\)，电阻耗去 \\(2\\,\\mathrm W\\)，理想桥向交流侧回送约 \\(3.82\\,\\mathrm W\\)。这是平均平衡条件，仍需校验电流谷值和关断裕量。"
+            }
+          ],
+          "example": "图中第一对何时触发？连续电流与纯电阻两种情况下平均电压各是多少？",
+          "mistake": "瞬时负电压只说明那一段可能回送能量。判断整周功率要看 \\(\\langle v_d i_d\\rangle\\)。若电流脉动明显，平均电压与平均电流的乘积也可能失准。",
+          "diagram": "pe-rect-delay"
+        },
+        {
+          "id": "power-electronics-rectification-capacitor-filter",
+          "title": "电容滤波、脉动电流及输入谐波",
+          "english": "Capacitor filtering and pulsed input current",
+          "number": "02.03",
+          "definition": "两次波峰之间，桥电流已经降到零，负载电压却只缓慢下降。**电容输入滤波**（capacitor-input filtering）把电容并在桥后负载两端，储存波峰附近送来的电荷。观察下图的窄脉冲，同样多的电荷要在更短的时间内补回。",
+          "formula": "回到单相二极管桥。令整流前的理想源为 \\(u\\)，串联电阻 \\(R_s>0\\)，桥后为 \\(C\\) 与 \\(R\\) 并联。记电容电压为 \\(v_C\\)，从桥流向并联支路的总电流为 \\(j\\)，流入电容正端的电流为 \\(i_C\\)。则\\[j=\\max\\left(0,\\frac{|u|-v_C}{R_s}\\right),\\]\\[i_C=j-\\frac{v_C}{R}=C\\frac{\\mathrm dv_C}{\\mathrm dt}.\\]图中 \\(U_m=12\\,\\mathrm V\\)，\\(R_s=1\\,\\Omega\\)，\\(R=100\\,\\Omega\\)，\\(C=1000\\,\\mathrm{\\mu F}\\)。桥理想，电源电感和电容内阻忽略。",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "桥导通与电容充电的分界不同",
+              "body": "当 \\(|u|\\le v_C\\)，桥不向负载送电。若从 \\(t_0\\) 起截止，经过时间 \\(\\tau\\) 后有\\[v_C(t_0+\\tau)=v_C(t_0)e^{-\\tau/(RC)}.\\]整流电压重新超过电容电压时，桥电流从零开始上升。只有 \\(j>v_C/R\\)，电容才净充电。因此电压谷值和峰值都发生在 \\(j=v_C/R\\) 的交点，分别对应上升沿和下降沿。图中第一脉冲约在 \\(3.52\\) 至 \\(5.85\\,\\mathrm{ms}\\) 出现，峰值约 \\(0.73\\,\\mathrm A\\)。把桥电流当作电容电流会漏掉负载分流。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "从每次放出的电荷估算压降",
+              "body": "**峰峰纹波**（peak-to-peak ripple）指稳态一周期内 \\(v_C\\) 的最大值减最小值。设负载平均电流为 \\(I_o\\)，两次补电的间隔为 \\(1/f_r\\)。单相全波时 \\(f_r=2f\\)，对称三相六脉波时通常为 \\(6f\\)。若每峰都补电，补电很短，且 \\(RC\\gg1/f_r\\)，可把放电电流视为常量。由 \\(\\Delta Q=C\\Delta V\\) 得\\[\\Delta V_{\\rm pp}\\approx\\frac{I_o}{C f_r}.\\]若下降沿近似直线，平均电压约为 \\(V_{\\max}-\\Delta V_{\\rm pp}/2\\)，其中 \\(V_{\\max}\\) 是电容实际达到的峰值。源阻抗和器件压降都会使它低于输入峰值。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "直流端更平，交流端为何反而更尖",
+              "body": "稳态电容一周净电荷为零，所以 \\(\\langle j\\rangle=I_o\\)。若各脉冲相同，每次脉冲的面积为 \\(I_o/f_r\\)。增大电容通常使电压保持得更高，在低源阻抗下，桥留给补电的时间更短，峰值和有效值可能上升。**谐波**（harmonic）是频率为基频整数倍的正弦分量。桥电流脉冲在交流侧每半周反号，理想对称稳态下直流和偶次分量相消，三次、五次等奇次分量却能很大。电源串联电阻的发热取决于输入电流有效值，电容内部的发热则与 \\(i_C\\) 的有效值有关。"
+            },
+            {
+              "number": "02.03.04",
+              "title": "先看时间尺度，再选近似",
+              "body": "图中 \\(RC=100\\,\\mathrm{ms}\\)，但充电的时间尺度约为 \\((R_s\\parallel R)C=0.990\\,\\mathrm{ms}\\)，这里 \\(\\parallel\\) 表示并联等效。章末程序以 \\(5\\,\\mathrm{\\mu s}\\) 为步长同时分辨两段。若把 \\(R_s\\) 直接设为零，电流式会失去意义。若电容起初未充电，首个脉冲还包括建立初始储能所需的电荷，不能用稳态纹波公式估算启动峰流。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中模拟得到平均电压 \\(11.160\\,\\mathrm V\\)。先用短时补电近似求纹波，再与图上 \\(10.723\\) 至 \\(11.591\\,\\mathrm V\\) 的范围比较。",
+              "solution": "平均负载电流为 \\(111.6\\,\\mathrm{mA}\\)，每次补电约 \\(1.116\\,\\mathrm{mC}\\)，近似纹波为 \\(1.116\\,\\mathrm V\\)。未舍入的模拟值相减约为 \\(0.867\\,\\mathrm V\\)。近似式把整个 \\(10\\,\\mathrm{ms}\\) 当作放电时间，而本例桥导通约 \\(2.32\\,\\mathrm{ms}\\)，其中大部分时间电容在充电。端点分别取整还会带来末位差异。"
+            },
+            {
+              "prompt": "另一个理想短时补电模型取 \\(I_o=60\\,\\mathrm{mA}\\)，\\(C=1500\\,\\mathrm{\\mu F}\\)。在相同频率下，单相全波和三相六脉波的估算纹波相差多少？",
+              "solution": "先算 \\(I_o/C=40\\,\\mathrm{V/s}\\)。单相时除以 \\(100\\,\\mathrm{Hz}\\) 得 \\(0.40\\,\\mathrm V\\)，三相时除以 \\(300\\,\\mathrm{Hz}\\) 得约 \\(0.133\\,\\mathrm V\\)。在固定负载电流且每峰都补电的条件下，补电间隔缩为三分之一，纹波也约为三分之一。"
+            }
+          ],
+          "example": "图中模拟得到平均电压 \\(11.160\\,\\mathrm V\\)。先用短时补电近似求纹波，再与图上 \\(10.723\\) 至 \\(11.591\\,\\mathrm V\\) 的范围比较。",
+          "mistake": "峰峰纹波、纹波有效值和电容电流有效值分别描述电压范围、交流电压的平方平均效应和电流热应力。只知道其中一个数，通常无法确定另外两个。",
+          "diagram": "pe-rect-charge"
+        },
+        {
+          "id": "power-electronics-rectification-power-factor-correction",
+          "title": "功率因数、谐波与 PFC 概念",
+          "english": "Power factor, harmonics and power factor correction",
+          "number": "02.04",
+          "definition": "把上一节的第二个脉冲向下翻，就得到交流输入电流。橙色虚线的峰几乎对准电压峰，蓝线却只在很短的时间内取电。**功率因数**（power factor, PF）衡量在给定电压和电流有效值下，有多少视在功率转化为净有功功率。",
+          "formula": "在单相输入端，令 \\(i_s\\) 流入变换器为正，\\(U,I\\) 分别是 \\(u,i_s\\) 的总有效值。**有功功率**（active power）为 \\(P=\\langle u i_s\\rangle\\)，单位为瓦。**视在功率**（apparent power）为 \\(S=UI\\)，单位为伏安。取 \\(S>0\\) 时的有符号定义\\[\\mathrm{PF}=\\frac{P}{S}.\\]本节取吸收功率为正。只有电压和电流都为单一同频正弦时，才可直接以相位差的余弦计算。",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "把位移和畸变分开量",
+              "body": "设电压为纯正弦，电流周期稳定且无直流分量。**基波**（fundamental component）与电源同频，设其有效值为 \\(I_1>0\\)，相对电压滞后 \\(\\varphi_1\\)。不同次数的正弦乘积一周平均为零，所以只有基波参与平均功率，\\(P=UI_1\\cos\\varphi_1\\)。**位移因数**（displacement factor）为 \\(\\cos\\varphi_1\\)，**畸变因数**（distortion factor）为 \\(I_1/I\\)。令 \\(I_h\\) 为第 \\(h\\) 次电流谐波有效值，以基波为分母定义**电流总谐波畸变率**（total harmonic distortion, THD）\\[\\mathrm{THD}_I=\\frac{\\sqrt{\\sum_{h=2}^\\infty I_h^2}}{I_1}.\\]各分量均方相加，故\\[\\mathrm{PF}=\\frac{I_1}{I}\\cos\\varphi_1\\]\\[=\\frac{\\cos\\varphi_1}{\\sqrt{1+\\mathrm{THD}_I^2}}.\\]百分数要先化为比值。若电压也畸变，同次电压与电流谐波也可能传输有功功率，应回到端口瞬时乘积求平均。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "同一输入功率可以对应很不同的电流",
+              "body": "图中电流基波超前约 \\(7.26^\\circ\\)，位移因数约 \\(0.992\\)。总电流有效值为 \\(0.2548\\,\\mathrm A\\)，基波只有 \\(0.1558\\,\\mathrm A\\)，畸变因数约 \\(0.611\\)。两因数相乘得到约 \\(0.606\\)。若从相同正弦源吸收同样的 \\(1.311\\,\\mathrm W\\)，理想同相正弦电流只需 \\(P/U\\approx0.1545\\,\\mathrm A\\)。同一串联电阻上的损耗比约为 \\((0.2548/0.1545)^2=2.72\\)。输入有功还包含串联电阻损耗，不能直接把负载功率代入。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "让电源看到近似电阻的电流规律",
+              "body": "**功率因数校正**（power factor correction, PFC）的目标是在满足输出需求时改善输入电流。无源方案可用串联电感展宽补电脉冲，效果随负载变化。常见有源方案在整流桥与大储能电容之间加入受控升压级。慢速电压外环根据储能电压偏差设定等效电导 \\(G\\)，快速电流内环使每个开关周期的平均电感电流跟踪 \\(G|u|\\)。经桥换向，输入近似为 \\(i_s=Gu\\)。取 \\(G=P/U^2\\) 即可令电流同相并随电压成比例。这里描述低频目标，实际仍有开关纹波、过零误差和损耗。"
+            },
+            {
+              "number": "02.04.04",
+              "title": "电流变成正弦后，储能仍有用",
+              "body": "若 \\(u=\\sqrt2 U\\sin\\theta\\) 且 \\(i_s=Gu\\)，瞬时输入功率为\\[p=P(1-\\cos 2\\theta).\\]电压过零时几乎没有输入功率，峰顶却达到平均值的两倍。若负载恒功率，储能元件仍要缓冲二倍频的能量差。外环若急于消除这部分周期性起伏，就会使 \\(G\\) 在一周内明显变化，重新引入输入电流畸变。功率因数描述输入端利用情况，效率则是输出有功与输入有功之比。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "电流基波恰与正弦电压同相，电流总谐波畸变率为 \\(75\\%\\)。若仅调整相位，功率因数最多能到多少？",
+              "solution": "位移因数已经为一。即使相位最优，功率因数也只有 \\(1/\\sqrt{1+0.75^2}=0.80\\)。继续改善必须降低谐波有效值相对基波的比例。"
+            },
+            {
+              "prompt": "回到第一节的单相桥，若直流电流恒为 \\(I_d\\)，输入就是与电压同号的方波。完全没有过零延迟，为何功率因数仍小于一？",
+              "solution": "输入有效电流为 \\(I_d\\)，有功功率为 \\(\\langle |u|\\rangle I_d\\)。除以 \\(UI_d\\) 得 \\(2\\sqrt2/\\pi\\approx0.900\\)。方波基波与电压同相，但高次分量仍占用有效电流。若改为纯电阻直连理想桥，输入电流正比于电压，功率因数才回到一。"
+            }
+          ],
+          "example": "电流基波恰与正弦电压同相，电流总谐波畸变率为 \\(75\\%\\)。若仅调整相位，功率因数最多能到多少？",
+          "mistake": "畸变率可以超过 \\(100\\%\\)，这表示高次谐波合成有效值超过基波有效值。若基波为零，按基波归一化的畸变率没有定义。若电流含直流分量，也不能把总均方减基波均方全部称作谐波。",
+          "diagram": "pe-rect-pf"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从同一周采样复算纹波、基波与输入功率",
+          "language": "python",
+          "intro": "将下列代码保存为 bridge.py，在该目录执行 python bridge.py。使用 Python 3.12 标准库。模型对应第 02.03、02.04 节，打印最后一个电源周期的统计量。",
+          "code": "from math import sin, cos, pi, sqrt, atan2, degrees\n\n# 低压正弦源、串联电阻、理想全桥，输出端为电阻并联电容。\nf, peak, rs, r, c = 50, 12, 1, 100, 1e-3\nn = 4000\ndt = 1 / (f * n)\nv = 0.0\nfor cycle in range(12):\n    rows = []\n    for k in range(n):\n        a = 2 * pi * k / n\n        u = peak * sin(a)\n        # 反偏时桥电流为零。交流侧电流每半周换向。\n        j = max(0.0, (abs(u) - v) / rs)\n        i = j if u >= 0 else -j\n        rows.append((a, u, v, i))\n        # 显式欧拉法，按流入电容的净电荷更新电压。\n        v += dt * (j - v / r) / c\n\n# 只分析最后一个完整周期，基波系数采用峰值约定。\nvc = [x[2] for x in rows]\np = sum(u * i for a, u, v, i in rows) / n\nirms = sqrt(sum(i*i for a, u, v, i in rows) / n)\nb = 2 * sum(i*sin(a) for a, u, v, i in rows) / n\nd = 2 * sum(i*cos(a) for a, u, v, i in rows) / n\ni1 = sqrt((b*b + d*d) / 2)\nthd = sqrt(max(0.0, (irms/i1)**2 - 1))\npf = p / (peak / sqrt(2) * irms)\nprint(f\"Vdc={sum(vc)/n:.3f} V, Vpp={max(vc)-min(vc):.3f} V\")\nprint(f\"P={p:.3f} W, Irms={irms:.4f} A, I1={i1:.4f} A\")\nprint(f\"phi={degrees(atan2(-d,b)):.2f} deg, THD={thd:.2%}, PF={pf:.4f}\")\n",
+          "explanation": [
+            "每周期均匀采样 4000 次，不重复末端点。每步先算桥电流，再用净电流推进电容电压。最后一个周期首尾电压应接近，才可把它视为稳态。固定步长只针对这里的参数。",
+            "将带符号的输入电流分别投影到正弦和余弦上。b、d 是峰值系数，合成幅度除以根号二得到基波有效值。按滞后为正的约定，负角度表示超前。",
+            "在半波反对称条件下，用总均方扣除基波均方来估计谐波。单独对瞬时输入功率求平均再除以视在功率，可与位移因数和畸变因数的乘积交叉核对。",
+            "把 n 改为 8000 再运行，观察末位变化。纹波取样和导通边界随步长略变。这个模型忽略寄生电感和开关动态，不能用于预测实物浪涌。"
+          ],
+          "output": "Vdc=11.160 V, Vpp=0.867 V\nP=1.311 W, Irms=0.2548 A, I1=0.1558 A\nphi=-7.26 deg, THD=129.47%, PF=0.6064"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -2781,6 +3257,46 @@ window.ATLAS_FOCUS = {
     "dcdc-ripple-sizing": {
       "caption": "升压输出相对初始内部电压的变化量。绿点标出端电压最低和最高值，右端竖线是下一次闭合时的电阻压降变化。",
       "body": "<path d=\"M54 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"54\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M146 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"146\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">4</text><path d=\"M261 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"257\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">9</text><path d=\"M284 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"284\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">10</text><path d=\"M54 37H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"42\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M54 73H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"78\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−12</text><path d=\"M54 109H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"114\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−24</text><path d=\"M54 145H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"150\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−36</text><text x=\"312\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">µs</text><text x=\"22\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">mV</text><text x=\"96\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">电容内部</text><text x=\"214\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">输出端</text><path d=\"M54 37L146 109Q215 46 284 37\" stroke=\"#2159ae\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 73L146 145V67Q215 22 284 31V73\" stroke=\"#007661\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"146\" cy=\"145\" r=\"4\" fill=\"#007661\"/><circle cx=\"261\" cy=\"29.5\" r=\"4\" fill=\"#007661\"/><text x=\"295\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">+2.5</text><path d=\"M267 26L277 19\" stroke=\"#007661\" stroke-width=\"1.5\" fill=\"none\" stroke-linejoin=\"round\"/>"
+    },
+    "random-vector-joint-table": {
+      "caption": "离散联合 PMF：行变量为 X，列变量为 Y。六格概率合计为 1；每格是联合概率。例如X=1 行、Y=2 列的 0.3 表示两条件同时发生。",
+      "body": "<text x=\"33\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">X∖Y</text><text x=\"111\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"190\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"269\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"33\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"33\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><rect x=\"76\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"111\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"155\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"190\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.2</text><rect x=\"234\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"269\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"76\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"111\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.2</text><rect x=\"155\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"190\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"234\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"269\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.3</text>"
+    },
+    "random-vector-triangle": {
+      "caption": "深色三角区域是 0<x<y<1，密度为 2。求 X 的边缘密度时固定 x（橙色竖线），沿 y 积分；求 Y 的边缘密度时固定 y（蓝色横线），沿 x 积分。图示切线仅帮助看积分区间，不代表点概率。",
+      "body": "<path d=\"M92 140L92 20H212Z\" fill=\"#dbeaf3\" stroke=\"#507d99\" stroke-width=\"1.7\"/><path d=\"M70 140H235M92 155V8\" stroke=\"#617c9a\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M140 92V20M92 56H176\" fill=\"none\" stroke=\"#e18c46\" stroke-width=\"3\"/><path d=\"M92 56H176\" fill=\"none\" stroke=\"#3576b6\" stroke-width=\"3\"/><path d=\"M212 140V20\" stroke=\"#a9bacc\" stroke-dasharray=\"3 4\" fill=\"none\"/><text x=\"77\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"77\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"212\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"235\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px\">x</text><text x=\"72\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">y</text><text x=\"205\" y=\"74\" text-anchor=\"middle\" style=\"font-size:18px\">y=x</text>"
+    },
+    "random-vector-conditional-slice": {
+      "caption": "固定 X=1/2 的条件分布：Y 仅在 1/2<y<1 上具有普通密度 2，矩形面积 2×(1−1/2)=1；竖线表示密度跳变，不表示点质量。虚线标出均值 3/4。",
+      "body": "<path d=\"M33 140H315M55 155V10\" fill=\"none\" stroke=\"#647f9b\" stroke-width=\"1.4\"/><path d=\"M155 140V34H270V140Z\" fill=\"#dfebe9\" stroke=\"#4d938a\" stroke-width=\"1.5\"/><path d=\"M33 140H155M155 34H270M270 140H315\" fill=\"none\" stroke=\"#328c7f\" stroke-width=\"2.8\"/><path d=\"M212.5 34V140\" fill=\"none\" stroke=\"#e18c46\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><path d=\"M55 34H155\" stroke=\"#a9bacc\" stroke-dasharray=\"3 4\" fill=\"none\"/><text x=\"39\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"77\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px\">f</text><text x=\"155\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">½</text><text x=\"213\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">¾</text><text x=\"270\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"306\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px\">y</text>"
+    },
+    "limit-convergence-relations": {
+      "caption": "几乎处处收敛与均方收敛都推出依概率收敛，进一步推出依分布收敛。图中箭头表示逻辑蕴含；一般不能反向推断，前两种收敛之间也无一般性蕴含。",
+      "body": "<g fill=\"#e1edf7\" stroke=\"#7195b4\"><rect x=\"7\" y=\"12\" width=\"151\" height=\"39\" rx=\"6\"/><rect x=\"172\" y=\"12\" width=\"151\" height=\"39\" rx=\"6\"/><rect x=\"90\" y=\"75\" width=\"150\" height=\"39\" rx=\"6\"/><rect x=\"90\" y=\"136\" width=\"150\" height=\"34\" rx=\"6\"/></g><g stroke=\"#537ca5\" stroke-width=\"1.8\" fill=\"none\"><path d=\"M82 51L152 75M248 51L178 75M165 114V136\"/><path d=\"M144 66L152 75L139 75M191 75H178L187 66M159 128L165 136L171 128\"/></g><text x=\"82\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">几乎处处收敛</text><text x=\"248\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">均方收敛</text><text x=\"165\" y=\"101\" text-anchor=\"middle\" style=\"font-size:18px\">依概率收敛</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">依分布收敛</text>"
+    },
+    "limit-lln-spread": {
+      "caption": "IID 样本的平均量标准差为 σ/√n；以 σ=1 的同一计量单位为例，n=25、100、400 时分别是 0.20、0.10、0.05，柱宽严格按数值比例绘制。",
+      "body": "<g fill=\"#4d8bb7\"><rect x=\"93\" y=\"17\" width=\"176\" height=\"30\" rx=\"4\"/><rect x=\"93\" y=\"68\" width=\"88\" height=\"30\" rx=\"4\"/><rect x=\"93\" y=\"119\" width=\"44\" height=\"30\" rx=\"4\"/></g><path d=\"M93 7V160\" stroke=\"#748ba6\" stroke-width=\"1.3\"/><text x=\"45\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px\">n=25</text><text x=\"45\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px\">n=100</text><text x=\"45\" y=\"140\" text-anchor=\"middle\" style=\"font-size:18px\">n=400</text><text x=\"295\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px\">0.20</text><text x=\"207\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px\">0.10</text><text x=\"165\" y=\"140\" text-anchor=\"middle\" style=\"font-size:18px\">0.05</text>"
+    },
+    "limit-clt-correction": {
+      "caption": "图示整数格的连续性校正：事件 K≥25 包含以 25、26 等为中心的整数格；用连续正态近似时阈值移至相邻整数的中点 24.5。格高仅为示意，不是概率质量或真实正态曲线。",
+      "body": "<g fill=\"#e0e6ec\" stroke=\"#90a5bb\"><rect x=\"40\" y=\"57\" width=\"60\" height=\"58\"/><rect x=\"100\" y=\"57\" width=\"60\" height=\"58\"/></g><g fill=\"#e6b778\" stroke=\"#b37c3a\"><rect x=\"160\" y=\"57\" width=\"60\" height=\"58\"/><rect x=\"220\" y=\"57\" width=\"60\" height=\"58\"/></g><path d=\"M25 115H315\" stroke=\"#69839d\" stroke-width=\"1.4\"/><path d=\"M160 35V136\" stroke=\"#b37c3a\" stroke-width=\"2.1\" stroke-dasharray=\"4 3\"/><path d=\"M164 43H299M290 36L299 43L290 50\" fill=\"none\" stroke=\"#b37c3a\" stroke-width=\"1.8\"/><text x=\"232\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">K≥25</text><text x=\"70\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">23</text><text x=\"130\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">24</text><text x=\"190\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">25</text><text x=\"250\" y=\"137\" text-anchor=\"middle\" style=\"font-size:18px\">26</text><text x=\"160\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px\">24.5</text>"
+    },
+    "pe-rect-bridge": {
+      "caption": "左图以圆点标出交流端，绿色标出 a 最高、b 最低时的通路。右图横轴同为时间（ms），两种桥的端间输入峰值均为 12 V，频率均为 50 Hz。下图纵轴从 10 V 起，便于看清六个波峰。",
+      "body": "<text x=\"72\" y=\"18\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">桥臂与负载</text><path d=\"M14 34H135V68M135 108V142H14\" stroke=\"#203b54\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M127 68H143V108H127Z\" stroke=\"#203b54\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"153\" y=\"94\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">R</text><path d=\"M14 34V88\" stroke=\"#00725b\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M5 68l9 -17 9 17Z\" stroke=\"#00725b\" stroke-width=\"1.5\" fill=\"#00725b\" stroke-linejoin=\"round\"/><path d=\"M4 50h20\" stroke=\"#00725b\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M14 88V142\" stroke=\"#203b54\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M5 125l9 -17 9 17Z\" stroke=\"#203b54\" stroke-width=\"1.5\" fill=\"#203b54\" stroke-linejoin=\"round\"/><path d=\"M4 107h20\" stroke=\"#203b54\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"14\" cy=\"88\" r=\"3\" fill=\"#203b54\"/><text x=\"26\" y=\"94\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">a</text><path d=\"M51 34V88\" stroke=\"#203b54\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M42 68l9 -17 9 17Z\" stroke=\"#203b54\" stroke-width=\"1.5\" fill=\"#203b54\" stroke-linejoin=\"round\"/><path d=\"M41 50h20\" stroke=\"#203b54\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M51 88V142\" stroke=\"#00725b\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M42 125l9 -17 9 17Z\" stroke=\"#00725b\" stroke-width=\"1.5\" fill=\"#00725b\" stroke-linejoin=\"round\"/><path d=\"M41 107h20\" stroke=\"#00725b\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"51\" cy=\"88\" r=\"3\" fill=\"#203b54\"/><text x=\"63\" y=\"94\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">b</text><path d=\"M88 34V88\" stroke=\"#203b54\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M79 68l9 -17 9 17Z\" stroke=\"#203b54\" stroke-width=\"1.5\" fill=\"#203b54\" stroke-linejoin=\"round\"/><path d=\"M78 50h20\" stroke=\"#203b54\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M88 88V142\" stroke=\"#203b54\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M79 125l9 -17 9 17Z\" stroke=\"#203b54\" stroke-width=\"1.5\" fill=\"#203b54\" stroke-linejoin=\"round\"/><path d=\"M78 107h20\" stroke=\"#203b54\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"88\" cy=\"88\" r=\"3\" fill=\"#203b54\"/><text x=\"100\" y=\"94\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">c</text><path d=\"M14 34H135V68M135 108V142H51\" stroke=\"#00725b\" stroke-width=\"2.3\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M129 51l6 9 6 -9\" stroke=\"#00725b\" stroke-width=\"2.4\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"149\" y=\"41\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">+</text><text x=\"149\" y=\"148\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">−</text><text x=\"72\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">单相去掉 c 臂</text><text x=\"255\" y=\"20\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#2057a2\">单相 / V</text><text x=\"190\" y=\"36\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">12</text><path d=\"M196 30L322 30\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"190\" y=\"75\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M196 69L322 69\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M196,69 196.88,67.3 197.75,65.6 198.62,63.91 199.5,62.23 200.38,60.56 201.25,58.91 202.12,57.27 203,55.66 203.88,54.08 204.75,52.52 205.62,50.99 206.5,49.5 207.38,48.05 208.25,46.63 209.12,45.26 210,43.93 210.88,42.65 211.75,41.42 212.62,40.25 213.5,39.12 214.38,38.06 215.25,37.05 216.12,36.11 217,35.23 217.88,34.41 218.75,33.65 219.62,32.97 220.5,32.35 221.38,31.81 222.25,31.33 223.12,30.92 224,30.59 224.88,30.33 225.75,30.15 226.62,30.04 227.5,30 228.38,30.04 229.25,30.15 230.12,30.33 231,30.59 231.88,30.92 232.75,31.33 233.62,31.81 234.5,32.35 235.38,32.97 236.25,33.65 237.12,34.41 238,35.23 238.88,36.11 239.75,37.05 240.62,38.06 241.5,39.12 242.38,40.25 243.25,41.42 244.12,42.65 245,43.93 245.88,45.26 246.75,46.63 247.62,48.05 248.5,49.5 249.38,50.99 250.25,52.52 251.12,54.08 252,55.66 252.88,57.27 253.75,58.91 254.62,60.56 255.5,62.23 256.38,63.91 257.25,65.6 258.12,67.3 259,69 259.88,67.3 260.75,65.6 261.62,63.91 262.5,62.23 263.38,60.56 264.25,58.91 265.12,57.27 266,55.66 266.88,54.08 267.75,52.52 268.62,50.99 269.5,49.5 270.38,48.05 271.25,46.63 272.12,45.26 273,43.93 273.88,42.65 274.75,41.42 275.62,40.25 276.5,39.12 277.38,38.06 278.25,37.05 279.12,36.11 280,35.23 280.88,34.41 281.75,33.65 282.62,32.97 283.5,32.35 284.38,31.81 285.25,31.33 286.12,30.92 287,30.59 287.88,30.33 288.75,30.15 289.62,30.04 290.5,30 291.38,30.04 292.25,30.15 293.12,30.33 294,30.59 294.88,30.92 295.75,31.33 296.62,31.81 297.5,32.35 298.38,32.97 299.25,33.65 300.12,34.41 301,35.23 301.88,36.11 302.75,37.05 303.62,38.06 304.5,39.12 305.38,40.25 306.25,41.42 307.12,42.65 308,43.93 308.88,45.26 309.75,46.63 310.62,48.05 311.5,49.5 312.38,50.99 313.25,52.52 314.12,54.08 315,55.66 315.88,57.27 316.75,58.91 317.62,60.56 318.5,62.23 319.38,63.91 320.25,65.6 321.12,67.3 322,69\" stroke=\"#2057a2\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"255\" y=\"95\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#2057a2\">三相 / V</text><text x=\"190\" y=\"111\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">12</text><path d=\"M196 105L322 105\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"190\" y=\"150\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">10</text><path d=\"M196 144L322 144\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M196,105 196.88,105.22 197.75,105.89 198.62,107 199.5,108.55 200.38,110.55 201.25,112.97 202.12,115.83 203,119.11 203.88,122.81 204.75,126.92 205.62,131.44 206.5,136.35 207.38,131.44 208.25,126.92 209.12,122.81 210,119.11 210.88,115.83 211.75,112.97 212.62,110.55 213.5,108.55 214.38,107 215.25,105.89 216.12,105.22 217,105 217.88,105.22 218.75,105.89 219.62,107 220.5,108.55 221.38,110.55 222.25,112.97 223.12,115.83 224,119.11 224.88,122.81 225.75,126.92 226.62,131.44 227.5,136.35 228.38,131.44 229.25,126.92 230.12,122.81 231,119.11 231.88,115.83 232.75,112.97 233.62,110.55 234.5,108.55 235.38,107 236.25,105.89 237.12,105.22 238,105 238.88,105.22 239.75,105.89 240.62,107 241.5,108.55 242.38,110.55 243.25,112.97 244.12,115.83 245,119.11 245.88,122.81 246.75,126.92 247.62,131.44 248.5,136.35 249.38,131.44 250.25,126.92 251.12,122.81 252,119.11 252.88,115.83 253.75,112.97 254.62,110.55 255.5,108.55 256.38,107 257.25,105.89 258.12,105.22 259,105 259.88,105.22 260.75,105.89 261.62,107 262.5,108.55 263.38,110.55 264.25,112.97 265.12,115.83 266,119.11 266.88,122.81 267.75,126.92 268.62,131.44 269.5,136.35 270.38,131.44 271.25,126.92 272.12,122.81 273,119.11 273.88,115.83 274.75,112.97 275.62,110.55 276.5,108.55 277.38,107 278.25,105.89 279.12,105.22 280,105 280.88,105.22 281.75,105.89 282.62,107 283.5,108.55 284.38,110.55 285.25,112.97 286.12,115.83 287,119.11 287.88,122.81 288.75,126.92 289.62,131.44 290.5,136.35 291.38,131.44 292.25,126.92 293.12,122.81 294,119.11 294.88,115.83 295.75,112.97 296.62,110.55 297.5,108.55 298.38,107 299.25,105.89 300.12,105.22 301,105 301.88,105.22 302.75,105.89 303.62,107 304.5,108.55 305.38,110.55 306.25,112.97 307.12,115.83 308,119.11 308.88,122.81 309.75,126.92 310.62,131.44 311.5,136.35 312.38,131.44 313.25,126.92 314.12,122.81 315,119.11 315.88,115.83 316.75,112.97 317.62,110.55 318.5,108.55 319.38,107 320.25,105.89 321.12,105.22 322,105\" stroke=\"#2057a2\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"196\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><text x=\"259\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">10</text><text x=\"314\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">20</text>"
+    },
+    "pe-rect-delay": {
+      "caption": "横轴为电角度。绿虚线标出两次触发。蓝线为电流连续时的桥端电压。换成纯电阻时，把蓝线的负段换成橙色零电压段，正段保持原样。",
+      "body": "<text x=\"78\" y=\"19\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#2057a2\">连续时电压 / V</text><text x=\"239\" y=\"19\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#af441d\">断流时电压 / V</text><text x=\"36\" y=\"44\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">12</text><path d=\"M42 39L318 39\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"36\" y=\"97\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M42 92L318 92\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"36\" y=\"150\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">−12</text><path d=\"M42 145L318 145\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"42.0\" y=\"168\" text-anchor=\"start\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0°</text><text x=\"88.0\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">60°</text><path d=\"M88.0 28V149\" stroke=\"#00725b\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 3\"/><text x=\"180.0\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">180°</text><text x=\"226.0\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">240°</text><path d=\"M226.0 28V149\" stroke=\"#00725b\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 3\"/><text x=\"306\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">360°</text><path d=\"M42,92 43.53,93.85 45.07,95.7 46.6,97.54 48.13,99.38 49.67,101.2 51.2,103.02 52.73,104.82 54.27,106.61 55.8,108.38 57.33,110.13 58.87,111.85 60.4,113.56 61.93,115.23 63.47,116.88 65,118.5 66.53,120.09 68.07,121.64 69.6,123.15 71.13,124.63 72.67,126.07 74.2,127.46 75.73,128.82 77.27,130.13 78.8,131.39 80.33,132.6 81.87,133.76 83.4,134.88 84.93,135.94 86.47,136.95 88,137.9 88,46.1 89.53,45.2 91.07,44.36 92.6,43.58 94.13,42.86 95.67,42.2 97.2,41.59 98.73,41.05 100.27,40.57 101.8,40.16 103.33,39.81 104.87,39.52 106.4,39.29 107.93,39.13 109.47,39.03 111,39 112.53,39.03 114.07,39.13 115.6,39.29 117.13,39.52 118.67,39.81 120.2,40.16 121.73,40.57 123.27,41.05 124.8,41.59 126.33,42.2 127.87,42.86 129.4,43.58 130.93,44.36 132.47,45.2 134,46.1 135.53,47.05 137.07,48.06 138.6,49.12 140.13,50.24 141.67,51.4 143.2,52.61 144.73,53.87 146.27,55.18 147.8,56.54 149.33,57.93 150.87,59.37 152.4,60.85 153.93,62.36 155.47,63.91 157,65.5 158.53,67.12 160.07,68.77 161.6,70.44 163.13,72.15 164.67,73.87 166.2,75.62 167.73,77.39 169.27,79.18 170.8,80.98 172.33,82.8 173.87,84.62 175.4,86.46 176.93,88.3 178.47,90.15 180,92 181.53,93.85 183.07,95.7 184.6,97.54 186.13,99.38 187.67,101.2 189.2,103.02 190.73,104.82 192.27,106.61 193.8,108.38 195.33,110.13 196.87,111.85 198.4,113.56 199.93,115.23 201.47,116.88 203,118.5 204.53,120.09 206.07,121.64 207.6,123.15 209.13,124.63 210.67,126.07 212.2,127.46 213.73,128.82 215.27,130.13 216.8,131.39 218.33,132.6 219.87,133.76 221.4,134.88 222.93,135.94 224.47,136.95 226,137.9 226,46.1 227.53,45.2 229.07,44.36 230.6,43.58 232.13,42.86 233.67,42.2 235.2,41.59 236.73,41.05 238.27,40.57 239.8,40.16 241.33,39.81 242.87,39.52 244.4,39.29 245.93,39.13 247.47,39.03 249,39 250.53,39.03 252.07,39.13 253.6,39.29 255.13,39.52 256.67,39.81 258.2,40.16 259.73,40.57 261.27,41.05 262.8,41.59 264.33,42.2 265.87,42.86 267.4,43.58 268.93,44.36 270.47,45.2 272,46.1 273.53,47.05 275.07,48.06 276.6,49.12 278.13,50.24 279.67,51.4 281.2,52.61 282.73,53.87 284.27,55.18 285.8,56.54 287.33,57.93 288.87,59.37 290.4,60.85 291.93,62.36 293.47,63.91 295,65.5 296.53,67.12 298.07,68.77 299.6,70.44 301.13,72.15 302.67,73.87 304.2,75.62 305.73,77.39 307.27,79.18 308.8,80.98 310.33,82.8 311.87,84.62 313.4,86.46 314.93,88.3 316.47,90.15 318,92\" stroke=\"#2057a2\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M42 92h46\" stroke=\"#af441d\" stroke-width=\"3\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"6 3\"/><path d=\"M180 92h46\" stroke=\"#af441d\" stroke-width=\"3\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"6 3\"/>"
+    },
+    "pe-rect-charge": {
+      "caption": "横轴为时间（ms）。上图放大电压纹波，下图是桥送入电容与电阻并联支路的总电流。峰后仍有一小段桥电流，此时电容可能已开始放电。两图取自章末模拟的最后一个周期。",
+      "body": "<text x=\"175\" y=\"17\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#2057a2\">电容电压 / V</text><text x=\"42\" y=\"31\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">11.6</text><path d=\"M47 26L319 26\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"42\" y=\"76\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">10.7</text><path d=\"M47 71L319 71\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"175\" y=\"94\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#00725b\">桥输出电流 / A</text><text x=\"42\" y=\"110\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0.8</text><path d=\"M47 105L319 105\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"42\" y=\"151\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M47 146L319 146\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"47\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M47 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"115\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">5</text><path d=\"M115 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"183\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">10</text><path d=\"M183 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"251\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">15</text><path d=\"M251 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"313\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">20</text><path d=\"M319 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M47,50.44 47.68,50.72 48.36,50.99 49.04,51.27 49.72,51.55 50.4,51.83 51.08,52.1 51.76,52.38 52.44,52.66 53.12,52.93 53.8,53.21 54.48,53.49 55.16,53.76 55.84,54.04 56.52,54.31 57.2,54.59 57.88,54.87 58.56,55.14 59.24,55.42 59.92,55.69 60.6,55.97 61.28,56.24 61.96,56.52 62.64,56.79 63.32,57.07 64,57.34 64.68,57.61 65.36,57.89 66.04,58.16 66.72,58.44 67.4,58.71 68.08,58.98 68.76,59.26 69.44,59.53 70.12,59.8 70.8,60.08 71.48,60.35 72.16,60.62 72.84,60.89 73.52,61.17 74.2,61.44 74.88,61.71 75.56,61.98 76.24,62.26 76.92,62.53 77.6,62.8 78.28,63.07 78.96,63.34 79.64,63.61 80.32,63.88 81,64.16 81.68,64.43 82.36,64.7 83.04,64.97 83.72,65.24 84.4,65.51 85.08,65.78 85.76,66.05 86.44,66.32 87.12,66.59 87.8,66.86 88.48,67.13 89.16,67.4 89.84,67.67 90.52,67.94 91.2,68.2 91.88,68.47 92.56,68.74 93.24,69.01 93.92,69.28 94.6,69.55 95.28,69.78 95.96,69.83 96.64,69.67 97.32,69.34 98,68.83 98.68,68.18 99.36,67.38 100.04,66.47 100.72,65.44 101.4,64.31 102.08,63.1 102.76,61.81 103.44,60.45 104.12,59.04 104.8,57.59 105.48,56.1 106.16,54.58 106.84,53.04 107.52,51.5 108.2,49.94 108.88,48.4 109.56,46.86 110.24,45.34 110.92,43.85 111.6,42.39 112.28,40.96 112.96,39.57 113.64,38.23 114.32,36.94 115,35.71 115.68,34.54 116.36,33.43 117.04,32.39 117.72,31.42 118.4,30.53 119.08,29.72 119.76,29 120.44,28.36 121.12,27.8 121.8,27.34 122.48,26.98 123.16,26.71 123.84,26.54 124.52,26.47 125.2,26.51 125.88,26.65 126.56,26.9 127.24,27.19 127.92,27.48 128.6,27.76 129.28,28.05 129.96,28.34 130.64,28.63 131.32,28.92 132,29.21 132.68,29.5 133.36,29.79 134.04,30.07 134.72,30.36 135.4,30.65 136.08,30.94 136.76,31.22 137.44,31.51 138.12,31.8 138.8,32.09 139.48,32.37 140.16,32.66 140.84,32.95 141.52,33.23 142.2,33.52 142.88,33.8 143.56,34.09 144.24,34.38 144.92,34.66 145.6,34.95 146.28,35.23 146.96,35.52 147.64,35.8 148.32,36.09 149,36.37 149.68,36.66 150.36,36.94 151.04,37.23 151.72,37.51 152.4,37.8 153.08,38.08 153.76,38.36 154.44,38.65 155.12,38.93 155.8,39.21 156.48,39.5 157.16,39.78 157.84,40.06 158.52,40.35 159.2,40.63 159.88,40.91 160.56,41.2 161.24,41.48 161.92,41.76 162.6,42.04 163.28,42.32 163.96,42.61 164.64,42.89 165.32,43.17 166,43.45 166.68,43.73 167.36,44.01 168.04,44.29 168.72,44.57 169.4,44.85 170.08,45.14 170.76,45.42 171.44,45.7 172.12,45.98 172.8,46.26 173.48,46.54 174.16,46.82 174.84,47.09 175.52,47.37 176.2,47.65 176.88,47.93 177.56,48.21 178.24,48.49 178.92,48.77 179.6,49.05 180.28,49.33 180.96,49.6 181.64,49.88 182.32,50.16 183,50.44 183.68,50.72 184.36,50.99 185.04,51.27 185.72,51.55 186.4,51.83 187.08,52.1 187.76,52.38 188.44,52.66 189.12,52.93 189.8,53.21 190.48,53.49 191.16,53.76 191.84,54.04 192.52,54.31 193.2,54.59 193.88,54.87 194.56,55.14 195.24,55.42 195.92,55.69 196.6,55.97 197.28,56.24 197.96,56.52 198.64,56.79 199.32,57.07 200,57.34 200.68,57.61 201.36,57.89 202.04,58.16 202.72,58.44 203.4,58.71 204.08,58.98 204.76,59.26 205.44,59.53 206.12,59.8 206.8,60.08 207.48,60.35 208.16,60.62 208.84,60.89 209.52,61.17 210.2,61.44 210.88,61.71 211.56,61.98 212.24,62.26 212.92,62.53 213.6,62.8 214.28,63.07 214.96,63.34 215.64,63.61 216.32,63.88 217,64.16 217.68,64.43 218.36,64.7 219.04,64.97 219.72,65.24 220.4,65.51 221.08,65.78 221.76,66.05 222.44,66.32 223.12,66.59 223.8,66.86 224.48,67.13 225.16,67.4 225.84,67.67 226.52,67.94 227.2,68.2 227.88,68.47 228.56,68.74 229.24,69.01 229.92,69.28 230.6,69.55 231.28,69.78 231.96,69.83 232.64,69.67 233.32,69.34 234,68.83 234.68,68.18 235.36,67.38 236.04,66.47 236.72,65.44 237.4,64.31 238.08,63.1 238.76,61.81 239.44,60.45 240.12,59.04 240.8,57.59 241.48,56.1 242.16,54.58 242.84,53.04 243.52,51.5 244.2,49.94 244.88,48.4 245.56,46.86 246.24,45.34 246.92,43.85 247.6,42.39 248.28,40.96 248.96,39.57 249.64,38.23 250.32,36.94 251,35.71 251.68,34.54 252.36,33.43 253.04,32.39 253.72,31.42 254.4,30.53 255.08,29.72 255.76,29 256.44,28.36 257.12,27.8 257.8,27.34 258.48,26.98 259.16,26.71 259.84,26.54 260.52,26.47 261.2,26.51 261.88,26.65 262.56,26.9 263.24,27.19 263.92,27.48 264.6,27.76 265.28,28.05 265.96,28.34 266.64,28.63 267.32,28.92 268,29.21 268.68,29.5 269.36,29.79 270.04,30.07 270.72,30.36 271.4,30.65 272.08,30.94 272.76,31.22 273.44,31.51 274.12,31.8 274.8,32.09 275.48,32.37 276.16,32.66 276.84,32.95 277.52,33.23 278.2,33.52 278.88,33.8 279.56,34.09 280.24,34.38 280.92,34.66 281.6,34.95 282.28,35.23 282.96,35.52 283.64,35.8 284.32,36.09 285,36.37 285.68,36.66 286.36,36.94 287.04,37.23 287.72,37.51 288.4,37.8 289.08,38.08 289.76,38.36 290.44,38.65 291.12,38.93 291.8,39.21 292.48,39.5 293.16,39.78 293.84,40.06 294.52,40.35 295.2,40.63 295.88,40.91 296.56,41.2 297.24,41.48 297.92,41.76 298.6,42.04 299.28,42.32 299.96,42.61 300.64,42.89 301.32,43.17 302,43.45 302.68,43.73 303.36,44.01 304.04,44.29 304.72,44.57 305.4,44.85 306.08,45.14 306.76,45.42 307.44,45.7 308.12,45.98 308.8,46.26 309.48,46.54 310.16,46.82 310.84,47.09 311.52,47.37 312.2,47.65 312.88,47.93 313.56,48.21 314.24,48.49 314.92,48.77 315.6,49.05 316.28,49.33 316.96,49.6 317.64,49.88 318.32,50.16 319,50.44\" stroke=\"#2057a2\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M47,146 47.68,146 48.36,146 49.04,146 49.72,146 50.4,146 51.08,146 51.76,146 52.44,146 53.12,146 53.8,146 54.48,146 55.16,146 55.84,146 56.52,146 57.2,146 57.88,146 58.56,146 59.24,146 59.92,146 60.6,146 61.28,146 61.96,146 62.64,146 63.32,146 64,146 64.68,146 65.36,146 66.04,146 66.72,146 67.4,146 68.08,146 68.76,146 69.44,146 70.12,146 70.8,146 71.48,146 72.16,146 72.84,146 73.52,146 74.2,146 74.88,146 75.56,146 76.24,146 76.92,146 77.6,146 78.28,146 78.96,146 79.64,146 80.32,146 81,146 81.68,146 82.36,146 83.04,146 83.72,146 84.4,146 85.08,146 85.76,146 86.44,146 87.12,146 87.8,146 88.48,146 89.16,146 89.84,146 90.52,146 91.2,146 91.88,146 92.56,146 93.24,146 93.92,146 94.6,146 95.28,143.34 95.96,139.11 96.64,135.22 97.32,131.66 98,128.41 98.68,125.46 99.36,122.78 100.04,120.38 100.72,118.23 101.4,116.33 102.08,114.66 102.76,113.22 103.44,111.98 104.12,110.95 104.8,110.11 105.48,109.46 106.16,108.98 106.84,108.67 107.52,108.53 108.2,108.53 108.88,108.68 109.56,108.97 110.24,109.39 110.92,109.93 111.6,110.6 112.28,111.38 112.96,112.27 113.64,113.27 114.32,114.36 115,115.55 115.68,116.83 116.36,118.19 117.04,119.63 117.72,121.15 118.4,122.75 119.08,124.41 119.76,126.14 120.44,127.93 121.12,129.79 121.8,131.69 122.48,133.65 123.16,135.67 123.84,137.72 124.52,139.83 125.2,141.97 125.88,144.16 126.56,146 127.24,146 127.92,146 128.6,146 129.28,146 129.96,146 130.64,146 131.32,146 132,146 132.68,146 133.36,146 134.04,146 134.72,146 135.4,146 136.08,146 136.76,146 137.44,146 138.12,146 138.8,146 139.48,146 140.16,146 140.84,146 141.52,146 142.2,146 142.88,146 143.56,146 144.24,146 144.92,146 145.6,146 146.28,146 146.96,146 147.64,146 148.32,146 149,146 149.68,146 150.36,146 151.04,146 151.72,146 152.4,146 153.08,146 153.76,146 154.44,146 155.12,146 155.8,146 156.48,146 157.16,146 157.84,146 158.52,146 159.2,146 159.88,146 160.56,146 161.24,146 161.92,146 162.6,146 163.28,146 163.96,146 164.64,146 165.32,146 166,146 166.68,146 167.36,146 168.04,146 168.72,146 169.4,146 170.08,146 170.76,146 171.44,146 172.12,146 172.8,146 173.48,146 174.16,146 174.84,146 175.52,146 176.2,146 176.88,146 177.56,146 178.24,146 178.92,146 179.6,146 180.28,146 180.96,146 181.64,146 182.32,146 183,146 183.68,146 184.36,146 185.04,146 185.72,146 186.4,146 187.08,146 187.76,146 188.44,146 189.12,146 189.8,146 190.48,146 191.16,146 191.84,146 192.52,146 193.2,146 193.88,146 194.56,146 195.24,146 195.92,146 196.6,146 197.28,146 197.96,146 198.64,146 199.32,146 200,146 200.68,146 201.36,146 202.04,146 202.72,146 203.4,146 204.08,146 204.76,146 205.44,146 206.12,146 206.8,146 207.48,146 208.16,146 208.84,146 209.52,146 210.2,146 210.88,146 211.56,146 212.24,146 212.92,146 213.6,146 214.28,146 214.96,146 215.64,146 216.32,146 217,146 217.68,146 218.36,146 219.04,146 219.72,146 220.4,146 221.08,146 221.76,146 222.44,146 223.12,146 223.8,146 224.48,146 225.16,146 225.84,146 226.52,146 227.2,146 227.88,146 228.56,146 229.24,146 229.92,146 230.6,146 231.28,143.34 231.96,139.11 232.64,135.22 233.32,131.66 234,128.41 234.68,125.46 235.36,122.78 236.04,120.38 236.72,118.23 237.4,116.33 238.08,114.66 238.76,113.22 239.44,111.98 240.12,110.95 240.8,110.11 241.48,109.46 242.16,108.98 242.84,108.67 243.52,108.53 244.2,108.53 244.88,108.68 245.56,108.97 246.24,109.39 246.92,109.93 247.6,110.6 248.28,111.38 248.96,112.27 249.64,113.27 250.32,114.36 251,115.55 251.68,116.83 252.36,118.19 253.04,119.63 253.72,121.15 254.4,122.75 255.08,124.41 255.76,126.14 256.44,127.93 257.12,129.79 257.8,131.69 258.48,133.65 259.16,135.67 259.84,137.72 260.52,139.83 261.2,141.97 261.88,144.16 262.56,146 263.24,146 263.92,146 264.6,146 265.28,146 265.96,146 266.64,146 267.32,146 268,146 268.68,146 269.36,146 270.04,146 270.72,146 271.4,146 272.08,146 272.76,146 273.44,146 274.12,146 274.8,146 275.48,146 276.16,146 276.84,146 277.52,146 278.2,146 278.88,146 279.56,146 280.24,146 280.92,146 281.6,146 282.28,146 282.96,146 283.64,146 284.32,146 285,146 285.68,146 286.36,146 287.04,146 287.72,146 288.4,146 289.08,146 289.76,146 290.44,146 291.12,146 291.8,146 292.48,146 293.16,146 293.84,146 294.52,146 295.2,146 295.88,146 296.56,146 297.24,146 297.92,146 298.6,146 299.28,146 299.96,146 300.64,146 301.32,146 302,146 302.68,146 303.36,146 304.04,146 304.72,146 305.4,146 306.08,146 306.76,146 307.44,146 308.12,146 308.8,146 309.48,146 310.16,146 310.84,146 311.52,146 312.2,146 312.88,146 313.56,146 314.24,146 314.92,146 315.6,146 316.28,146 316.96,146 317.64,146 318.32,146 319,146\" stroke=\"#00725b\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/>"
+    },
+    "pe-rect-pf": {
+      "caption": "横轴为时间（ms）。蓝线为上一图桥电流在交流侧的带符号波形，橙虚线为它的基波。电源电压在 5 ms 达到正峰，电流基波的峰略早。",
+      "body": "<text x=\"95\" y=\"18\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#2057a2\">输入电流 / A</text><text x=\"249\" y=\"18\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#af441d\">基波 / A</text><text x=\"42\" y=\"39\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0.8</text><path d=\"M47 34L319 34\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"42\" y=\"151\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">−0.8</text><path d=\"M47 146L319 146\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"40\" y=\"96\" text-anchor=\"end\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M47 90L319 90\" stroke=\"#9aafc4\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"47\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">0</text><path d=\"M47 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"115\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">5</text><path d=\"M115 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"183\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">10</text><path d=\"M183 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"251\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">15</text><path d=\"M251 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"313\" y=\"168\" text-anchor=\"middle\" style=\"font:18.1px Arial,sans-serif;fill:#203b54\">20</text><path d=\"M319 146v5\" stroke=\"#203b54\" stroke-width=\"1.1\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M47,90 47.68,90 48.36,90 49.04,90 49.72,90 50.4,90 51.08,90 51.76,90 52.44,90 53.12,90 53.8,90 54.48,90 55.16,90 55.84,90 56.52,90 57.2,90 57.88,90 58.56,90 59.24,90 59.92,90 60.6,90 61.28,90 61.96,90 62.64,90 63.32,90 64,90 64.68,90 65.36,90 66.04,90 66.72,90 67.4,90 68.08,90 68.76,90 69.44,90 70.12,90 70.8,90 71.48,90 72.16,90 72.84,90 73.52,90 74.2,90 74.88,90 75.56,90 76.24,90 76.92,90 77.6,90 78.28,90 78.96,90 79.64,90 80.32,90 81,90 81.68,90 82.36,90 83.04,90 83.72,90 84.4,90 85.08,90 85.76,90 86.44,90 87.12,90 87.8,90 88.48,90 89.16,90 89.84,90 90.52,90 91.2,90 91.88,90 92.56,90 93.24,90 93.92,90 94.6,90 95.28,86.36 95.96,80.59 96.64,75.28 97.32,70.42 98,65.98 98.68,61.94 99.36,58.29 100.04,55.01 100.72,52.07 101.4,49.48 102.08,47.2 102.76,45.22 103.44,43.54 104.12,42.13 104.8,40.98 105.48,40.09 106.16,39.44 106.84,39.02 107.52,38.82 108.2,38.82 108.88,39.02 109.56,39.42 110.24,39.99 110.92,40.74 111.6,41.65 112.28,42.72 112.96,43.93 113.64,45.29 114.32,46.78 115,48.41 115.68,50.15 116.36,52.01 117.04,53.99 117.72,56.06 118.4,58.24 119.08,60.51 119.76,62.88 120.44,65.32 121.12,67.85 121.8,70.46 122.48,73.14 123.16,75.88 123.84,78.7 124.52,81.57 125.2,84.5 125.88,87.48 126.56,90 127.24,90 127.92,90 128.6,90 129.28,90 129.96,90 130.64,90 131.32,90 132,90 132.68,90 133.36,90 134.04,90 134.72,90 135.4,90 136.08,90 136.76,90 137.44,90 138.12,90 138.8,90 139.48,90 140.16,90 140.84,90 141.52,90 142.2,90 142.88,90 143.56,90 144.24,90 144.92,90 145.6,90 146.28,90 146.96,90 147.64,90 148.32,90 149,90 149.68,90 150.36,90 151.04,90 151.72,90 152.4,90 153.08,90 153.76,90 154.44,90 155.12,90 155.8,90 156.48,90 157.16,90 157.84,90 158.52,90 159.2,90 159.88,90 160.56,90 161.24,90 161.92,90 162.6,90 163.28,90 163.96,90 164.64,90 165.32,90 166,90 166.68,90 167.36,90 168.04,90 168.72,90 169.4,90 170.08,90 170.76,90 171.44,90 172.12,90 172.8,90 173.48,90 174.16,90 174.84,90 175.52,90 176.2,90 176.88,90 177.56,90 178.24,90 178.92,90 179.6,90 180.28,90 180.96,90 181.64,90 182.32,90 183,90 183.68,90 184.36,90 185.04,90 185.72,90 186.4,90 187.08,90 187.76,90 188.44,90 189.12,90 189.8,90 190.48,90 191.16,90 191.84,90 192.52,90 193.2,90 193.88,90 194.56,90 195.24,90 195.92,90 196.6,90 197.28,90 197.96,90 198.64,90 199.32,90 200,90 200.68,90 201.36,90 202.04,90 202.72,90 203.4,90 204.08,90 204.76,90 205.44,90 206.12,90 206.8,90 207.48,90 208.16,90 208.84,90 209.52,90 210.2,90 210.88,90 211.56,90 212.24,90 212.92,90 213.6,90 214.28,90 214.96,90 215.64,90 216.32,90 217,90 217.68,90 218.36,90 219.04,90 219.72,90 220.4,90 221.08,90 221.76,90 222.44,90 223.12,90 223.8,90 224.48,90 225.16,90 225.84,90 226.52,90 227.2,90 227.88,90 228.56,90 229.24,90 229.92,90 230.6,90 231.28,93.64 231.96,99.41 232.64,104.72 233.32,109.58 234,114.02 234.68,118.06 235.36,121.71 236.04,124.99 236.72,127.93 237.4,130.52 238.08,132.8 238.76,134.78 239.44,136.46 240.12,137.87 240.8,139.02 241.48,139.91 242.16,140.56 242.84,140.98 243.52,141.18 244.2,141.18 244.88,140.98 245.56,140.58 246.24,140.01 246.92,139.26 247.6,138.35 248.28,137.28 248.96,136.07 249.64,134.71 250.32,133.22 251,131.59 251.68,129.85 252.36,127.99 253.04,126.01 253.72,123.94 254.4,121.76 255.08,119.49 255.76,117.12 256.44,114.68 257.12,112.15 257.8,109.54 258.48,106.86 259.16,104.12 259.84,101.3 260.52,98.43 261.2,95.5 261.88,92.52 262.56,90 263.24,90 263.92,90 264.6,90 265.28,90 265.96,90 266.64,90 267.32,90 268,90 268.68,90 269.36,90 270.04,90 270.72,90 271.4,90 272.08,90 272.76,90 273.44,90 274.12,90 274.8,90 275.48,90 276.16,90 276.84,90 277.52,90 278.2,90 278.88,90 279.56,90 280.24,90 280.92,90 281.6,90 282.28,90 282.96,90 283.64,90 284.32,90 285,90 285.68,90 286.36,90 287.04,90 287.72,90 288.4,90 289.08,90 289.76,90 290.44,90 291.12,90 291.8,90 292.48,90 293.16,90 293.84,90 294.52,90 295.2,90 295.88,90 296.56,90 297.24,90 297.92,90 298.6,90 299.28,90 299.96,90 300.64,90 301.32,90 302,90 302.68,90 303.36,90 304.04,90 304.72,90 305.4,90 306.08,90 306.76,90 307.44,90 308.12,90 308.8,90 309.48,90 310.16,90 310.84,90 311.52,90 312.2,90 312.88,90 313.56,90 314.24,90 314.92,90 315.6,90 316.28,90 316.96,90 317.64,90 318.32,90 319,90\" stroke=\"#2057a2\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M47,88.05 48.36,87.57 49.72,87.1 51.08,86.62 52.44,86.15 53.8,85.68 55.16,85.22 56.52,84.76 57.88,84.31 59.24,83.86 60.6,83.42 61.96,82.99 63.32,82.56 64.68,82.14 66.04,81.72 67.4,81.32 68.76,80.92 70.12,80.54 71.48,80.16 72.84,79.79 74.2,79.43 75.56,79.09 76.92,78.75 78.28,78.42 79.64,78.11 81,77.81 82.36,77.52 83.72,77.24 85.08,76.97 86.44,76.72 87.8,76.48 89.16,76.25 90.52,76.04 91.88,75.84 93.24,75.66 94.6,75.49 95.96,75.33 97.32,75.19 98.68,75.06 100.04,74.95 101.4,74.85 102.76,74.77 104.12,74.7 105.48,74.65 106.84,74.61 108.2,74.59 109.56,74.58 110.92,74.59 112.28,74.61 113.64,74.65 115,74.7 116.36,74.77 117.72,74.86 119.08,74.96 120.44,75.07 121.8,75.2 123.16,75.34 124.52,75.5 125.88,75.67 127.24,75.86 128.6,76.06 129.96,76.27 131.32,76.5 132.68,76.74 134.04,76.99 135.4,77.26 136.76,77.54 138.12,77.83 139.48,78.13 140.84,78.44 142.2,78.77 143.56,79.11 144.92,79.46 146.28,79.82 147.64,80.18 149,80.56 150.36,80.95 151.72,81.35 153.08,81.75 154.44,82.16 155.8,82.59 157.16,83.01 158.52,83.45 159.88,83.89 161.24,84.34 162.6,84.79 163.96,85.25 165.32,85.71 166.68,86.18 168.04,86.65 169.4,87.13 170.76,87.6 172.12,88.08 173.48,88.56 174.84,89.05 176.2,89.53 177.56,90.02 178.92,90.5 180.28,90.98 181.64,91.47 183,91.95 184.36,92.43 185.72,92.9 187.08,93.38 188.44,93.85 189.8,94.32 191.16,94.78 192.52,95.24 193.88,95.69 195.24,96.14 196.6,96.58 197.96,97.01 199.32,97.44 200.68,97.86 202.04,98.28 203.4,98.68 204.76,99.08 206.12,99.46 207.48,99.84 208.84,100.21 210.2,100.57 211.56,100.91 212.92,101.25 214.28,101.58 215.64,101.89 217,102.19 218.36,102.48 219.72,102.76 221.08,103.03 222.44,103.28 223.8,103.52 225.16,103.75 226.52,103.96 227.88,104.16 229.24,104.34 230.6,104.51 231.96,104.67 233.32,104.81 234.68,104.94 236.04,105.05 237.4,105.15 238.76,105.23 240.12,105.3 241.48,105.35 242.84,105.39 244.2,105.41 245.56,105.42 246.92,105.41 248.28,105.39 249.64,105.35 251,105.3 252.36,105.23 253.72,105.14 255.08,105.04 256.44,104.93 257.8,104.8 259.16,104.66 260.52,104.5 261.88,104.33 263.24,104.14 264.6,103.94 265.96,103.73 267.32,103.5 268.68,103.26 270.04,103.01 271.4,102.74 272.76,102.46 274.12,102.17 275.48,101.87 276.84,101.56 278.2,101.23 279.56,100.89 280.92,100.54 282.28,100.18 283.64,99.82 285,99.44 286.36,99.05 287.72,98.65 289.08,98.25 290.44,97.84 291.8,97.41 293.16,96.99 294.52,96.55 295.88,96.11 297.24,95.66 298.6,95.21 299.96,94.75 301.32,94.29 302.68,93.82 304.04,93.35 305.4,92.87 306.76,92.4 308.12,91.92 309.48,91.44 310.84,90.95 312.2,90.47 313.56,89.98 314.92,89.5 316.28,89.02 317.64,88.53 319,88.05\" stroke=\"#af441d\" stroke-width=\"2.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"5 3\"/>"
     }
   }
 };
