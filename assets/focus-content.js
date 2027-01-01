@@ -3689,6 +3689,164 @@ window.ATLAS_FOCUS = {
           "output": "------++++------  D=0.25  mean=-6.0 V\n----++++++++----  D=0.50  mean=+0.0 V\n--++++++++++++--  D=0.75  mean=+6.0 V"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "linear-algebra-matrix-ops",
+      "chapterTitle": "矩阵、线性映射与线性方程",
+      "intro": "矩阵既是线性变换的表达，也是求解线性方程的计算工具。本章从行列操作、消元与秩判断走向行列式的几何意义，为向量空间及后续矩阵分解建立基础。",
+      "lessons": [
+        {
+          "id": "linear-algebra-matrix-ops-transpose",
+          "title": "转置与共轭转置",
+          "english": "Transpose and conjugate transpose",
+          "number": "01.02",
+          "definition": "矩阵 \\(A\\in\\mathbb C^{m\\times n}\\) 的**转置**（Transpose）将行列互换，得到 \\(n\\times m\\) 矩阵 \\(A^{\\mathsf T}\\)。若在互换行列的同时对每个元素做复共轭，则得到**共轭转置**（Conjugate transpose，也称 Hermitian transpose 或 Adjoint），本讲义记为 \\(A^{\\mathsf H}\\)。实矩阵的两种操作相同。",
+          "formula": "\\[(A^{\\mathsf T})_{ij}=A_{ji}\\]\\[(A^{\\mathsf H})_{ij}=\\overline{A_{ji}}\\]\\[(AB)^{\\mathsf H}=B^{\\mathsf H}A^{\\mathsf H}.\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "行列交换和乘积反序",
+              "body": "图示一个两行三列的实矩阵转置后成为三行两列：原第一行成为第一列，原第二行成为第二列。连续做两次转置或共轭转置都会返回原矩阵。乘积转置必须反序：\\((AB)^{\\mathsf T}=B^{\\mathsf T}A^{\\mathsf T}\\)，共轭转置同样如此；可由乘积元素求和式验证。若 \\(A\\) 为 \\(m\\times n\\)、\\(B\\) 为 \\(n\\times p\\)，则 \\(B^{\\mathsf H}A^{\\mathsf H}\\) 的形状为 \\(p\\times m\\)，与左侧一致。复标量 \\(\\alpha\\) 在共轭转置下也需共轭：\\((\\alpha A)^{\\mathsf H}=\\overline\\alpha A^{\\mathsf H}\\)。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "复向量的内积与能量",
+              "body": "对复列向量，使用 \\(x^{\\mathsf H}y\\) 表达标准复内积（约定对第一个向量共轭线性）。自内积 \\(x^{\\mathsf H}x=\\sum_i|x_i|^2\\) 非负且是实数，这才对应范数平方。同一个向量只做普通转置时，\\(x^{\\mathsf T}x\\) 则可能为复数。例如 \\(x=(1+\\mathrm j,2\\mathrm j)^{\\mathsf T}\\)，\\(\\mathrm j^2=-1\\)，其共轭内积为 \\(2+4=6\\)，而普通转置积为 \\(-4+2\\mathrm j\\)，不能作为能量。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "对称矩阵与 Hermitian 矩阵",
+              "body": "方阵满足 \\(A=A^{\\mathsf T}\\) 时称为对称矩阵（Symmetric matrix）；复方阵满足 \\(A=A^{\\mathsf H}\\) 时称为**厄米矩阵**（Hermitian matrix）。厄米矩阵在主对角线上只能有实数，非对角元素关于主对角线互为共轭。对任意复矩阵 A，\\(A^{\\mathsf H}A\\) 是厄米矩阵，并在标准内积下半正定，因为 \\[x^{\\mathsf H}A^{\\mathsf H}Ax=\\|Ax\\|_2^2\\geq0.\\] 但若 A 有非零零空间向量，该矩阵就未必正定或可逆。"
+            }
+          ],
+          "example": "给定 \\(A=\\begin{bmatrix}1+\\mathrm j&2\\\\-\\mathrm j&3\\end{bmatrix}\\)，求普通转置与共轭转置。",
+          "examples": [
+            {
+              "prompt": "给定 \\(A=\\begin{bmatrix}1+\\mathrm j&2\\\\-\\mathrm j&3\\end{bmatrix}\\)，求普通转置与共轭转置。",
+              "solution": "只交换行列，有 \\[A^{\\mathsf T}=\\begin{bmatrix}1+\\mathrm j&-\\mathrm j\\\\2&3\\end{bmatrix}.\\] 再对矩阵元素取共轭，得到 \\[A^{\\mathsf H}=\\begin{bmatrix}1-\\mathrm j&\\mathrm j\\\\2&3\\end{bmatrix}.\\]"
+            },
+            {
+              "prompt": "矩阵 \\(B=\\begin{bmatrix}2&1+\\mathrm j\\\\1-\\mathrm j&3\\end{bmatrix}\\) 是否为厄米矩阵？是否为普通对称矩阵？",
+              "solution": "对角为实数且非对角对应元素互为共轭，因此 \\(B^{\\mathsf H}=B\\)；但 \\(1+\\mathrm j\\ne1-\\mathrm j\\)，普通转置不等于 B，故并非普通对称。"
+            }
+          ],
+          "mistake": "复数计算尤其要区分普通转置和共轭转置；乘积取转置时顺序反转。",
+          "diagram": "matrix-transpose-grid"
+        },
+        {
+          "id": "linear-algebra-matrix-ops-elimination",
+          "title": "消元与逆矩阵",
+          "english": "Gaussian elimination and inverse matrices",
+          "number": "01.03",
+          "definition": "**高斯消元法**（Gaussian elimination）通过初等行变换，将线性方程组化为更容易求解的阶梯形。对 \\(Ax=b\\)，应将常数列 b 同时写入增广矩阵 \\([A\\mid b]\\) 并同步变换；每一步都等价于对整条方程做可逆的线性组合，因此保持解集。",
+          "formula": "\\[R_i\\leftrightarrow R_j,\\qquad R_i\\leftarrow cR_i\\ (c\\ne0)\\]\\[R_i\\leftarrow R_i+cR_j\\quad(i\\ne j)\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "主元、前向消元与回代",
+              "body": "从左至右找可用的非零元素作为**主元**（Pivot）。选定主元后，用该行消去同一列下方元素，再转向右下子矩阵，得到行阶梯形（Row echelon form）：非零行在零行之上，后一个主元的位置比前一个更靠右。若当前候选元素为零而下方有非零候选，应交换行；若该列在剩余行全为零，则跳到下一列，而不是除以零。对可解的三角形系统，从最后一个主元方程开始回代（Back substitution）。若出现系数全零而常数非零的行，则系统无解，若缺少某些变量列主元则需要讨论自由变量，见下一节。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "消元后单位阵揭示逆矩阵",
+              "body": "方阵 A 的**逆矩阵**（Inverse matrix）是满足 \\(A^{-1}A=AA^{-1}=I\\) 的方阵。把单位矩阵拼在右侧组成 \\([A\\mid I]\\)，逐行消元并把主元归一为 1、同时清除上方元素（Gauss–Jordan elimination）。若左侧化为 I，则右侧就是 \\(A^{-1}\\)：行变换的乘积记为 E，满足 \\(EA=I\\)，右侧是 \\(EI=E\\)，方阵左逆也为右逆。若无法把左侧化为 I，则 A 不可逆。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "实际求解不总是先求逆",
+              "body": "显式逆矩阵只是表示线性映射可逆的一种方式。求解一次 \\(Ax=b\\) 时，通常直接做带主元策略的消元（例如部分主元选取），再回代，避免先求出整个逆矩阵。浮点下非常小的主元可能放大舍入误差；零主元与小主元并不能简单视为同一件事。有关矩阵分解、误差放大与数值稳定性的进一步分析见线性代数和数值分析相关章节。"
+            }
+          ],
+          "example": "用行消元解方程组 \\(2y+z=3\\)、\\(x-y=-1\\)、\\(2x+y+z=3\\)。",
+          "examples": [
+            {
+              "prompt": "用行消元解方程组 \\(2y+z=3\\)、\\(x-y=-1\\)、\\(2x+y+z=3\\)。",
+              "solution": "增广矩阵为 \\[\\left[\\begin{array}{ccc|c}0&2&1&3\\\\1&-1&0&-1\\\\2&1&1&3\\end{array}\\right].\\] 先交换第一、二行，再用 \\(R_3\\leftarrow R_3-2R_1\\)，得 \\[\\left[\\begin{array}{ccc|c}1&-1&0&-1\\\\0&2&1&3\\\\0&3&1&5\\end{array}\\right].\\] 最后 \\(R_3\\leftarrow R_3-\\tfrac32R_2\\)，末行变为 \\((0,0,-1/2\\mid1/2)\\)，故 \\(z=-1\\)，由第二行得 \\(y=2\\)，第一行得 \\(x=1\\)。代回原第三式得到 \\(2+2-1=3\\)。"
+            },
+            {
+              "prompt": "用增广矩阵求 \\(A=\\begin{bmatrix}0&2\\\\1&3\\end{bmatrix}\\) 的逆。",
+              "solution": "从 \\([A\\mid I]\\) 出发，交换两行得到 \\[\\left[\\begin{array}{cc|cc}1&3&0&1\\\\0&2&1&0\\end{array}\\right].\\] 第二行除以 2，再从第一行减去第二行的 3 倍，左侧为 I，右侧即 \\[A^{-1}=\\begin{bmatrix}-3/2&1\\\\1/2&0\\end{bmatrix}.\\] 直接乘积可以验证 \\(AA^{-1}=I\\)。"
+            }
+          ],
+          "mistake": "进行行变换时不能忘记常数列；当前主元候选为零不代表矩阵必然奇异。"
+        },
+        {
+          "id": "linear-algebra-matrix-ops-rank",
+          "title": "秩与方程组相容性",
+          "english": "Rank and consistency of linear systems",
+          "number": "01.04",
+          "definition": "矩阵 A 的**秩**（Rank）是其列向量中最大线性无关组的大小，也等于行向量中最大线性无关组的大小。通过可逆行变换化为阶梯形后，非零主元的个数给出精确算术下的秩。秩表明线性映射保留了多少独立方向。",
+          "formula": "\\[r=\\operatorname{rank}(A)\\leq\\min(m,n)\\]\\[Ax=b\\ \\text{相容}\\Longleftrightarrow\\]\\[\\operatorname{rank}(A)=\\operatorname{rank}([A\\mid b]).\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "从主元位置识别有效约束",
+              "body": "初等行变换不会改变矩阵的秩。若矩阵化为阶梯形有 r 个主元，则这 r 个非零行线性无关，且其余为零行，因此行秩为 r；行秩与列秩相等。当需要选取一组列方向时，应在原矩阵中取对应主元列，而不是任意把消元后的列当作原映射的列。秩不是非零元素总数，也不是非零行总数（除非已经化为阶梯形）。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "相容性与未知数个数",
+              "body": "**相容**（Consistent）指方程至少有一组解。若增广矩阵中出现一行形如 \\([0\\ \\cdots\\ 0\\mid c]\\)（\\(c\\ne0\\)），表示 \\(0=c\\)，系统不相容，且增广矩阵较 A 多一个主元。否则相容。若相容且 \\(r=n\\)（未知数数目），没有自由变量，解唯一；若相容且 \\(r<n\\)，有 \\(n-r\\) 个可自由选取的标量参数，故在实数或复数范围内有无穷多解。只根据矩阵行列多少无法直接确定相容性。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "方阵可逆条件与欠定、超定",
+              "body": "对 \\(n\\times n\\) 方阵，满秩与可逆等价，也等价于对每个右端 b 都恰有一组解。对于欠定系统（Underdetermined system，\\(m<n\\)），若相容则必有自由变量。对于超定系统（Overdetermined system，\\(m>n\\)），若满列秩且方程相容，仍可有唯一解；若不相容则不存在精确解，后续可考虑最小二乘而非伪造满足全部方程的结果。实际浮点计算常通过容差与矩阵分解估计有效数值秩，不宜仅以机器算出的精确零与否判断。"
+            }
+          ],
+          "example": "方程组 \\(x+2y-z=3\\)、\\(2x+4y-2z=6\\)。求秩与通解；若第二式右端改为 7 呢？",
+          "examples": [
+            {
+              "prompt": "方程组 \\(x+2y-z=3\\)、\\(2x+4y-2z=6\\)。求秩与通解；若第二式右端改为 7 呢？",
+              "solution": "第二行减去第一行的两倍。原右端 6 时得到零行，\\(\\operatorname{rank}(A)=\\operatorname{rank}([A\\mid b])=1\\)，故相容，有两个自由变量。令 \\(y=s,z=t\\)，则 \\(x=3-2s+t\\)。若第二式右端为 7，则消去后出现 \\(0=1\\)，增广秩为 2，故无解。"
+            },
+            {
+              "prompt": "超定系统 \\(x=2,y=1,x+y=3\\) 是否有唯一解？若第三式改成 \\(x+y=4\\) 呢？",
+              "solution": "前两方程决定唯一候选 \\((2,1)\\)，第一种候选满足第三式，系数满列秩为 2 且相容；第二种违反第三式，增广矩阵秩为 3，不存在精确解。"
+            }
+          ],
+          "mistake": "满列秩只能保证若有解则唯一；它不保证超定方程必相容。"
+        },
+        {
+          "id": "linear-algebra-matrix-ops-determinant",
+          "title": "行列式及几何意义",
+          "english": "Determinant and geometric meaning",
+          "number": "01.05",
+          "definition": "**行列式**（Determinant）是方阵对应的一个标量，常记为 \\(\\det A\\)。它由规范化的交替多线性规则决定：单位矩阵的行列式为 1，对各行分别线性，交换两行使符号反转。对实方阵，在标准正交坐标下，它表示线性映射对有向面积或体积的缩放因子。",
+          "formula": "\\[\\det\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}=ad-bc\\]\\[\\det(AB)=\\det A\\cdot\\det B\\]\\[A\\ \\text{可逆}\\Longleftrightarrow\\det A\\ne0.\\]",
+          "sections": [
+            {
+              "number": "01.05.01",
+              "title": "消元中的行列式变化规则",
+              "body": "交换两行令行列式乘 −1；某一行乘非零常数 c 令行列式乘 c；把一行的倍数加到另一行保持行列式不变。通过这三条规则可将矩阵化为上三角，其行列式是主对角元素的乘积。将所有行交换和行倍乘的因子累计为非零数 \\(k\\)，若得到上三角矩阵 U，则 \\(\\det A=\\det U/k\\)；如果仅交换了 s 次且没有行倍乘，则原行列式为上三角对角线乘积的 \\((-1)^s\\) 倍。对低阶矩阵也可使用按行或按列展开的余子式公式，但大阶矩阵的计算通常用消元。"
+            },
+            {
+              "number": "01.05.02",
+              "title": "列向量张成的有向面积",
+              "body": "二维实线性映射 A 作用于标准单位正方形，会将两个单位基向量变为矩阵的两列 \\(a_1,a_2\\)，图形成为由两列张成的平行四边形。其普通面积为 \\(|\\det A|\\)，有向面积为 \\(\\det A\\)：正值表示保持方向，负值表示翻转方向，零表示压缩为线段或点。三维对应平行六面体的有向体积，高维对应体积因子。图中 \\(a_1=(2,1)^{\\mathsf T},a_2=(1,2)^{\\mathsf T}\\)，行列式为 3，因此目标图的面积是单位正方形的三倍。交换列会翻转方向但仍保持普通面积。"
+            },
+            {
+              "number": "01.05.03",
+              "title": "可逆性、尺度与病态判断",
+              "body": "方阵的行列式非零表示满秩，所以线性映射可逆；行列式为零说明至少一个独立方向被压缩而无法反求全部输入。对于矩形矩阵没有通常意义的方阵行列式。复方阵也有代数行列式和非零可逆判据，但其行列式可能为复数，不能直接把它当作实空间的有向面积。还应注意：行列式数值很小不一定表示矩阵病态，例如 \\(A=\\epsilon I\\) 对所有方向等比例缩放，在精确算术下只要 \\(\\epsilon\\ne0\\) 就可逆，且相对条件数为 1；行列式大小与单位和尺度有关。病态分析应考虑奇异值或条件数。"
+            }
+          ],
+          "example": "矩阵 \\(A=\\begin{bmatrix}0&2&1\\\\1&-1&0\\\\2&1&1\\end{bmatrix}\\)（01.03 算例）用消元求行列式。",
+          "examples": [
+            {
+              "prompt": "矩阵 \\(A=\\begin{bmatrix}0&2&1\\\\1&-1&0\\\\2&1&1\\end{bmatrix}\\)（01.03 算例）用消元求行列式。",
+              "solution": "先交换前两行（符号反转），再以第一行消第三行、第二行消第三行，最终上三角主对角为 \\(1,2,-1/2\\)。不曾做行倍乘，故化简后行列式为 \\(1\\cdot2\\cdot(-1/2)=-1\\)，原行列式为 +1。"
+            },
+            {
+              "prompt": "图示线性映射 A 两列为 (2,1) 与 (1,2)，求有向面积缩放；若交换两列，普通面积怎样变化？",
+              "solution": "\\(\\det A=2\\cdot2-1\\cdot1=3\\)，普通面积为 3、有向面积因子 +3。交换两列则行列式翻转为 −3，仍有普通面积 3，但方向反转。"
+            }
+          ],
+          "mistake": "几何面积或体积取行列式的绝对值；行列式数值小不能脱离矩阵尺度就判定病态。",
+          "diagram": "matrix-det-area"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -3947,6 +4105,14 @@ window.ATLAS_FOCUS = {
     "inv05-regen": {
       "caption": "蓝线为电容独自吸收 6 W 时的母线电压。约 43.3 ms 后达到上限。橙色区域内的曲线表示没有分流时的外推结果。",
       "body": "<rect x=\"51\" y=\"22\" width=\"250\" height=\"30\" rx=\"3\" fill=\"#f9ead7\"/><path d=\"M51 22V136H305M46 94H301\" fill=\"none\" stroke=\"#8194a8\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M51 52H301M267.667 52V136\" fill=\"none\" stroke=\"#a34e05\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M51 136.0L56 133.904L61 131.817L66 129.739L71 127.669L76 125.607L81 123.554L86 121.508L91 119.471L96 117.442L101 115.42L106 113.406L111 111.4L116 109.402L121 107.411L126 105.427L131 103.451L136 101.482L141 99.52L146 97.565L151 95.618L156 93.677L161 91.743L166 89.816L171 87.896L176 85.982L181 84.075L186 82.174L191 80.28L196 78.392L201 76.511L206 74.636L211 72.767L216 70.904L221 69.047L226 67.196L231 65.352L236 63.513L241 61.68L246 59.852L251 58.031L256 56.215L261 54.405L266 52.6L271 50.801L276 49.008L281 47.219L286 45.437L291 43.659L296 41.887L301 40.12\" fill=\"none\" stroke=\"#195ca2\" stroke-width=\"3.3\" stroke-linejoin=\"round\"/><circle cx=\"51\" cy=\"136.0\" r=\"4\" fill=\"#195ca2\"/><circle cx=\"267.667\" cy=\"52.0\" r=\"4\" fill=\"#a34e05\"/><circle cx=\"301\" cy=\"40.12\" r=\"4\" fill=\"#195ca2\"/><text x=\"26\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">V</text><text x=\"26\" y=\"60\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">14</text><text x=\"26\" y=\"102\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">13</text><text x=\"26\" y=\"144\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">12</text><text x=\"51\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">0</text><text x=\"148\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">时间 / ms</text><text x=\"258\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">43.3</text><text x=\"312\" y=\"161\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#213d57\">50</text><text x=\"285\" y=\"20\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#195ca2\">14.28</text><text x=\"125\" y=\"43\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a34e05\">上限 14 V</text>"
+    },
+    "matrix-transpose-grid": {
+      "caption": "实矩阵转置何时改变维数：原 2×3 矩阵的行用颜色区分，转置成 3×2 后相同颜色组成列；元素值不改变。复共轭转置还需要对元素取共轭。",
+      "body": "<text x=\"75\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px\">A</text><text x=\"252\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px\">Aᵀ</text><rect x=\"17\" y=\"53\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"35\" y=\"78\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><rect x=\"57\" y=\"53\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"75\" y=\"78\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><rect x=\"97\" y=\"53\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"115\" y=\"78\" text-anchor=\"middle\" style=\"font-size:18px\">3</text><rect x=\"17\" y=\"93\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"35\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px\">4</text><rect x=\"57\" y=\"93\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"75\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px\">5</text><rect x=\"97\" y=\"93\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"115\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px\">6</text><rect x=\"215\" y=\"37\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"233\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><rect x=\"255\" y=\"37\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"273\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px\">4</text><rect x=\"215\" y=\"77\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"233\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><rect x=\"255\" y=\"77\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"273\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px\">5</text><rect x=\"215\" y=\"117\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#edcc9c\" stroke=\"#90a5bb\"/><text x=\"233\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">3</text><rect x=\"255\" y=\"117\" width=\"36\" height=\"36\" rx=\"4\" fill=\"#c3dce8\" stroke=\"#90a5bb\"/><text x=\"273\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">6</text><path d=\"M151 93H202M191 86L202 93L191 100\" fill=\"none\" stroke=\"#547ba2\" stroke-width=\"2\"/><text x=\"177\" y=\"78\" text-anchor=\"middle\" style=\"font-size:18px\">T</text>"
+    },
+    "matrix-det-area": {
+      "caption": "同一坐标比例下，单位正方形经 A 映射成为平行四边形。蓝色与橙色边分别是矩阵的第一、第二列；两边合成的顶点为 (3,3)。图示面积比为 3，交换两列只反转方向。",
+      "body": "<g stroke=\"#718aa5\" stroke-width=\"1.2\" fill=\"none\"><path d=\"M15 143H126M31 156V35\"/><path d=\"M159 143H318M175 156V18\"/></g><rect x=\"31\" y=\"108\" width=\"35\" height=\"35\" fill=\"#dbeaf3\" stroke=\"#7899b8\" stroke-width=\"1.3\"/><path d=\"M31 143H66M31 143V108\" stroke=\"#3a80b0\" stroke-width=\"2.6\"/><path d=\"M31 143V108\" stroke=\"#dd9851\" stroke-width=\"2.6\"/><path d=\"M175 143L245 108L280 38L210 73Z\" fill=\"#dbeaf3\" stroke=\"#7899b8\" stroke-width=\"1.3\"/><path d=\"M175 143L245 108\" stroke=\"#3a80b0\" stroke-width=\"2.6\"/><path d=\"M175 143L210 73\" stroke=\"#dd9851\" stroke-width=\"2.6\"/><path d=\"M234 107L245 108L239 117\" stroke=\"#3a80b0\" stroke-width=\"2\" fill=\"none\"/><path d=\"M199 79L210 73L211 85\" stroke=\"#dd9851\" stroke-width=\"2\" fill=\"none\"/><text x=\"64\" y=\"101\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"33\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"95\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">S=1</text><text x=\"174\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"251\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px\">a₁</text><text x=\"197\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">a₂</text><text x=\"277\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">(3,3)</text><text x=\"282\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">S=3</text>"
     }
   }
 };
