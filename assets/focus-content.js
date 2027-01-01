@@ -10081,6 +10081,195 @@ window.ATLAS_FOCUS = {
           "output": "work=14, span=12\nearliest finish: {'A': 3, 'B': 7, 'C': 5, 'D': 10, 'E': 12}\n2 processors lower bound=12\ncycle rejected"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "optimization-constrained",
+      "chapterTitle": "约束优化、KKT 与对偶",
+      "intro": "两个数据通道按各自的需求分配额度，总量却超出了预算。先固定总量，再给第一路加上限，最优分配会怎样变？本章用同一组归一化数据，从允许移动的方向推到乘子，用上下界证明结果，再从可行起点逐步算到它。所有额度都按连续量处理。",
+      "lessons": [
+        {
+          "id": "optimization-constrained-lagrange",
+          "title": "等式约束和 Lagrange 乘子",
+          "english": "Equality constraints and Lagrange multipliers",
+          "number": "03.01",
+          "definition": "记两路额度为 \\(u,v\\)，写成列向量 \\(x=(u,v)^\\top\\)。先只要求总量恰好为 \\(4\\)。这种必须取指定值的限制叫作**等式约束**（equality constraint）。第一路增加多少，第二路就要减少多少。若目标是贴近需求 \\(a=(4,2)^\\top\\)，误差最小时，能否只沿这条直线再减少一点损失？",
+          "diagram": "oc03-lagrange",
+          "formula": "用平方距离的一半衡量误差，\\(\\|\\cdot\\|\\) 表示欧氏范数。令 \\[f(x)=\\tfrac12\\|x-a\\|^2,\\]\\[h(x)=u+v-4=0.\\]把残差乘以一个可正可负的**拉格朗日乘子**（Lagrange multiplier）\\(\\nu\\)，加到目标上，得到**拉格朗日函数**（Lagrangian）\\[L(x,\\nu)=f(x)+\\nu h(x).\\]本例的一阶方程为 \\[\\nabla_x L=0,\\qquad h(x)=0.\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "沿等额转移的方向求导",
+              "body": "沿 \\(d=(1,-1)^\\top\\) 正走或反走都保持总量。局部极小点 \\(x^*\\) 处，单变量函数 \\(t\\mapsto f(x^*+td)\\) 在零点的导数必须为零。因此 \\(\\nabla f(x^*)^\\top d=0\\)。与 \\(d\\) 垂直的向量都是 \\(\\nabla h=(1,1)^\\top\\) 的倍数。把这个倍数写成 \\(-\\nu\\)，就得到了上面的驻点方程。图中蓝线只画出总量直线在第一象限内的一段，沿直线移动就能保持总量，橙线是从需求点到蓝线的最短连线。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "从切向量推广到多条等式",
+              "body": "设目标和各等式在候选点附近连续可微，\\(h\\) 现在表示所有等式残差组成的向量。把各梯度转置逐行放入雅可比矩阵 \\(J_h\\)。若该矩阵在可行的局部极小点满行秩，切空间就是它的零空间。目标梯度与所有切向量正交，故存在乘子向量 \\(\\nu\\) 使 \\[\\nabla f+J_h^\\top\\nu=0.\\]这是正则情形的必要条件。若目标凸且等式仿射，固定乘子后的拉格朗日函数也凸，驻点使它全局最小。它在所有可行点上等于目标，因而可行驻点已足以证明全局最优。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "少一单位预算的代价",
+              "body": "把总量 \\(4\\) 改为 \\(B\\)，仍只保留等式。两路误差在最优点相等，各为 \\((B-6)/2\\)。最优损失 \\(V(B)\\) 和乘子满足 \\[V(B)=\\tfrac14(B-6)^2,\\]\\[V^\\prime(B)=-\\nu=(B-6)/2.\\]在 \\(B=4\\) 附近，若再减少很小的额度 \\(\\delta>0\\)，损失增加约 \\(\\delta\\)。整整减少一个单位时还要计入二次项，实际增加 \\(1.25\\)。这个符号取决于残差写成 \\(u+v-B\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在总量为 \\(4\\) 的直线上求最优额度与乘子，再用消元核对最小损失。",
+              "solution": "两条驻点方程为 \\[u-4+\\nu=0,\\qquad v-2+\\nu=0.\\]相加后代入总量得 \\(4-6+2\\nu=0\\)，所以 \\(\\nu=1\\)，分配为 \\((3,1)\\)。消去 \\(v=4-u\\) 得 \\[f(u,4-u)=(u-3)^2+1.\\]平方项仅在 \\(u=3\\) 为零，故最小损失为 \\(1\\)，解唯一。"
+            },
+            {
+              "prompt": "若总量改为 \\(8\\)，负乘子是否意味着这组解无效？",
+              "solution": "此时 \\(\\nu=(6-8)/2=-1\\)，两路分别为 \\(5,3\\)，总量和两条驻点方程都满足。等式乘子没有符号限制。此处已超过需求总和，再增加总量反而会增加误差。"
+            }
+          ],
+          "example": "在总量为 \\(4\\) 的直线上求最优额度与乘子，再用消元核对最小损失。",
+          "mistake": "把同一条等式重复写两次会破坏满行秩，但可行集没有变化。本例可把原乘子 \\(1\\) 拆成任意两个和为 \\(1\\) 的数。秩条件失效时，解仍可能存在，乘子也可能不唯一。"
+        },
+        {
+          "id": "optimization-constrained-kkt",
+          "title": "不等式约束与 KKT 条件",
+          "english": "Inequality constraints and KKT conditions",
+          "number": "03.02",
+          "definition": "继续要求 \\(u+v=4\\)，另加 \\(u\\le 2.5\\) 和 \\(u,v\\ge0\\)。统一把**不等式约束**（inequality constraint）写作 \\(g_i(x)\\le0\\)。在可行点，**松弛量**（slack）为 \\(s_i=-g_i(x)\\)。松弛量为零的限制称为**活跃约束**（active constraint）。原来的第一路额度 \\(3\\) 越过了上限，现在只能在图中绿色线段上选点。",
+          "diagram": "oc03-kkt",
+          "formula": "令 \\(g\\) 为不等式函数向量，向量不等号按分量理解。用 \\(\\lambda\\) 与 \\(\\nu\\) 分别收集不等式与等式乘子，取 \\[L=f+\\lambda^\\top g+\\nu^\\top h.\\]**卡鲁什－库恩－塔克条件**（Karush–Kuhn–Tucker conditions，KKT）包括四项。**原始可行性**（primal feasibility）要求 \\[g(x)\\le0,\\qquad h(x)=0.\\]**对偶可行性**（dual feasibility）要求 \\[\\lambda\\ge0,\\quad \\nu\\ \\text{自由}.\\]**驻点条件**（stationarity）和**互补松弛**（complementary slackness）分别为 \\[\\nabla_x L=0,\\]\\[\\lambda_i g_i(x)=0\\quad\\text{对每个 }i.\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "先看松弛量再解方程",
+              "body": "把上限写成 \\(g_1=u-2.5\\)，两条下限写成 \\(g_2=-u\\)、\\(g_3=-v\\)。若某个不等式函数值严格小于零，互补松弛迫使其乘子为零。若乘子为正，这项一定取等号。反向推断要小心，边界上也可能有零乘子。把猜测会取等号的不等式列为一组，解出候选点与乘子后，必须逐项验算四个条件，特别要检查没有选中的约束。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "局部最优的必要条件",
+              "body": "**约束资格条件**（constraint qualification）用于保证约束的一阶信息足以支持乘子推理。常用的**线性无关约束资格条件**（linear independence constraint qualification，LICQ）要求所有等式梯度和当前活跃的不等式梯度合在一起线性无关。若函数在点附近连续可微且该条件成立，局部极小点必有满足四项条件的乘子。这里的必要性不要求目标凸。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "全局最优的充分条件",
+              "body": "以下凸情形取全空间上可微的凸目标与凸不等式函数，等式为仿射函数。固定可行乘子后，非负加权保持凸性。驻点 \\(x^*\\) 使 \\(L\\) 全局最小，互补松弛与等式可行性给出 \\(L(x^*)=f(x^*)\\)。对任意可行 \\(y\\)，省略固定乘子，有 \\[f(x^*)\\le L(y)\\le f(y).\\]因此找到一组满足条件的点和乘子就够了，这个充分性证明无需额外的约束资格。若目标严格凸，原解还唯一。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "两种失效方式",
+              "body": "先最小化 \\(z\\)，约束 \\(z^2\\le0\\)。唯一可行点 \\(0\\) 必然最优，但约束梯度为零，驻点方程成为 \\(1+2\\lambda\\cdot0=0\\)，无解。再在 \\([-1,1]\\) 上最小化 \\(-z^2\\)，用两条线性不等式表示区间。取 \\(z=0\\) 和两个零乘子，四项均成立，目标却为 \\(0\\)，高于端点的 \\(-1\\)。前者缺少正则性，后者缺少凸性。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "第一路上限为 \\(2.5\\) 时，求分配、各乘子与损失，检查约束资格。",
+              "solution": "沿总量直线，\\((u-3)^2+1\\) 在 \\(0\\le u\\le2.5\\) 上递减，故取 \\(u=2.5,v=1.5\\)。两条下限均松弛，\\(\\lambda_2=\\lambda_3=0\\)。两条驻点方程化为 \\[-1.5+\\lambda_1+\\nu=0,\\]\\[-0.5+\\nu=0.\\]于是 \\(\\nu=0.5,\\lambda_1=1\\)。等式和唯一活跃不等式的梯度分别为 \\((1,1)^\\top,(1,0)^\\top\\)，线性无关。损失为 \\(1.25\\)，比只固定总量时多 \\(0.25\\)。"
+            },
+            {
+              "prompt": "若上限恰为 \\(3\\)，再放宽至 \\(3.5\\)，哪项数值变化能区分两个解？",
+              "solution": "两次都取 \\((3,1)\\)，\\(\\nu=1\\)，三个不等式乘子均为零。上限的松弛量从 \\(0\\) 变为 \\(0.5\\)，所以第一次活跃，第二次不活跃。只看乘子无法区分。"
+            }
+          ],
+          "example": "第一路上限为 \\(2.5\\) 时，求分配、各乘子与损失，检查约束资格。",
+          "mistake": "例如下限 \\(u\\ge0\\) 对应的项是 \\(-\\lambda_2u\\)。若改写成正号却仍令乘子非负，就把允许移动的一侧颠倒了。检查符号时可代入任意可行点，每个不等式项都应非正。"
+        },
+        {
+          "id": "optimization-constrained-duality",
+          "title": "原问题、对偶和对偶间隙",
+          "english": "Primal problem, duality and duality gap",
+          "number": "03.03",
+          "definition": "提交一个可行分配，就知道最小损失至多有多大。要证明分配已经最优，还需要同样大的下界。把带全部限制的最小化问题叫作**原问题**（primal problem），目标在可行域上的下确界记作 \\(p^*\\)。给定 \\(\\lambda\\ge0\\) 和任意 \\(\\nu\\)，把拉格朗日函数在共同定义域 \\(D\\) 上取下确界，得到**对偶函数**（dual function）\\(q\\)。取下确界时，已乘进目标的约束不再限制搜索。",
+          "diagram": "oc03-duality",
+          "formula": "**拉格朗日对偶问题**（Lagrange dual problem）寻找最紧的这类下界。记其最优值为 \\(d^*\\)，则 \\[q(\\lambda,\\nu)=\\inf_{x\\in D}L(x,\\lambda,\\nu),\\]\\[d^*=\\sup_{\\lambda\\ge0,\\,\\nu} q(\\lambda,\\nu).\\]对任何原始可行点和对偶可行乘子，有 \\[q(\\lambda,\\nu)\\le d^*\\le p^*\\le f(x).\\]当两边最优值有限，**对偶间隙**（duality gap）为 \\(p^*-d^*\\)。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "下界从哪里来",
+              "body": "取任一可行点 \\(y\\)，等式项为零，不等式项均非正，故 \\[q(\\lambda,\\nu)\\le L(y,\\lambda,\\nu)\\le f(y).\\]先对可行点取下确界，再对乘子取上确界，即得**弱对偶**（weak duality）\\(d^*\\le p^*\\)，无须凸性。即便某组乘子给出 \\(q=-\\infty\\)，不等式仍成立，只是下界无用。对每个固定的 \\(x\\in D\\)，\\(L\\) 对乘子都是仿射的，取这些仿射函数的逐点下确界得到凹函数。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "严格可行能保证什么",
+              "body": "有限最优值相等称为**强对偶**（strong duality）。在上一节的凸设定下，**斯莱特条件**（Slater’s condition）的一种充分版本要求存在一点满足全部等式，且每条不等式都严格小于零。若共同定义域是一般凸集，这一版本还要求该点在其相对内部，也就是在定义域的仿射包内能找到一个完全落在定义域中的邻域。配额例中 \\((2,2)\\) 就满足要求，尽管最优点在边界上。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "最优值相等与最优解存在",
+              "body": "回到全空间可微、等式仿射的凸问题。若满足上述严格可行条件且 \\(p^*\\) 有限，则强对偶成立且对偶最优乘子存在。若原最优点也存在，它与最优乘子使弱对偶证明中的每一步都取等号，其中拉格朗日函数在全空间取到最小值，故其梯度为零。各不等式项都非正且总和为零，故互补松弛也成立。反过来的充分性已由凸性证明。严格可行本身不保证原问题取到下确界。例如在 \\(z\\ge0\\) 上最小化 \\(e^{-z}\\)，可取 \\(z=1\\) 严格可行，下确界 \\(0\\) 却无法达到。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "零间隙也可能没有最优乘子",
+              "body": "回看最小化 \\(z\\) 且 \\(z^2\\le0\\) 的例子。对 \\(\\lambda>0\\)，配方得 \\[q(\\lambda)=-1/(4\\lambda).\\]在 \\(\\lambda=0\\) 时下确界为负无穷。让乘子趋向正无穷，对偶值才逼近 \\(0\\)，恰等于原最优值。这里没有严格可行点，强对偶仍成立，却没有有限乘子达到上确界。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "先消去总量等式，保留上限 \\(u\\le2.5\\)。暂把两条下限的乘子固定为零。如何从乘子 \\(0,1,2\\) 读出证书？",
+              "solution": "记上限乘子为 \\(\\lambda\\)，在整条实轴上对 \\(u\\) 取下确界。把 \\((u-3)^2+1\\) 加上 \\(\\lambda(u-2.5)\\)，配方得极小点 \\(u=3-\\lambda/2\\)，故 \\[q(\\lambda)=1+\\lambda/2-\\lambda^2/4.\\]三个值依次为 \\(1,1.25,1\\)。当 \\(\\lambda=1\\)，下界等于可行分配 \\((2.5,1.5)\\) 的损失，两条下限也都满足。故原最优值为 \\(1.25\\)。若只试 \\(\\lambda=0\\)，上下界差 \\(0.25\\) 只是当前证书的余量。"
+            },
+            {
+              "prompt": "给出非凸问题的正间隙。令 \\(z\\) 为实数，约束 \\(z^2=1\\)，最小化 \\(F(z)=z^2(z^2-2)^2\\)。对偶上确界与原最优值相等吗？",
+              "solution": "两个可行点 \\(\\pm1\\) 的目标均为 \\(1\\)。令 \\(L=F+\\nu(z^2-1)\\)。即使 \\(0,\\sqrt2\\) 均不可行，也能用它们估计全域下确界，得到 \\[q(\\nu)\\le\\min\\{-\\nu,\\nu\\}\\le0.\\]取 \\(\\nu=0\\) 时 \\(F\\ge0\\) 且在零点取零，故 \\(d^*=0\\)，间隙为 \\(1\\)。非仿射等式给出两个离散点，凸情形的保证不能套用。"
+            }
+          ],
+          "example": "先消去总量等式，保留上限 \\(u\\le2.5\\)。暂把两条下限的乘子固定为零。如何从乘子 \\(0,1,2\\) 读出证书？",
+          "mistake": "用 \\(f(x)-q(\\lambda,\\nu)\\) 估计次优程度时，先检查两侧的可行性。这个有限差值界定了 \\(f(x)-p^*\\) 的上限。即便它大于零，也不能据此判定最优值之间有正间隙。"
+        },
+        {
+          "id": "optimization-constrained-projection",
+          "title": "投影梯度与可行域",
+          "english": "Projected gradient and feasible sets",
+          "number": "03.04",
+          "definition": "把所有满足约束的点合在一起，得到**可行域**（feasible set）\\(C\\)。在配额例中，它是从 \\((0,4)\\) 到 \\((2.5,1.5)\\) 的线段。若沿负梯度走出了这条线段，就找线段上离试探点最近的位置。这一步称为**欧氏投影**（Euclidean projection）。图中蓝色虚线沿负梯度前进，橙色线段把试探点送回可行域。",
+          "diagram": "oc03-projection",
+          "formula": "对非空闭凸集，最近点存在且唯一。记 \\[P_C(z)=\\arg\\min_{y\\in C}\\|y-z\\|^2.\\]从 \\(x_0\\in C\\) 起，**投影梯度法**（projected gradient descent）用步长 \\(\\alpha>0\\) 交替计算 \\[z_k=x_k-\\alpha\\nabla f(x_k),\\]\\[x_{k+1}=P_C(z_k).\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "先投到直线再检查端点",
+              "body": "对任意试探点 \\(z=(r,s)^\\top\\)，令 \\(y=(t,4-t)^\\top\\)。到试探点的距离平方是 \\[(t-r)^2+(4-t-s)^2.\\]对 \\(t\\) 求导并令其为零，得 \\(t_0=(r-s+4)/2\\)。距离平方是开口向上的抛物线，其区间最小点就是把 \\(t_0\\) 限制到线段上。写成 \\[t=\\min\\{2.5,\\max\\{0,t_0\\}\\},\\]\\[P_C(z)=(t,4-t)^\\top.\\]这一步同时满足上下限和总量。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "边界上的停步条件",
+              "body": "设 \\(p=P_C(z)\\)。沿从 \\(p\\) 指向任意 \\(y\\in C\\) 的线段，距离平方在起点的右导数非负，故 \\[(z-p)^\\top(y-p)\\le0.\\]反过来展开距离平方可知这个条件也充分。若一步后仍在 \\(x\\)，代入 \\(z=x-\\alpha\\nabla f(x)\\) 与 \\(p=x\\)，得到 \\[\\nabla f(x)^\\top(y-x)\\ge0.\\]对凸可微目标，这正是全局最优条件。可用步长归一化的位移 \\(\\|x_{k+1}-x_k\\|/\\alpha\\) 监测驻点残差，边界处梯度本身往往不为零。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "步长与下降保证",
+              "body": "设目标凸且可微，梯度在可行域上满足利普希茨界 \\[\\|\\nabla f(x)-\\nabla f(y)\\|\\le M\\|x-y\\|,\\]其中 \\(M>0\\)。令 \\(d=x_{k+1}-x_k\\)，取投影不等式中的 \\(y=x_k\\)，有 \\[\\nabla f(x_k)^\\top d\\le-\\|d\\|^2/\\alpha.\\]沿线段积分，目标增量至多为梯度内积加 \\(M\\|d\\|^2/2\\)。因此固定 \\(0<\\alpha\\le1/M\\) 时，每步至少下降 \\(\\|d\\|^2/(2\\alpha)\\)。若最优点存在，凸性和投影不等式还给出目标误差随迭代次数 \\(k\\) 按 \\(O(1/k)\\) 的上界衰减。本例 \\(\\nabla f(x)=x-a\\)，可取 \\(M=1\\)。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "分批汇总两路需求",
+              "body": "若每一行 \\(a_j\\) 都是一次双通道需求观测，令 \\(\\bar a\\) 为 \\(n\\) 行均值。展开每行误差平方，交叉项因 \\(\\sum_j(a_j-\\bar a)=0\\) 消失，得到 \\[\\frac{1}{2n}\\sum_j\\|x-a_j\\|^2\\]\\[=\\tfrac12\\|x-\\bar a\\|^2+c.\\]其中 \\(c\\) 是各行到均值的平方距离平均值的一半。分批累加列和与行数就能算梯度，批量大小不同时须按行数加权。章末程序报告去掉常数后的损失，若要与完整平均损失比较，还须加回 \\(c\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "从 \\((1,3)\\) 开始取步长 \\(1/2\\)，手算两轮。第三轮为何停在原处？",
+              "solution": "试探点是当前点和需求点的中点。第一轮到 \\((2.5,2.5)\\)，投影为 \\((2,2)\\)。第二轮到 \\((3,2)\\)，投影为 \\((2.5,1.5)\\)。第三轮到 \\((3.25,1.75)\\)，直线上的最近点第一坐标为 \\(2.75\\)，超出上限，故仍取右端点。三次投影后损失依次为 \\(2,1.25,1.25\\)。最终梯度为 \\((-1.5,-0.5)^\\top\\)，投影位移却为零。"
+            },
+            {
+              "prompt": "若只把试探点 \\((3,2)\\) 的两坐标分别限制在各自上下限内，结果是否可行？非凸集合又会怎样？",
+              "solution": "逐坐标限制得到 \\((2.5,2)\\)，总量为 \\(4.5\\)，违反等式。盒形约束可逐坐标投影，耦合等式要求联合处理。若可行集只含 \\((-1,0)\\) 和 \\((1,0)\\)，原点到两个点等距，投影便不唯一。"
+            }
+          ],
+          "example": "从 \\((1,3)\\) 开始取步长 \\(1/2\\)，手算两轮。第三轮为何停在原处？",
+          "mistake": "可行性只说明迭代点满足限制。即便每一步都投回可行域，步长过大也会振荡。例如在 \\([-1,1]\\) 上最小化 \\(z^2/2\\)，取步长 \\(2\\)，从 \\(1\\) 开始会在两端来回跳动，始终到不了最优点 \\(0\\)。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "从分批需求到最优配额",
+          "language": "Python",
+          "intro": "使用 Python 3 和 NumPy。保存为 quota.py，在已安装 NumPy 的环境中运行 python quota.py。输入为两批归一化观测，每行代表同一时刻的两路需求。总量、上限和最后的乘子证书均针对本章算例。",
+          "code": "import numpy as np\n\ndef mean_demand(batches):\n    total = np.zeros(2)\n    n = 0\n    for rows in batches:\n        a = np.asarray(rows, dtype=float)\n        if a.ndim != 2 or a.shape[1] != 2:\n            raise ValueError(\"每行需要两路需求\")\n        if not np.isfinite(a).all():\n            raise ValueError(\"需求须为有限数\")\n        # 按行计数，不能直接平均各批的均值\n        with np.errstate(over=\"raise\", invalid=\"raise\"):\n            total += a.sum(axis=0)\n        n += len(a)\n    if n == 0:\n        raise ValueError(\"没有观测\")\n    return total / n\n\ndef project(z):\n    # 先投到总量直线，再限制到可行线段\n    r, s = z\n    t = np.clip((r - s + 4) / 2, 0, 2.5)\n    return np.array([t, 4 - t])\n\nbatches = [[[5, 1], [4, 2]], [[3, 3]]]\na = mean_demand(batches)\nx = np.array([1., 3.])\nstep = 0.5\ntol = 1e-10\nfor k in range(1, 51):\n    y = project(x - step * (x - a))\n    u, v = y\n    assert min(u, v) >= -tol and u <= 2.5 + tol\n    assert abs(u + v - 4) <= tol\n    residual = np.linalg.norm(y - x) / step\n    loss = (y - a) @ (y - a) / 2\n    print(k, f\"{u:.2f} {v:.2f} {loss:.2f} {residual:.6f}\")\n    x = y\n    if residual <= tol:\n        break\nelse:\n    raise RuntimeError(\"未达到停步条件\")\n\n# 本例两条下限乘子为零，核对上限与总量乘子\nlam, nu = 1., 0.5\nassert lam >= 0 and abs(lam * (u - 2.5)) <= tol\ngrad = x - a + nu + np.array([lam, 0.])\nassert np.linalg.norm(grad) <= tol\nbound = 1 + lam / 2 - lam**2 / 4\nassert abs(loss - bound) <= tol\nprint(f\"bound {bound:.2f}\")",
+          "explanation": [
+            "两批大小不同，先合并列和及行数。三行取平均，第一路为四，第二路为二。完整平均损失还要加上三分之二。",
+            "每行输出轮次、两路额度、去常数损失和步长归一化的位移。第三轮重复右端点，验证停步条件。",
+            "最后用已推导的乘子独立检查驻点与互补松弛，再比较原始损失和对偶下界。换用其他数据时必须重新求证书。"
+          ],
+          "output": "1 2.00 2.00 2.00 2.828427\n2 2.50 1.50 1.25 1.414214\n3 2.50 1.50 1.25 0.000000\nbound 1.25"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10795,6 +10984,22 @@ window.ATLAS_FOCUS = {
     "parallel-dependency-new": {
       "caption": "节点标签是任务代价，箭头表示前驱到后继。绿色关键路径A→B→D→E累计代价12，C虽然更短仍须完成后D才可就绪。",
       "body": "<path d=\"M73 80L87 42 M88.02536461801654 48.92449473969905L87 42L81.72724545955828 46.60413504974075\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M73 80L87 132 M82.1623767062422 126.94061259956386L87 132L88.64354867783089 125.19568168413615\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 42L165 80 M159.16911659828102 76.12691353626619L165 80L165.1086501336872 73.00084325447345\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 132L165 80 M165.9270515791099 86.9383409666627L165 80L159.66247549970115 84.52888862842856\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M225 80L249 80 M242.8569220667674 83.35597877022943L249 80L242.8569220667674 76.64402122977057\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"8\" y=\"61\" width=\"65\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"40.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A:3</text><rect x=\"86\" y=\"23\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"48\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B:4</text><rect x=\"86\" y=\"113\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C:2</text><rect x=\"165\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"194.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">D:3</text><rect x=\"249\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"278.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">E:2</text><text x=\"237\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">关键路径：12</text>"
+    },
+    "oc03-lagrange": {
+      "caption": "横轴为第一路额度，纵轴为第二路额度，两轴同尺度。蓝线总量为四，橙色垂线连接需求点与等式最优点。",
+      "body": "<path d=\"M39 12 L39 145\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M39 145 L192 145\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M39 25 L159 145\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"3\"/><path d=\"M129 115 L159 85\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"3\"/><path d=\"M121 107 l8 -8 8 8\" stroke=\"#b34c0a\" fill=\"none\" stroke-width=\"2\"/><circle cx=\"159\" cy=\"85\" r=\"5\" fill=\"#b34c0a\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"129\" cy=\"115\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><path d=\"M138 115 L187 115\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><text x=\"15\" y=\"32\" text-anchor=\"start\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"18\" y=\"152\" text-anchor=\"start\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"159\" y=\"168\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"87\" y=\"41\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">总量固定</text><text x=\"184\" y=\"88\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">需求点</text><text x=\"195\" y=\"123\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">等式最优点</text>"
+    },
+    "oc03-kkt": {
+      "caption": "横轴为第一路额度。绿色表示可行区间，包含两端。橙色空心点是加上限前的解。",
+      "body": "<path d=\"M32 86 L288 86\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M32 86 L192 86\" fill=\"none\" stroke=\"#007760\" stroke-width=\"7\"/><path d=\"M192 45 L192 76\" fill=\"none\" stroke=\"#007760\" stroke-width=\"2\"/><path d=\"M224 96 L224 127\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"86\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"192\" cy=\"86\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"224\" cy=\"86\" r=\"5\" fill=\"#fff\" stroke=\"#b34c0a\" stroke-width=\"2\"/><text x=\"32\" y=\"117\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"192\" y=\"34\" text-anchor=\"middle\" style=\"font-size:20px;fill:#007760\">上限 2.5</text><text x=\"224\" y=\"152\" text-anchor=\"middle\" style=\"font-size:20px;fill:#b34c0a\">原解 3</text><text x=\"288\" y=\"117\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">4</text><text x=\"55\" y=\"69\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">可行</text><text x=\"246\" y=\"69\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">越界</text>"
+    },
+    "oc03-duality": {
+      "caption": "横轴为上限乘子，纵轴为损失。蓝色对偶曲线在顶点接触绿色的可行损失线。",
+      "body": "<path d=\"M62 23 L62 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M62 134 L296 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"2\"/><path d=\"M62 54 L299 54\" fill=\"none\" stroke=\"#007760\" stroke-width=\"2.5\" stroke-dasharray=\"6 4\"/><path d=\"M62 134 Q174 -26 286 134\" stroke=\"#275fa6\" stroke-width=\"3\" fill=\"none\"/><path d=\"M174 62 L174 134\" fill=\"none\" stroke=\"#637992\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><circle cx=\"62\" cy=\"134\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"286\" cy=\"134\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"174\" cy=\"54\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><text x=\"51\" y=\"61\" text-anchor=\"end\" style=\"font-size:20px;fill:#193553\">1.25</text><text x=\"51\" y=\"141\" text-anchor=\"end\" style=\"font-size:20px;fill:#193553\">1</text><text x=\"174\" y=\"31\" text-anchor=\"middle\" style=\"font-size:20px;fill:#007760\">上下界相等</text><text x=\"62\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">0</text><text x=\"174\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">1</text><text x=\"286\" y=\"162\" text-anchor=\"middle\" style=\"font-size:20px;fill:#193553\">2</text><text x=\"104\" y=\"113\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">下界</text>"
+    },
+    "oc03-projection": {
+      "caption": "第一轮局部放大。向右为第一路增加，向上为第二路增加。两轴同尺度，橙线垂直于绿色可行线段。",
+      "body": "<path d=\"M4 15 L125 136\" fill=\"none\" stroke=\"#007760\" stroke-width=\"4\"/><path d=\"M32 43 L125 74\" fill=\"none\" stroke=\"#275fa6\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/><path d=\"M125 74 L94 105\" fill=\"none\" stroke=\"#b34c0a\" stroke-width=\"3\"/><path d=\"M86 97 l8 -8 8 8\" stroke=\"#b34c0a\" fill=\"none\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"43\" r=\"5\" fill=\"#275fa6\" stroke=\"#275fa6\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"74\" r=\"5\" fill=\"#b34c0a\" stroke=\"#b34c0a\" stroke-width=\"2\"/><circle cx=\"94\" cy=\"105\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><circle cx=\"125\" cy=\"136\" r=\"5\" fill=\"#007760\" stroke=\"#007760\" stroke-width=\"2\"/><path d=\"M103 105 L156 105\" fill=\"none\" stroke=\"#007760\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/><text x=\"48\" y=\"33\" text-anchor=\"start\" style=\"font-size:20px;fill:#275fa6\">起点</text><text x=\"146\" y=\"79\" text-anchor=\"start\" style=\"font-size:20px;fill:#b34c0a\">试探点</text><text x=\"162\" y=\"112\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">投影点</text><text x=\"145\" y=\"151\" text-anchor=\"start\" style=\"font-size:20px;fill:#007760\">上限端点</text>"
     }
   }
 };
