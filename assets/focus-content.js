@@ -9382,6 +9382,240 @@ window.ATLAS_FOCUS = {
           "mistake": "可行域无界与目标无界不同；有限下确界未必达到；数值求解中止不等于数学证明。"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "optimization-unconstrained",
+      "chapterTitle": "无约束最优化",
+      "intro": "给一个预测模型增加一列特征，训练误差可能丝毫不变，两个权重却都变了。怎样判断解是否唯一？从哪里出发、沿什么方向、走多远，才能把损失降下来？本章先用只有两个参数的损失比较算法，再回到一份含有重复信息的数据。全章使用实列向量和欧氏范数，向量写成有序数组时也按列理解。",
+      "lessons": [
+        {
+          "id": "optimization-unconstrained-stationary",
+          "title": "一阶和二阶最优条件",
+          "english": "First- and second-order optimality conditions",
+          "number": "02.01",
+          "definition": "把参数记为 \\(x\\in\\mathbb R^d\\)，损失记为 \\(f(x)\\)。在整个空间里自由选择参数，使损失尽可能小，就是**无约束最小化**（unconstrained minimization）。先考察一个内点，假设附近二阶连续可微。沿任意方向 \\(p\\) 移动一点，损失先升还是先降？若一阶变化为零，曲线又向哪边弯？",
+          "formula": "**梯度**（gradient）\\(g=\\nabla f(x)\\) 汇集一阶偏导。**海森矩阵**（Hessian matrix）\\(H=\\nabla^2 f(x)\\) 汇集二阶偏导，在上述条件下对称。\\[g_i=\\frac{\\partial f}{\\partial x_i},\\quad H_{ij}=\\frac{\\partial^2 f}{\\partial x_i\\partial x_j}.\\]令 \\(\\phi(t)=f(x+tp)\\)，沿直线用链式法则两次，得到\\[\\phi^\\prime(0)=g^\\top p,\\quad \\phi^{\\prime\\prime}(0)=p^\\top Hp.\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "从所有直线得到必要条件",
+              "body": "若某个邻域内没有更低的值，中心就是**局部极小点**（local minimizer）。每条穿过它的直线在零处都取局部极小，故对每个 \\(p\\) 都有 \\(g^\\top p=0\\) 且 \\(p^\\top Hp\\ge0\\)。前者取 \\(p=g\\) 得 \\(g=0\\)，这样的点称为**驻点**（stationary point）。后者叫**半正定**（positive semidefinite），记作 \\(H\\succeq0\\)。其中一阶必要条件只要求目标在该内点可微。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "二阶项能否压过余项",
+              "body": "在驻点令 \\(h\\) 为小位移，记 \\(\\Delta=f(x+h)-f(x)\\)。泰勒展开给出\\[\\Delta=\\tfrac12 h^\\top Hh+o(\\|h\\|^2).\\]若每个非零方向的二次型都严格为正，就称 \\(H\\) **正定**（positive definite）。此时最小特征值 \\(m>0\\)，二次型至少为 \\(m\\|h\\|^2\\)，余项除以 \\(\\|h\\|^2\\) 则趋于零。因此驻点是严格局部极小点。负定时同理得严格局部极大点。若正负曲率同时存在，附近有更高也有更低的值，这是**鞍点**（saddle point）。出现零特征值且其余同号时，要检查高阶项或直接比较函数值。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "把局部结论推广到全域",
+              "body": "若对任意参数都没有更低的值，才称为**全局极小点**（global minimizer）。可微凸函数在全空间满足切平面下界\\[f(y)\\ge f(x)+g^\\top(y-x).\\]故其驻点都是全局极小点，严格凸时至多有一个。对于全空间二阶连续可微函数，处处半正定等价于凸，因为每条直线上的二阶导数都非负。即便处处正定，也要另查最小值是否取得，例如 \\(e^x\\) 只有下确界零。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在原点比较 \\(u^2+v^4\\) 和 \\(u^2-v^4\\)。两者的二阶判据能给出不同结论吗？",
+              "solution": "两者梯度均为零，海森矩阵均为 \\(\\operatorname{diag}(2,0)\\)。第一式两项非负且仅同时在原点为零，故有唯一全局极小点。第二式沿 \\(u\\) 轴取正值，沿 \\(v\\) 轴取负值，原点是鞍点。"
+            },
+            {
+              "prompt": "令 \\(f(t)=t^2-3t^3+t^4\\)。在零处通过正定检验，是否就能停止寻找更好的参数？",
+              "solution": "有 \\(f^\\prime(0)=0\\)，\\(f^{\\prime\\prime}(0)=2\\)，所以零是严格局部极小点。但 \\(f(1)=-1<f(0)\\)，仅凭这一点就能否定全局最优。"
+            }
+          ],
+          "example": "在原点比较 \\(u^2+v^4\\) 和 \\(u^2-v^4\\)。两者的二阶判据能给出不同结论吗？",
+          "mistake": "正定判据还需要一阶条件。例如 \\(f(t)=t^2\\) 在 \\(t=1\\) 处曲率为正，往左走一小步却能降低损失。"
+        },
+        {
+          "id": "optimization-unconstrained-gradient-descent",
+          "title": "梯度下降与步长",
+          "english": "Gradient descent and step size",
+          "number": "02.02",
+          "definition": "考虑贯穿本章的损失 \\(q(u,v)=(u^2+4v^2)/2\\)。沿第二个坐标，斜率变化快四倍。**梯度下降**（gradient descent）沿负梯度更新两个坐标，统一的**步长**（step size）\\(\\alpha>0\\) 可能让一个坐标缓慢靠近零，另一个却反复越过零。图中只跟踪从 \\(v_0=1\\) 出发的第二个坐标。",
+          "formula": "在当前点 \\(x\\) 记 \\(g=\\nabla f(x)\\)。当 \\(g\\ne0\\) 时，单位方向 \\(p\\) 满足 \\(g^\\top p\\ge-\\|g\\|\\)，等号在 \\(p=-g/\\|g\\|\\) 取得。实际更新用未归一化的负梯度，移动距离为 \\(\\alpha\\|g\\|\\)。\\[x_+=x-\\alpha g.\\]对上面的二次损失，梯度为 \\((u,4v)\\)，所以\\[u_+=(1-\\alpha)u,\\]\\[v_+=(1-4\\alpha)v.\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "用斜率变化限制步长",
+              "body": "设有常数 \\(L>0\\)，对任意两点，梯度之差满足\\[\\|\\nabla f(y)-\\nabla f(x)\\|\\le L\\|y-x\\|.\\]这称为**梯度利普希茨连续**（Lipschitz continuous gradient）。沿位移 \\(s\\) 从 \\(x\\) 走到 \\(x+s\\)，在比例 \\(t\\in[0,1]\\) 处，方向导数与起点之差的绝对值至多为 \\(Lt\\|s\\|^2\\)。把这个界从零积到一，得到**下降引理**（descent lemma）。令 \\(\\Delta=f(x+s)-f(x)\\)，则\\[\\Delta\\le g^\\top s+\\tfrac L2\\|s\\|^2.\\]这一步无需凸性。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "下降区间与临界振荡",
+              "body": "代入 \\(s=-\\alpha g\\) 得\\[\\Delta\\le-\\alpha(1-L\\alpha/2)\\|g\\|^2.\\]故 \\(0<\\alpha<2/L\\) 时，非驻点严格下降。取 \\(\\alpha=1/L\\) 使右侧保证的降幅最大。对 \\(q\\) 可取 \\(L=4\\)，因为梯度差由对角矩阵 \\(\\operatorname{diag}(1,4)\\) 作用于位移得到。在临界步长 \\(1/2\\) 上，第二个坐标只换符号。越过临界值后，若此坐标初值非零，振幅就会增长。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "数据量改变时保留同一尺度",
+              "body": "设 \\(n\\) 条记录各贡献损失 \\(\\ell_i(x)\\)。对均值目标，可将各数据块的梯度求和，最后除以总记录数，得到精确的全量梯度。若拿到的是各块的平均梯度，则按各块记录数占总数的比例加权求和。若从均值切换到总和，梯度与相应的 \\(L\\) 都放大 \\(n\\) 倍，要重现原轨迹就将步长除以 \\(n\\)。每次只随机取部分样本的**小批量梯度**（mini-batch gradient）会有抽样误差，上述逐步下降保证不能直接套用。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "从 \\(x_0=(2,1)\\) 出发，对 \\(q\\) 取 \\(\\alpha=1/4\\)。两步后损失是多少？为什么还有误差？",
+              "solution": "第一步得到 \\((3/2,0)\\)，损失从 \\(4\\) 降到 \\(9/8\\)。第二步得到 \\((9/8,0)\\)，损失为 \\(81/128\\)。第二个坐标已到零，第一个坐标每步只消去自身的四分之一。"
+            },
+            {
+              "prompt": "两个数据块分别含 \\(2\\) 和 \\(8\\) 条记录，块内平均梯度为 \\(3\\) 和 \\(-1\\)。等权合并会造成什么后果？",
+              "solution": "全量平均梯度为 \\((6-8)/10=-0.2\\)，沿负梯度应增大参数。等权平均得到 \\(1\\)，连方向都反了。"
+            }
+          ],
+          "example": "从 \\(x_0=(2,1)\\) 出发，对 \\(q\\) 取 \\(\\alpha=1/4\\)。两步后损失是多少？为什么还有误差？",
+          "mistake": "步长超过充分条件的上界，不能一概断言发散。例如从 \\(v_0=0\\) 出发，第二个分量始终为零，取 \\(\\alpha=1\\) 甚至一步就能解出这个特例。",
+          "diagram": "opt02-step"
+        },
+        {
+          "id": "optimization-unconstrained-newton",
+          "title": "牛顿型与拟牛顿方法",
+          "english": "Newton and quasi-Newton methods",
+          "number": "02.03",
+          "definition": "对 \\(q\\) 而言，两个坐标上的误差不同，斜率还各自乘了不同的曲率。若能把这种缩放抵消，就有机会同时修正两个坐标。**牛顿法**（Newton’s method）在每个迭代点构造二次模型，用模型给出方向，再决定沿该方向走多远。",
+          "formula": "仍记当前梯度为 \\(g\\)，海森矩阵为 \\(H\\)。把位移 \\(p\\) 带来的损失变化近似为\\[m(p)=g^\\top p+\\tfrac12 p^\\top Hp.\\]令模型关于位移的梯度为零，得到**牛顿方程**（Newton equation）\\[Hp=-g.\\]正定时模型有唯一极小点。若 \\(g\\ne0\\)，则 \\(g^\\top p=-p^\\top Hp<0\\)，因此 \\(p\\) 是**下降方向**（descent direction）。可用**乔列斯基分解**（Cholesky factorization）和两次三角求解得到它，无需形成逆矩阵。",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "什么时候可以走整步",
+              "body": "对正定二次函数，模型恰好等于真实损失变化，一次整步 \\(x_+=x+p\\) 即达最优。一般目标有高阶误差，远处可以用线搜索取 \\(x_+=x+\\alpha p\\)，其中 \\(0<\\alpha\\le1\\)。若解 \\(x_*\\) 处梯度为零、海森矩阵正定且在附近利普希茨连续，从充分近处出发，精确求解的整步迭代具有局部**二次收敛**（quadratic convergence）。记 \\(e_k=\\|x_k-x_*\\|\\)，则对某个常数 \\(C>0\\) 有 \\(e_{k+1}\\le C e_k^2\\)。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "方程无解、多解或指向上坡",
+              "body": "若 \\(H\\) 奇异，右端落在它的列空间内时方程有无穷多解，否则无解。若 \\(H\\) 不定，即使可逆也可能给出上坡方向。可选 \\(\\lambda>0\\) 使 \\(H+\\lambda I\\) 正定，再解修正方程，或在非驻点退回负梯度。实际还要检查方向导数和数值精度。若 \\(g=0\\) 却存在负曲率，单靠负梯度无法离开，需另行检查曲率并尝试沿负曲率方向移动。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "从两次梯度中学习曲率",
+              "body": "**拟牛顿法**（quasi-Newton method）可用对称正定矩阵 \\(B\\) 近似 \\(H\\)，解 \\(Bp=-g\\)。接受一步后令 \\(s=x_+-x\\)，\\(y=\\nabla f(x_+)-g\\)。沿这一步的平均曲率将 \\(s\\) 映到 \\(y\\)，因此要求新矩阵满足**割线方程**（secant equation）\\(B_+s=y\\)。令 \\(z=Bs\\)，BFGS 更新为\\[B_+=B-\\frac{zz^\\top}{s^\\top z}+\\frac{yy^\\top}{s^\\top y}.\\]当 \\(s^\\top y>0\\) 时更新保持正定。前两项合起来半正定，只在 \\(s\\) 的方向上失去曲率，最后一项恰在这个方向补上正值。曲率不可靠时可跳过这次更新。"
+            },
+            {
+              "number": "02.03.04",
+              "title": "参数很多时存什么",
+              "body": "稠密矩阵需要 \\(O(d^2)\\) 个数。**有限内存 BFGS 法**（limited-memory BFGS，L-BFGS）只保存最近 \\(m\\) 对有效的 \\((s,y)\\)，通过两遍递推把近似逆海森矩阵作用到梯度上，历史存储降到 \\(O(md)\\)。例如一百万个参数用双精度存满方阵约需八万亿字节，十对向量约需一亿六千万字节，均未计其他工作空间。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在 \\(q\\) 的起点 \\((2,1)\\) 求牛顿方向。若另从 \\(B=I\\) 开始，在两点 \\((2,1)\\) 与 \\((2,0)\\) 间做一次 BFGS 曲率更新，学到了什么？",
+              "solution": "牛顿方程给出 \\(p_1=-2\\)、\\(4p_2=-4\\)，整步到达原点。给定的两点产生 \\(s=(0,-1)\\)、\\(y=(0,-4)\\)。有 \\(s^\\top y=4\\)，更新从第二个对角元减去 \\(1\\) 再加上 \\(4\\)，得到 \\(\\operatorname{diag}(1,4)\\)。第一维恰好本来就正确。"
+            },
+            {
+              "prompt": "在原点考察 \\(f(u,v)=u^2+v\\) 的牛顿方程。再在 \\((0,1)\\) 考察 \\(h(u,v)=(u^2-v^2)/2\\)。能直接走整步吗？",
+              "solution": "前者第二行要求 \\(0=-1\\)，无解，沿负的第二坐标方向可无限降低目标。后者有 \\(g=(0,-1)\\)，解得 \\(p=(0,-1)\\)，夹角检验给出 \\(g^\\top p=1\\)。走到原点使损失从 \\(-1/2\\) 升至零。"
+            }
+          ],
+          "example": "在 \\(q\\) 的起点 \\((2,1)\\) 求牛顿方向。若另从 \\(B=I\\) 开始，在两点 \\((2,1)\\) 与 \\((2,0)\\) 间做一次 BFGS 曲率更新，学到了什么？",
+          "mistake": "对不定矩阵加一个很小的正数到对角线上未必足够。例如最小特征值为 \\(-2\\) 时，平移量必须严格大于 \\(2\\) 才能使全部特征值为正。"
+        },
+        {
+          "id": "optimization-unconstrained-line-search",
+          "title": "线搜索与收敛",
+          "english": "Line search and convergence",
+          "number": "02.04",
+          "definition": "方向 \\(p\\) 已定，**线搜索**（line search）把多维问题暂时化成一维问题，比较 \\(\\phi(t)=f(x+tp)\\) 在不同正步长处的值。**精确线搜索**（exact line search）在射线上寻找最小值，前提是它存在。训练时每次计算损失可能都要扫描数据，通常只要求下降得足够多。图中从 \\((2,1)\\) 出发，沿 \\(q\\) 的负梯度试探。实线是损失，虚线是下式取 \\(c=1/4\\) 时的损失上限。",
+          "formula": "设 \\(a=\\phi^\\prime(0)=g^\\top p<0\\)，取 \\(0<c<1\\)。**阿米霍条件**（Armijo condition）要求实际降幅至少达到线性预测降幅的比例 \\(c\\)。\\[\\phi(t)\\le\\phi(0)+cta.\\]**回溯线搜索**（backtracking line search）从 \\(t_0>0\\) 开始，检验失败就令 \\(t\\leftarrow\\beta t\\)，其中 \\(0<\\beta<1\\)，直到首次通过。",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "为什么缩短步长就能通过",
+              "body": "由可微性，\\((\\phi(t)-\\phi(0))/t\\) 在 \\(t\\) 从右趋于零时趋向 \\(a\\)。因为 \\(a<ca\\)，充分小的正步长必被接受。在梯度为 \\(L\\) 利普希茨连续的条件下，把 \\(s=tp\\) 代入下降引理，还能得到明确的充分上界\\[0<t\\le\\frac{2(1-c)(-a)}{L\\|p\\|^2}.\\]浮点计算中若试探点已与当前迭代点重合或回溯达到上限，应报告停滞或失败。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "为什么拟牛顿法还要检查斜率",
+              "body": "阿米霍条件允许极短的步。**弱沃尔夫条件**（weak Wolfe conditions）在充分下降之外，还要求 \\(\\phi^\\prime(t)\\ge c_2 a\\)，其中 \\(c<c_2<1\\)。于是对 \\(s=tp\\) 及相应梯度差 \\(y\\) 有\\[s^\\top y=t(\\phi^\\prime(t)-a)\\]\\[\\ge t(c_2-1)a>0.\\]这正好给出 BFGS 所需的曲率符号。若步子太短，斜率仍很负，此时可能需要扩大试探步长或在区间内搜索，单纯缩短并不保证满足两条条件。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "梯度趋零能说明什么",
+              "body": "设全空间梯度为 \\(L\\) 利普希茨连续，目标有有限下界 \\(b\\)。每次取 \\(p=-g\\)，用相同的 \\(t_0,c,\\beta\\) 回溯。由前面的上界可知，除非已到驻点，接受的步长至少为\\[\\tau=\\min\\{t_0,2\\beta(1-c)/L\\}>0.\\]记 \\(g_k=\\nabla f(x_k)\\)。将每步至少 \\(c\\tau\\|g_k\\|^2\\) 的降幅相加，得\\[c\\tau\\sum_{k=0}^{N-1}\\|g_k\\|^2\\le f(x_0)-b.\\]所以无限迭代时梯度范数趋于零，前 \\(N\\) 次中最小的梯度范数平方为 \\(O(1/N)\\)。这并不保证参数序列收敛，非凸时也不能排除鞍点。"
+            },
+            {
+              "number": "02.04.04",
+              "title": "把停止阈值换成误差界",
+              "body": "若在全空间另有 \\(H(x)\\succeq\\mu I\\)，其中 \\(\\mu>0\\)，则目标是**强凸函数**（strongly convex function）。此时切平面下界还可加上 \\(\\mu\\|y-x\\|^2/2\\)。把这个二次下界对 \\(y\\) 最小化，得到唯一最优点 \\(x_*\\) 对应的误差界\\[f(x)-f(x_*)\\le\\frac{\\|g\\|^2}{2\\mu}.\\]一般训练可同时记录梯度范数、相对损失变化与迭代预算，并分别报告达到阈值、停滞或耗尽预算。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对 \\(q\\) 从 \\((2,1)\\) 沿负梯度搜索，取 \\(t_0=1\\)、\\(c=1/4\\)、\\(\\beta=1/2\\)。为什么损失下降后仍会再试一次？精确步长又是多少？",
+              "solution": "方向为 \\((-2,-4)\\)，展开得 \\(\\phi(t)=4-20t+34t^2\\)，上限为 \\(4-5t\\)。整步损失 \\(18\\) 超过上限 \\(-1\\)。半步损失 \\(5/2\\) 虽低于起点的 \\(4\\)，却超过上限 \\(3/2\\)。四分之一步损失 \\(9/8\\) 低于上限 \\(11/4\\)，接受。令 \\(-20+68t=0\\) 得精确步长 \\(5/17\\)，它比接受的步长略大。"
+            },
+            {
+              "prompt": "函数 \\(f(x)=e^{-x}\\) 从零开始每次沿负梯度走单位步长，梯度能否趋零而参数无界？",
+              "solution": "有 \\(x_{k+1}=x_k+e^{-x_k}\\)，序列严格递增。若有有限极限，增量将趋于一个正数，矛盾。因此参数趋向正无穷，梯度却趋于零。在访问的非负半轴上曲率至多为一，取 \\(c=1/4\\) 时每个单位步都满足充分下降。若将负半轴的函数改为 \\(1-x+x^2/2\\)，零处两侧的函数值、一阶和二阶导数都衔接，此时全域可取 \\(L=1\\)，迭代轨迹完全相同。"
+            }
+          ],
+          "example": "对 \\(q\\) 从 \\((2,1)\\) 沿负梯度搜索，取 \\(t_0=1\\)、\\(c=1/4\\)、\\(\\beta=1/2\\)。为什么损失下降后仍会再试一次？精确步长又是多少？",
+          "mistake": "若每次试探都重新抽样，比较的就可能是不同函数。固定同一批样本可使一次搜索内部的比较一致，但仍需区分批内下降与全量损失下降。",
+          "diagram": "opt02-armijo"
+        },
+        {
+          "id": "optimization-unconstrained-least-squares",
+          "title": "最小二乘优化问题",
+          "english": "Linear least squares optimization",
+          "number": "02.05",
+          "definition": "用中心化后的负载指标预测一批任务的处理时间。若数据管道又输出了同一指标的两倍，拟合程序可以在两列之间重新分配权重。要弄清训练结果，先分开两个问题，哪些预测值能使损失最小，哪些参数能产生这些预测值？",
+          "formula": "设**设计矩阵**（design matrix）\\(A\\in\\mathbb R^{n\\times d}\\) 每行是一条记录，\\(b\\in\\mathbb R^n\\) 为观测向量，\\(x\\) 为参数。取**残差**（residual）\\(r=Ax-b\\)。**线性最小二乘**（linear least squares）最小化平方和的一半。\\[f(x)=\\tfrac12\\|r\\|^2.\\]对位移 \\(s\\) 展开平方，变化量为\\[\\Delta=r^\\top As+\\tfrac12\\|As\\|^2.\\]对照二次模型就能读出\\[g=A^\\top r,\\qquad H=A^\\top A.\\]",
+          "sections": [
+            {
+              "number": "02.05.01",
+              "title": "同一组预测可以对应多少组权重",
+              "body": "任意方向上有 \\(s^\\top Hs=\\|As\\|^2\\ge0\\)，故驻点即全局极小点。令梯度为零得到**正规方程**（normal equations）\\[A^\\top Ax=A^\\top b.\\]有限维下最小二乘解总存在，几何解释见本章关联的正交投影讲义。若 \\(x_*\\) 是一组解，展开式的一阶项为零，因此在 \\(x_*+s\\) 处多出的损失恰为 \\(\\|As\\|^2/2\\)。所有解产生相同的 \\(Ax_*\\)。当且仅当 \\(A\\) 列满秩时参数唯一，否则沿零空间移动都不增加损失。"
+            },
+            {
+              "number": "02.05.02",
+              "title": "从求解条件选择算法",
+              "body": "列满秩时，整步牛顿法理论上一次求解就到最优。但若真的形成正规矩阵，奇异值被平方，二范数条件数满足\\[\\kappa_2(A^\\top A)=\\kappa_2(A)^2.\\]例如原来为 \\(10^6\\)，形成乘积后变为 \\(10^{12}\\)，舍入误差可能被严重放大。对稠密列满秩问题可直接对 \\(A\\) 作薄 QR 分解，解三角方程 \\(Rx=Q^\\top b\\)。秩不清楚时可用**奇异值分解**（singular value decomposition，SVD）检查数值秩，在保留的子空间中选取欧氏范数最小的解。阈值会改变哪些方向被视作零。"
+            },
+            {
+              "number": "02.05.03",
+              "title": "按行分块算梯度",
+              "body": "把第 \\(j\\) 块数据写成 \\(A_j,b_j\\)。在参数保持不变时累加\\[g=\\sum_j A_j^\\top(A_jx-b_j).\\]每块先做预测再把残差乘回特征空间，无需保存整个正规矩阵。稀疏数据可只访问非零项。若能反复计算矩阵及其转置与向量的乘积，可用 LSQR 等迭代求解器。每个回溯试探也可能需要再读一次数据，内存节省和扫描次数要一起衡量。"
+            },
+            {
+              "number": "02.05.04",
+              "title": "选择一个解与改变目标",
+              "body": "秩亏时，最小范数解在原有最优解中挑选长度最小的一个。另一种做法是加上**岭惩罚**（ridge penalty）\\(\\lambda\\|x\\|^2/2\\)，这里 \\(\\lambda>0\\) 且所有分量都受罚。新海森矩阵为 \\(A^\\top A+\\lambda I\\)，必定正定，但新的最优预测通常也会改变。可在 \\(A\\) 下拼接 \\(\\sqrt\\lambda I\\)，在 \\(b\\) 下拼接零向量，再解增广最小二乘问题。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取三批任务的指标 \\(z=(-1,0,1)\\)，时间 \\(b=(1,2,6)\\) 秒。模型为 \\(a+wz_i\\)。求截距、斜率、残差和损失。若再加入一列 \\(2z\\)，最小范数解是什么？",
+              "solution": "常数列与 \\(z\\) 正交，平方长度为 \\(3\\) 和 \\(2\\)。正规方程化为 \\(3a=9\\)、\\(2w=5\\)，故 \\(a=3\\)、\\(w=5/2\\)。预测为 \\((1/2,3,11/2)\\) 秒，残差为 \\((-1/2,1,-1/2)\\) 秒，损失为 \\(3/4\\) 平方秒。加入新列后两权重满足 \\(w_1+2w_2=5/2\\)。由柯西不等式，长度最小时权重与 \\((1,2)\\) 同向，得到 \\((a,w_1,w_2)=(3,1/2,1)\\)。"
+            },
+            {
+              "prompt": "沿用原来的两列。若把所有参数都加上系数 \\(\\lambda=1\\) 的岭惩罚，求新参数。若只把数据损失改为按三条记录取平均，怎样保留同一个解？",
+              "solution": "两个对角元各增加一，得到 \\(4a=9\\)、\\(3w=5\\)，解为 \\((9/4,5/3)\\)。要保持该解，把惩罚系数也除以三，使整个目标只相差同一个正因子。"
+            }
+          ],
+          "example": "取三批任务的指标 \\(z=(-1,0,1)\\)，时间 \\(b=(1,2,6)\\) 秒。模型为 \\(a+wz_i\\)。求截距、斜率、残差和损失。若再加入一列 \\(2z\\)，最小范数解是什么？",
+          "mistake": "零梯度说明残差与各列正交，残差本身可以很大。程序遇到秩亏时，最小二乘例程返回的残差统计数组还可能为空，应直接计算残差向量及其范数。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "记录被拒绝的步长，再对照牛顿方向",
+          "language": "Python",
+          "intro": "使用 Python 3.10 或更新版本与 NumPy 2.x。保存为 steps.py，运行 python steps.py。复现同一个起点上的两种更新。第一列是试探步长，后两列是损失及其允许上限。",
+          "code": "import numpy as np  # 使用双精度数组\nH = np.diag([1., 4.])  # 两个坐标的曲率\nx = np.array([2., 1.])  # 共同起点\ndef loss(z):  # 计算二次损失\n    return (z @ H @ z) / 2  # 取二次型的一半\ng = H @ x  # 在起点只算一次梯度\np = -g  # 先试负梯度方向\nslope = g @ p  # 求初始方向导数\nif not np.isfinite(slope) or slope >= 0:  # 排除非有限值与非下降方向\n    raise ValueError(\"need descent\")  # 不进入回溯\nt = 1.0  # 初始步长\nbase = loss(x)  # 保存起始损失\nfor _ in range(30):  # 限制函数评估次数\n    trial = x + t*p  # 每次从同一位置试探\n    if np.array_equal(x, trial):  # 查浮点停滞\n        raise ArithmeticError(\"stalled\")  # 避免误报\n    value = loss(trial)  # 计算试探损失\n    limit = base + 0.25*t*slope  # 充分损失上限\n    print(t, value, limit)  # 记录每次尝试\n    if np.isfinite(value) and value <= limit:  # 验收\n        break  # 保留这次试探\n    t *= 0.5  # 失败则减半\nelse:  # 所有尝试都失败\n    raise RuntimeError(\"no step\")  # 明确报告\nd = np.linalg.solve(H, -g)  # 已知正定，解牛顿方程\nprint(\"GD\", trial.tolist())  # 梯度法的新点\nprint(\"Newton\", (x+d).tolist())  # 整步牛顿法的新点",
+          "explanation": [
+            "这里故意只比较第一步。若起点已经是驻点，程序会拒绝进入搜索，应先做最优性检查。",
+            "牛顿方向从原起点单独求出。实际遇到未知曲率时，还需先判断正定性或修正模型。"
+          ],
+          "output": "1.0 18.0 -1.0\n0.5 2.5 1.5\n0.25 1.125 2.75\nGD [1.5, 0.0]\nNewton [0.0, 0.0]"
+        },
+        {
+          "title": "重复特征、数值秩与分块梯度",
+          "language": "Python",
+          "intro": "使用 Python 3.10 或更新版本与 NumPy 2.x。保存为 fit.py，运行 python fit.py。分别拟合两列和三列模型，每行输出数值秩、参数、损失与分块梯度范数。",
+          "code": "import numpy as np  # 载入数组与线性代数运算\nz = np.array([-1., 0., 1.])  # 指标\nb = np.array([1., 2., 6.])  # 观测秒数\nA = np.column_stack((np.ones(3), z))  # 加截距\nD = np.column_stack((A, 2*z))  # 复制并缩放特征\nfor M in (A, D):  # 同一流程比较两种设计\n    x, _, rank, _ = np.linalg.lstsq(M, b, rcond=None)  # 最小范数解\n    r = M @ x - b  # 手算残差，兼容秩亏\n    g = np.zeros_like(x)  # 初始化全量梯度\n    for i in range(0, len(b), 2):  # 最后一块仅一行\n        block = M[i:i+2]  # 读取本块特征\n        error = block @ x - b[i:i+2]  # 本块残差\n        g += block.T @ error  # 累加，暂不更新参数\n    assert np.allclose(g, M.T @ r)  # 对照整矩阵计算\n    f = (r @ r) / 2  # 平方和的一半\n    size = np.linalg.norm(g)  # 衡量一阶残差\n    print(rank, x.round(4).tolist(), f\"{f:.3f}\", f\"{size:.2f}\")  # 报告",
+          "explanation": [
+            "为方便对照，程序把整表留在内存中。只算分块梯度时可以逐块读取，整个扫描期间保持参数固定。",
+            "两行的秩都为二。新增列没有提高秩，权重重新分配，但损失相同。末列显示到小数点后两位，不能据此认定浮点误差严格为零。"
+          ],
+          "output": "2 [3.0, 2.5] 0.750 0.00\n2 [3.0, 0.5, 1.0] 0.750 0.00"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10060,6 +10294,14 @@ window.ATLAS_FOCUS = {
     "optimization-disconnected-local": {
       "caption": "仅绘出可行域[-3,-2]和[1,2]上的y=x²；局部最小(−2,4)与全局最小(1,1)都在各自可行分支的边界。",
       "body": "<path d=\"M34 142L303 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 142L165 13\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M45 25Q65 64 85 90 M205 129Q225 116 245 90\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><circle cx=\"85\" cy=\"90\" r=\"4.5\" fill=\"#e2a85c\"/><circle cx=\"205\" cy=\"129\" r=\"4.5\" fill=\"#e2a85c\"/><text x=\"115\" y=\"78\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">局部</text><text x=\"246\" y=\"139\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">全局</text><text x=\"45\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−3</text><text x=\"85\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"165\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"205\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"245\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"307\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text>"
+    },
+    "opt02-step": {
+      "caption": "横轴为迭代次数，纵轴为第二个坐标值。起点重合。蓝实线每次换号且振幅减半，橙虚线只换号。连线用于追踪离散迭代。",
+      "body": "<path d=\"M10 15H36\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><text x=\"43\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#14579b\">步长 3/8</text><path d=\"M171 15H198\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"6 4\"/><text x=\"205\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#a03c13\">步长 1/2</text><path class=\"guide\" d=\"M40 42H296\"/><text x=\"29\" y=\"48\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">1</text><path class=\"guide\" d=\"M40 90H296\"/><text x=\"29\" y=\"96\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><path class=\"guide\" d=\"M40 138H296\"/><text x=\"29\" y=\"144\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">−1</text><path class=\"axis\" d=\"M40 32V142M40 142H300\"/><text x=\"40\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><text x=\"104\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">1</text><text x=\"168\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">2</text><text x=\"232\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">3</text><text x=\"296\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">4</text><path d=\"M40 42L104 138L168 42L232 138L296 42\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"7 5\"/><circle cx=\"40\" cy=\"42\" r=\"4.3\" fill=\"#a03c13\"/><circle cx=\"104\" cy=\"138\" r=\"4.3\" fill=\"#a03c13\"/><circle cx=\"168\" cy=\"42\" r=\"4.3\" fill=\"#a03c13\"/><circle cx=\"232\" cy=\"138\" r=\"4.3\" fill=\"#a03c13\"/><circle cx=\"296\" cy=\"42\" r=\"4.3\" fill=\"#a03c13\"/><path d=\"M40 42L104 114L168 78L232 96L296 87\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><circle cx=\"40\" cy=\"42.0\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"104\" cy=\"114.0\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"168\" cy=\"78.0\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"232\" cy=\"96.0\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"296\" cy=\"87.0\" r=\"4.3\" fill=\"#14579b\"/>"
+    },
+    "opt02-armijo": {
+      "caption": "横轴为步长，纵轴为损失。从右往左读两组试探点。半步时蓝点高于橙点，四分之一步时蓝点低于橙点。图中只画出零到半步的范围。",
+      "body": "<path d=\"M10 15H36\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><text x=\"43\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#14579b\">实际损失</text><path d=\"M171 15H198\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"6 4\"/><text x=\"205\" y=\"21\" text-anchor=\"start\" style=\"font-size:19px;font-weight:600;fill:#a03c13\">损失上限</text><path class=\"guide\" d=\"M40 42H296\"/><text x=\"29\" y=\"48\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">4</text><path class=\"guide\" d=\"M40 92H296\"/><text x=\"29\" y=\"98\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">2</text><path class=\"guide\" d=\"M40 142H296\"/><text x=\"29\" y=\"148\" text-anchor=\"end\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><path class=\"axis\" d=\"M40 32V142M40 142H300\"/><text x=\"40\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0</text><text x=\"168\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0.25</text><text x=\"296\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#1c344b\">0.5</text><path d=\"M40 42Q168 167 296 79.5\" stroke=\"#14579b\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"none\"/><path d=\"M40 42L296 104.5\" stroke=\"#a03c13\" stroke-width=\"2.6\" fill=\"none\" stroke-dasharray=\"7 5\"/><path class=\"axis\" d=\"M168 113.875V73.25\"/><circle cx=\"168\" cy=\"113.875\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"168\" cy=\"73.25\" r=\"4.3\" fill=\"#a03c13\"/><path class=\"axis\" d=\"M296 79.5V104.5\"/><circle cx=\"296\" cy=\"79.5\" r=\"4.3\" fill=\"#14579b\"/><circle cx=\"296\" cy=\"104.5\" r=\"4.3\" fill=\"#a03c13\"/><text x=\"140\" y=\"135\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#14579b\">接受</text><text x=\"259\" y=\"63\" text-anchor=\"middle\" style=\"font-size:19px;font-weight:600;fill:#a03c13\">拒绝</text>"
     }
   }
 };
