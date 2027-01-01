@@ -9946,6 +9946,141 @@ window.ATLAS_FOCUS = {
           "output": "A: mean=0.0, RMS=2.0, peak=6 Hz\nB: mean=0.0, RMS=2.0, peak=3 Hz\nmean=3.0000, scale=1.6330\ntrain z: [-1.2247, 0.0, 1.2247]\ntest z: [3.6742]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "parallel-models",
+      "chapterTitle": "并行计算模型",
+      "intro": "本章从任务与数据分解的实际组织方式入手，区分共享内存与消息传递，再用带权任务依赖图、工作量和跨度解释理想并行性的计算边界。",
+      "lessons": [
+        {
+          "id": "parallel-models-decomposition",
+          "title": "任务分解与数据分解",
+          "english": "Task and data decomposition",
+          "number": "01.01",
+          "definition": "**并行计算**（Parallel computing）将可以同时执行的工作分配给多个执行单元，以提高吞吐量或缩短完成时间。分解首先明确哪些工作可以独立进行、哪些必须等待结果，以及单元之间需要怎样交换数据。",
+          "formula": "\\[n=pq+r,\\quad 0\\le r<p\\]\\[n_i=q+\\mathbf{1}_{i<r},\\quad 0\\le i<p.\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "按操作还是按数据划分",
+              "body": "**任务分解**（Task decomposition）将不同操作或功能组织成可调度任务，例如读取、滤波、提取特征、写出结果；哪些任务可并行取决于输入输出依赖。**数据分解**（Data decomposition）让多个执行单元对不同数据块执行相同或类似操作，如分别统计不同传感器数据片段。二者可以组合，不能简单把任务分解对应单独进程、数据分解对应线程。一段数据独立也不意味着算法独立：例如相邻样本差分跨分块边界时，仍需获得相邻块边界样本。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "等成本任务与余数分配",
+              "body": "假设 n 个等成本任务分配到 p 个相同执行单元，p为正整数。用整数除法得到商q和余数r；前r个单元得到q+1个任务，其余得到q个，总量恰好为n。连续数据块的起点可写成 \\(a_i=iq+\\min(i,r)\\)，对应半开区间 \\([a_i,a_i+n_i)\\)，因此各块不重叠并覆盖整个索引空间。若 n 小于 p，部分单元为空是正常的。真实任务耗时可能因输入内容或缓存而不同，均衡任务数不总能均衡运行时间；过细分块又增加调度开销。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "流水线与可同时执行的工作",
+              "body": "流水线把不同处理阶段串接，不同数据项可同时位于不同阶段。对固定阶段用时、无额外开销、每阶段有独立单元的理想模型，首项仍须依次完成各阶段；填充后最慢阶段决定稳定产出速率。数据并行则可让多个单元同时执行相同处理阶段，两种方式可组合，但可能需要额外缓冲和同步。流水线的延迟与吞吐量详细关系参见本章已有的跨学科入口；扩展效率与实测诊断参见并行性能章。"
+            }
+          ],
+          "example": "将17个等成本、连续编号的任务分给4个执行单元。用0开始的半开区间写出每份负责的编号。",
+          "examples": [
+            {
+              "prompt": "将17个等成本、连续编号的任务分给4个执行单元。用0开始的半开区间写出每份负责的编号。",
+              "solution": "整数商4、余数1，份额分别5、4、4、4。依次为[0,5)、[5,9)、[9,13)、[13,17)，互不重叠且完全覆盖。"
+            },
+            {
+              "prompt": "两个独立处理阶段耗时2 ms和5 ms，各占一个专用单元。连续输入四项、忽略缓冲与切换开销。首项完成时间及全部完成时间分别是多少？",
+              "solution": "首项经过两阶段需7 ms。后续受第二阶段限制，每5 ms完成一项；第四项完成时间为 \\(7+3\\times5=22\\) ms。首项延迟为7 ms（不计排队等待），不等于稳态产出间隔5 ms。"
+            }
+          ],
+          "mistake": "并非只要任务数均衡就能均衡运行时间；数据分块需要检查边界依赖，流水线吞吐和单项延迟不同。",
+          "diagram": "parallel-partition-new"
+        },
+        {
+          "id": "parallel-models-shared-distributed",
+          "title": "共享内存与分布式内存",
+          "english": "Shared-memory and distributed-memory models",
+          "number": "01.02",
+          "definition": "**共享内存模型**（Shared-memory model）允许执行单元通过共同的逻辑地址空间访问数据；**分布式内存模型**（Distributed-memory model）中，各执行单元主要使用自己的本地内存，通过通信协调结果。它们是程序组织和数据访问的模型，不是对所有硬件的唯一二分法。",
+          "formula": "\\[T_{\\rm msg}=\\alpha+\\beta m\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "共享对象与同步的边界",
+              "body": "典型多线程程序可以通过共享变量交换数据。若两个线程同时修改同一个计数器，普通读取、加一、写回不是一个不可分割操作，可能丢失更新；按算法需求使用锁、原子操作或归约等同步方式。对只读数据并行读取通常不需要为每次读取加锁，但要确保对象已经正确发布且没有并发写入。共享地址空间也不保证每次内存访问的代价相同；缓存、内存位置和一致性流量会影响实际性能。操作系统同步和体系结构一致性分别见已有章节。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "局部数据、消息与通信代价",
+              "body": "分布式内存模型常由不同进程持有各自数据块，需要发送、接收或集合通信来交换边界与局部结果。MPI（Message Passing Interface）提供常用消息传递接口；在同一节点上也能使用MPI，不能由MPI就断定一定跨网络。简化通信代价模型令 \\(m\\) 为一次消息的字节数、\\(\\alpha\\) 为固定启动时间、\\(\\beta\\) 为每字节时间；忽略竞争、协议切换与重叠时有上式。多个小消息合并可能减少启动开销，但也可能增加等待时间和存储需求，实际测量必须明确网络、运行时和消息大小。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "归约与混合组织",
+              "body": "例如计算大数组总和，先在各执行单元本地计算局部和，再将其归约为总和；避免每处理一个元素就写同一共享计数器或发送一条消息。在共享内存可由各线程写各自槽位后有序汇总，在分布式内存可使用集合归约。数学加法可结合，而有限精度浮点加法不严格满足结合律，改变归约树可能产生小数值差异。实际集群常使用节点间消息传递和节点内线程并行的混合模式，数据所有权、同步、通信边界与正确性要明确。"
+            }
+          ],
+          "example": "三个独立数据块的本地和分别12、−3、8。与每见一个元素就更新共享变量相比，先本地归约有什么结果及好处？",
+          "examples": [
+            {
+              "prompt": "三个独立数据块的本地和分别12、−3、8。与每见一个元素就更新共享变量相比，先本地归约有什么结果及好处？",
+              "solution": "全局和为12−3+8=17。先本地累加再汇总只需交换或同步三个局部结果，减少共享写入冲突和通信次数；整数精确加法结果不变。浮点数仍需考虑归约顺序。"
+            },
+            {
+              "prompt": "简化消息代价α=6 μs、β=0.01 μs/B。两条100 B消息依次发送，或合成一条200 B发送，忽略其他开销时分别耗时多少？",
+              "solution": "分别为 \\(2(6+0.01\\times100)=14\\) μs，合并为 \\(6+0.01\\times200=8\\) μs，减少一次启动成本6 μs。若消息需等待较晚数据，实际合并收益可能降低。"
+            }
+          ],
+          "mistake": "共享内存并不天然消除同步；分布式消息启动成本不等同于每字节成本，简模不是实机性能保证。"
+        },
+        {
+          "id": "parallel-models-dependency",
+          "title": "任务依赖图与关键路径",
+          "english": "Task dependency graph and critical path",
+          "number": "01.03",
+          "definition": "**任务依赖图**（Task dependency graph）以节点表示任务，以有向边表示必须满足的先后依赖。对于有限无环任务图，**关键路径**（Critical path）是累计任务代价最大的有向路径；它限制了即使执行单元无限多时仍需等待的最短理想时间。",
+          "formula": "\\[F_v=t_v+\\max_{u\\in\\mathrm{Pred}(v)}F_u\\]\\[W=\\sum_v t_v,\\quad S=\\max_v F_v\\]\\[T_p\\ge\\max(W/p,S).\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "有向无环图中的任务就绪",
+              "body": "**有向无环图**（Directed acyclic graph，DAG）是没有有向环的有限有向图。在这里任务只有当其所有前驱任务完成后才就绪。拓扑序将每个前驱放在其后继之前，通常不唯一。图中A之后 B 与 C 可同时开始，而 D 必须等待 B、C 两个结果，再执行 E。若存在有向环，就无法得到满足所有边的拓扑序：在固定的一次性任务模型中至少有环上任务永远不能就绪。迭代计算需按轮次展开依赖或另行定义其执行规则。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "工作量、跨度和最短完成时间下界",
+              "body": "令每个任务代价 \\(t_v>0\\)，假设每个执行单元同速、一次执行一个任务、边不含通信延迟、任务之间无额外资源竞争。**工作量**（Work）为全部任务代价之和W；**跨度**（Span）S为关键路径累计代价。按拓扑序计算最早完成时刻 \\(F_v\\) 时，无前驱节点的最大值约定为0。P个单元在时间T内总执行容量至多PT，故 \\(T_p\\ge W/p\\)；依赖路径上的任务必须依次完成，故 \\(T_p\\ge S\\)。两约束同时成立，得到前述下界；无限个单元的理想模型可在任务就绪时立即执行，达到S。W/S描述平均可用并行度，并非每一时刻都存在W/S个就绪任务，也不等同于实际加速比。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "从下界到合法调度",
+              "body": "下界不保证有限单元和不可分割任务时可达到。即使没有依赖，若三个任务均需2个时间单位而只有两个单元，W/p=3、S=2，所以理论下界3；但不可抢占执行下必须有单元承担两个任务，实际最短4。合法调度要同时满足任务的先后约束、执行单元容量及任务可否被拆分、迁移或抢占的规则。系统实现还可能存在通信等待、内存共享和调度成本；本模型不计这些因素，因此不能当作实测预测。诊断实际扩展效率参见并行效率与性能诊断章节。"
+            }
+          ],
+          "example": "任务A、B、C、D、E用时分别3、4、2、3、2。A之后B与C；B、C均完成后D；D之后E。计算W、S及2单元时间下界，并给出一个合法达到该下界的调度。",
+          "examples": [
+            {
+              "prompt": "任务A、B、C、D、E用时分别3、4、2、3、2。A之后B与C；B、C均完成后D；D之后E。计算W、S及2单元时间下界，并给出一个合法达到该下界的调度。",
+              "solution": "W=14；最早完成A=3、B=7、C=5、D=10、E=12，因此S=12。2单元下界 \\(\\max(14/2,12)=12\\)。单元1：A[0,3)、B[3,7)、D[7,10)、E[10,12)；单元2：C[3,5)。其他时间可空闲，依赖均满足且总时间12。"
+            },
+            {
+              "prompt": "四个相互独立且不可抢占任务均耗时3，只有3个单元。求W/p与S下界及最短完成时间。",
+              "solution": "W=12，S=3，W/p=4，故下界4。至少一个单元须做两个任务，耗时6；安排三个任务在[0,3)，剩余一个在[3,6)即可达到6。下界4并非可直接实现的调度。"
+            }
+          ],
+          "mistake": "关键路径以节点权重累计而非节点数量为准；W/p与S是下界并非通用等式，不可忽略任务粒度和依赖。",
+          "diagram": "parallel-dependency-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：拓扑排序与带权任务关键路径",
+          "language": "python",
+          "intro": "使用Python 3.9以上标准库graphlib，用原创五节点DAG计算每个任务的最早完成时刻、总工作量与跨度，并演示遇到有向环时拒绝。",
+          "code": "from graphlib import TopologicalSorter, CycleError\nfrom math import isfinite\n\ndef work_span(cost, preds):\n    # 所有任务必须有显式正的有限代价，依赖必须指向已定义任务。\n    if set(cost) != set(preds) or not cost:\n        raise ValueError(\"nonempty tasks must match predecessor keys\")\n    if any(not isfinite(t) or t <= 0 for t in cost.values()):\n        raise ValueError(\"task costs must be positive finite\")\n    if any(p not in cost for parents in preds.values() for p in parents):\n        raise ValueError(\"unknown predecessor\")\n    # static_order会检查环；每个前驱排在任务之前。\n    order = list(TopologicalSorter(preds).static_order())\n    finish = {}\n    for task in order:\n        earliest = max((finish[p] for p in preds[task]), default=0)\n        finish[task] = earliest + cost[task]\n    return sum(cost.values()), max(finish.values()), finish\n\ncost = {\"A\": 3, \"B\": 4, \"C\": 2, \"D\": 3, \"E\": 2}\npreds = {\"A\": [], \"B\": [\"A\"], \"C\": [\"A\"],\n         \"D\": [\"B\", \"C\"], \"E\": [\"D\"]}\nw, span, finish = work_span(cost, preds)\nprint(f\"work={w}, span={span}\")\nprint(\"earliest finish:\", {v: finish[v] for v in cost})\nprint(f\"2 processors lower bound={max(w/2, span):g}\")\ntry:\n    work_span({\"A\": 1, \"B\": 1}, {\"A\": [\"B\"], \"B\": [\"A\"]})\nexcept CycleError:\n    print(\"cycle rejected\")",
+          "explanation": [
+            "字典键为任务，preds中的值是前驱任务；先检查正有限代价、未知前驱及任务集合一致，再由TopologicalSorter生成拓扑序。",
+            "沿拓扑序计算最早完成时刻，A=3、B=7、C=5、D=10、E=12。总工作量14，跨度12，两个单元最短时间下界12。",
+            "有向环导致CycleError。本例只分析依赖，不执行实际并行任务；数值是理想模型计算结果而非运行时间测量。"
+          ],
+          "output": "work=14, span=12\nearliest finish: {'A': 3, 'B': 7, 'C': 5, 'D': 10, 'E': 12}\n2 processors lower bound=12\ncycle rejected"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10652,6 +10787,14 @@ window.ATLAS_FOCUS = {
     "feature-nonlinear-redundancy-new": {
       "caption": "六个等权样本满足y=x²；两侧点对称而导致线性相关为零，并非没有确定性关系。",
       "body": "<path d=\"M30 142L312 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 142L165 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"147\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><text x=\"311\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><circle cx=\"45\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"45\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−3</text><circle cx=\"85\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"85\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><circle cx=\"125\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"125\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><circle cx=\"205\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"205\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><circle cx=\"245\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"245\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><circle cx=\"285\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"285\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"148\" y=\"39\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9</text><text x=\"148\" y=\"99\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"148\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"240\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y=x²</text>"
+    },
+    "parallel-partition-new": {
+      "caption": "连续索引从0到17的半开区间分块示意。上段宽度按每任务18图形单位绘制，块内数字为任务数；下段标出对应处理单元。",
+      "body": "<text x=\"165\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">17个等成本任务</text><rect x=\"12\" y=\"35\" width=\"90\" height=\"43\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"57.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">5</text><path d=\"M57.0 78L57.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"12\" y=\"94\" width=\"90\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"57.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P0</text><rect x=\"102\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"138.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M138.0 78L138.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"102\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"138.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P1</text><rect x=\"174\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"210.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M210.0 78L210.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"174\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"210.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P2</text><rect x=\"246\" y=\"35\" width=\"72\" height=\"43\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282.0\" y=\"62\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">4</text><path d=\"M282.0 78L282.0 93\" stroke=\"#4ca9b1\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"246\" y=\"94\" width=\"72\" height=\"33\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282.0\" y=\"116\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">P3</text><text x=\"12\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"102\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"174\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9</text><text x=\"246\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">13</text><text x=\"318\" y=\"159\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">17</text>"
+    },
+    "parallel-dependency-new": {
+      "caption": "节点标签是任务代价，箭头表示前驱到后继。绿色关键路径A→B→D→E累计代价12，C虽然更短仍须完成后D才可就绪。",
+      "body": "<path d=\"M73 80L87 42 M88.02536461801654 48.92449473969905L87 42L81.72724545955828 46.60413504974075\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M73 80L87 132 M82.1623767062422 126.94061259956386L87 132L88.64354867783089 125.19568168413615\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 42L165 80 M159.16911659828102 76.12691353626619L165 80L165.1086501336872 73.00084325447345\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M145 132L165 80 M165.9270515791099 86.9383409666627L165 80L159.66247549970115 84.52888862842856\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M225 80L249 80 M242.8569220667674 83.35597877022943L249 80L242.8569220667674 76.64402122977057\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"8\" y=\"61\" width=\"65\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"40.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A:3</text><rect x=\"86\" y=\"23\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"48\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B:4</text><rect x=\"86\" y=\"113\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"115.5\" y=\"138\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C:2</text><rect x=\"165\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"194.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">D:3</text><rect x=\"249\" y=\"61\" width=\"59\" height=\"38\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"278.5\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">E:2</text><text x=\"237\" y=\"161\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">关键路径：12</text>"
     }
   }
 };
