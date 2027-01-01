@@ -4585,6 +4585,274 @@ window.ATLAS_FOCUS = {
           "diagram": "eigen-quadratic-covariance-ellipses"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "power-electronics-power-devices",
+      "chapterTitle": "功率半导体与实际开关",
+      "intro": "负载电流只有 \\(4\\,\\mathrm A\\)，刚接手的开关管却短暂流过 \\(6\\,\\mathrm A\\)。这多出的电流从哪里来？从二极管的过零点开始，沿同一条换流路径追到开关发热、结温和栅极时序。先修内容是二极管与场效应管的端口特性、电路节点定律和周期平均。全章采用低压纸面模型，曲线、限值和参数均为教学假设，不代表产品数据或实物操作条件。",
+      "lessons": [
+        {
+          "id": "power-electronics-power-devices-power-diode",
+          "title": "功率二极管的通态压降、反向恢复与肖特基势垒",
+          "english": "Power diodes, reverse recovery and Schottky barriers",
+          "number": "01.01",
+          "definition": "电感让负载电流在几十纳秒内近似不变。开关管接通时，原先承载这股电流的二极管需要把它交给开关管，这个过程称为**换流**（commutation）。取二极管电流 \\(i_D\\) 从阳极到阴极为正，端电压 \\(v_D\\) 为阳极电位减阴极电位。图中过零后仍有一股反向电流，直到器件恢复阻断，这段动态过程称为**反向恢复**（reverse recovery）。",
+          "formula": "以电流过零点为时间原点，按约定的恢复终点 \\(t_{\\rm rr}\\) 截止。对图中只有一个负瓣的波形，**反向恢复电荷**（reverse recovery charge）取正值，\\[Q_{\\rm rr}=-\\int_0^{t_{\\rm rr}}i_D(t)\\,\\mathrm dt.\\]若负瓣近似三角形，反向峰值的大小为 \\(I_{\\rm RM}\\)，则\\[Q_{\\rm rr}\\simeq I_{\\rm RM}t_{\\rm rr}/2.\\]面积的单位是库仑。图中取回到零为终点，资料也可能用指定比例或切线外推，比较前须统一定义。",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "从正向曲线取两点估算发热",
+              "body": "**功率二极管**（power diode）在正向承担负载电流，反向由耗尽区支撑电压。取固定结温、目标电流附近的两点，压降增量除以电流增量得到斜率电阻 \\(r_F\\)，延长直线得到截距 \\(V_0\\)。在这段范围内 \\(v_D\\simeq V_0+r_F i_D\\)。令 \\(i_F\\) 为正向导通段的电流，其余时间置零，尖括号表示全周期平均。把瞬时功率平均得\\[P_F=V_0\\langle i_F\\rangle+r_F\\langle i_F^2\\rangle.\\]截距项看平均电流，斜率项看均方电流。截距是拟合量，不能据此推断微小电流下的开启电压。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "为什么电流能穿过零点",
+              "body": "常见硅功率结型二极管在两个重掺杂区之间保留轻掺杂漂移区以承受反压。正向注入的电子和空穴提高这一区域的电导。外部电路迫使电流下降时，过剩载流子仍需复合或从端口抽出。过零只说明端口电流瞬时为零，内部存储的电荷尚可很多。抽取后耗尽区扩展，端电压转向反偏，结电容的充电也能出现在测得的电流中。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "负瓣怎样加到开关管上",
+              "body": "在两条支路共同供给恒定电流 \\(I_L\\) 的简化节点，忽略其他电容支路，开关电流为 \\(i_S=I_L-i_D\\)。在负峰处，开关既给负载供电，又抽取二极管电荷。若额外电流流过开关时其压降近似为母线电压 \\(V_b\\)，附加能量的量级为 \\(V_bQ_{\\rm rr}\\)。实际分配取决于两个器件各自的电压波形。恢复末段越陡，寄生电感造成的电压扰动可能越大，即使电荷面积相同也如此。"
+            },
+            {
+              "number": "01.01.04",
+              "title": "肖特基器件仍有反向电流",
+              "body": "**肖特基二极管**（Schottky diode）利用金属与半导体间的势垒整流。理想单极工作时主要由多数载流子输运，少了上述少数载流子存储过程。反压变化时仍有结电容位移电流，稳态还有漏电。低压硅肖特基常有较小的正向压降，选用时要检查高温反向漏电与耐压。碳化硅肖特基可利用较高的临界电场承受较大反压。复合结构在浪涌下可能出现双极注入，须按具体器件核对。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "假定正向曲线上 \\(2\\,\\mathrm A\\) 对应 \\(0.60\\,\\mathrm V\\)，\\(6\\,\\mathrm A\\) 对应 \\(0.80\\,\\mathrm V\\)。每周期以 \\(4\\,\\mathrm A\\) 导通一半时间，求正向平均功耗。",
+              "solution": "斜率为 \\(0.20/4=0.05\\,\\Omega\\)，截距为 \\(0.50\\,\\mathrm V\\)。平均电流是 \\(2\\,\\mathrm A\\)，均方电流为 \\(8\\,\\mathrm{A^2}\\)。两项分别为 \\(1.0\\) 和 \\(0.4\\,\\mathrm W\\)，合计 \\(1.4\\,\\mathrm W\\)。直接用导通压降 \\(0.70\\,\\mathrm V\\) 乘 \\(4\\,\\mathrm A\\) 再乘一半也得到同一结果。"
+            },
+            {
+              "prompt": "按图读出负瓣电荷。若 \\(I_L=4\\,\\mathrm A\\)，\\(V_b=12\\,\\mathrm V\\)，求接手管的峰值电流和上述附加能量估值。",
+              "solution": "负瓣两段宽度分别为 \\(10\\) 和 \\(20\\,\\mathrm{ns}\\)，高均为 \\(2\\,\\mathrm A\\)。面积之和为 \\(30\\,\\mathrm{nC}\\)。负峰时 \\(i_S=4-(-2)=6\\,\\mathrm A\\)。若按恒压估计，能量为 \\(360\\,\\mathrm{nJ}\\)。若实测开通能量已含这一过程，就不能再加一次。"
+            }
+          ],
+          "example": "假定正向曲线上 \\(2\\,\\mathrm A\\) 对应 \\(0.60\\,\\mathrm V\\)，\\(6\\,\\mathrm A\\) 对应 \\(0.80\\,\\mathrm V\\)。每周期以 \\(4\\,\\mathrm A\\) 导通一半时间，求正向平均功耗。",
+          "mistake": "只给恢复时间无法确定电荷。比较两张曲线还要对齐原正向电流、换流电流斜率、反压、结温与积分终点。重复峰值反向电压、平均正向电流和非重复浪涌电流也各有自己的试验条件。",
+          "diagram": "pd01-power-diode"
+        },
+        {
+          "id": "power-electronics-power-devices-power-transistors",
+          "title": "硅功率管、碳化硅与氮化镓的选型取舍",
+          "english": "Silicon MOSFETs, IGBTs and wide-bandgap power switches",
+          "number": "01.02",
+          "definition": "关断时要让电场分布在足够宽的区域，导通时又希望电流穿过这一区域时压降很小。两项要求都落在**漂移区**（drift region）上。图中比较两种处理办法的通态结果。蓝线代表充分增强的硅功率场效应管，橙线代表有少数载流子注入的双极型功率开关。横轴是正向电流 \\(I\\)，纵轴是通态压降 \\(V\\)。",
+          "formula": "在给定栅压和结温下，把第一种器件的漏源导通电阻记为 \\(R\\)。在有限电流范围内，将第二种器件的集射压降拟合为截距 \\(V_k\\) 加斜率项 \\(rI\\)。\\[V_{\\rm DS}\\simeq RI,\\qquad V_{\\rm CE}\\simeq V_k+rI.\\]若 \\(R>r\\)，等压降点为\\[I_\\times=\\frac{V_k}{R-r}.\\]同一电流下压降相等意味着瞬时通态功率相等。只有交点落在两个模型的有效区间内，比较才有意义。",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "硅场效应管怎样同时实现导通和阻断",
+              "body": "常见纵向**功率金属氧化物半导体场效应晶体管**（power metal-oxide-semiconductor field-effect transistor，MOSFET）把源极放在芯片正面、漏极放在背面。对增强型 \\(n\\) 沟道器件，正栅压在体区表面形成反型沟道，电子经沟道进入漂移区。去掉沟道后，体区与漂移区的结承担正向阻断电压。常规硅结构提高耐压通常需要更厚、更轻掺杂的漂移区，导通电阻也随之增加。超结结构通过相邻异型掺杂区的电荷补偿改变这种折衷。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "电导调制留下关断尾流",
+              "body": "**绝缘栅双极型晶体管**（insulated-gate bipolar transistor，IGBT）用绝缘栅控制沟道，集电极侧的注入层向漂移区提供空穴。两种载流子增多使漂移区电阻下降，称为**电导调制**（conductivity modulation）。关断时沟道虽已消失，部分载流子仍在复合或抽出，集射电压升高后仍有尾电流，关断能量可能显著增加。普通 IGBT 不能靠反向开通沟道替代续流二极管，须确认是否另有反并联或集成反向通路。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "材料和器件结构是两个选择",
+              "body": "**碳化硅**（silicon carbide，SiC）具有较高的临界击穿电场。同等阻断要求下，其 MOSFET 漂移区可做得更薄、掺杂更高，减少对双极注入的依赖。仍要计入沟道电阻、输出电容和体二极管的恢复。硅与碳化硅功率 MOSFET 的体区结形成**体二极管**（body diode），常见电子沟道管的体二极管从源极向漏极导电。沟道充分开启时也可反向导电。"
+            },
+            {
+              "number": "01.02.04",
+              "title": "氮化镓关断时为何还能反向续流",
+              "body": "在常见横向增强型**氮化镓**（gallium nitride，GaN）**高电子迁移率晶体管**（high-electron-mobility transistor，HEMT）中，异质结界面的二维电子气形成低阻通道。单片器件没有硅功率管那样的体二极管。若漏极比源极电位低到使栅相对漏极足够正，沟道可反向导通。死区内仍有压降和输出电容充放电。带硅管的级联结构要另查反向通路，不能把单片器件的结论直接套用。"
+            },
+            {
+              "number": "01.02.05",
+              "title": "先排除不满足约束的候选",
+              "body": "先用含过冲的阻断电压、脉冲电流、反向通路和栅压范围筛选，再把剩余器件放到同一温度、负载和驱动条件下算损耗。较大的芯片可能降低电阻，也可能增加栅电荷和输出电容。高频时每次转换节省的能量会被频率放大，封装电感和驱动回路也更关键。典型曲线便于估算，保证边界要看注明条件的最大值、最小值和适用范围。缺少保证时要留作验证项。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中假定 \\(R=50\\,\\mathrm{m\\Omega}\\)，\\(V_k=0.8\\,\\mathrm V\\)，\\(r=10\\,\\mathrm{m\\Omega}\\)。两模型在 \\(4\\) 至 \\(24\\,\\mathrm A\\) 内有效。求交点，再比较两个端点。",
+              "solution": "由 \\(0.8/0.04=20\\,\\mathrm A\\) 得交点压降 \\(1\\,\\mathrm V\\)。在 \\(4\\,\\mathrm A\\) 时蓝线为 \\(0.20\\,\\mathrm V\\)，橙线为 \\(0.84\\,\\mathrm V\\)。在 \\(24\\,\\mathrm A\\) 时分别为 \\(1.20\\) 与 \\(1.04\\,\\mathrm V\\)，大小反转。图中的端点只表示拟合范围，并未给出允许电流。"
+            },
+            {
+              "prompt": "另有两只候选开关甲、乙。每周期一半时间通过 \\(4\\,\\mathrm A\\)。同工况下甲的电阻是 \\(50\\,\\mathrm{m\\Omega}\\)，每周期开关能量 \\(1.2\\,\\mathrm{\\mu J}\\)。乙为 \\(25\\,\\mathrm{m\\Omega}\\) 和 \\(3.2\\,\\mathrm{\\mu J}\\)。只比较这两项，何时乙更省电？",
+              "solution": "乙每秒少耗的通态能量折合功率为 \\(4^2\\times0.5\\times0.025=0.20\\,\\mathrm W\\)，每次开关周期却多耗 \\(2\\,\\mathrm{\\mu J}\\)。两项抵消时频率为 \\(100\\,\\mathrm{kHz}\\)。在保持电流波形和单次能量不变的前提下，低于此频率乙占优。实际还须重新检查温升和驱动功耗。"
+            }
+          ],
+          "example": "图中假定 \\(R=50\\,\\mathrm{m\\Omega}\\)，\\(V_k=0.8\\,\\mathrm V\\)，\\(r=10\\,\\mathrm{m\\Omega}\\)。两模型在 \\(4\\) 至 \\(24\\,\\mathrm A\\) 内有效。求交点，再比较两个端点。",
+          "mistake": "硅和宽禁带描述材料，MOSFET 和 IGBT 描述器件结构。用某一条通态曲线给整类材料划定固定的优劣分界，会遗漏负载分布、反向换流和关断尾流。",
+          "diagram": "pd01-power-transistors"
+        },
+        {
+          "id": "power-electronics-power-devices-switching-loss",
+          "title": "从电压电流波形计算通态、开关与寄生损耗",
+          "english": "Conduction loss, switching energy and parasitic loops",
+          "number": "01.03",
+          "definition": "现在把二极管的恢复暂时拿掉，让开关去接手近似恒定的电感电流。开通过程中，续流支路先钳住电压，直到电流交接完成，开关两端的电压才下降。在电压与电流仍显著重叠时强制转换称为**硬开关**（hard switching）。图中蓝线电压与橙线电流的瞬时乘积给出下方的功率脉冲。",
+          "formula": "取电流 \\(i\\) 流入电压 \\(v\\) 的正端。周期为 \\(T\\)，频率 \\(f_s=1/T\\)。在内部储能每周期复原、另计栅端能量时，主端口平均吸收功率为\\[P=\\frac1T\\int_0^T v(t)i(t)\\,\\mathrm dt.\\]用互不重叠的窗口划分通态、阻断和两次转换。每周期各开关一次，忽略阻断漏电，开通与关断窗口的能量分别为 \\(E_{\\rm on},E_{\\rm off}\\)，则\\[P\\simeq P_{\\rm cond}+P_{\\rm sw},\\]\\[P_{\\rm sw}=f_s(E_{\\rm on}+E_{\\rm off}).\\]单个窗口的端口能量可能包含可回收的储能，不能把每个瞬时尖峰都直接当作发热。",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "先把不导通的时间也算进有效值",
+              "body": "设 \\(i_c\\) 仅在通态窗口等于沟道电流，其余为零。若窗口内电阻近似恒定，则 \\(P_{\\rm cond}=R\\langle i_c^2\\rangle\\)。平顶电流为 \\(I\\)、通态占比为 \\(D\\) 时，\\[I_{\\rm rms}=I\\sqrt D,\\quad P_{\\rm cond}=RI^2D.\\]若通态电流围绕 \\(I\\) 线性扫过峰峰值 \\(\\Delta I\\)，零均值三角分量的均方值为 \\((\\Delta I)^2/12\\)，通态功率随之变为\\[P_{\\rm cond}=RD\\big[I^2+(\\Delta I)^2/12\\big].\\]有截距的通态模型还要单独保留平均电流项。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "图中两个三角形为什么能相加",
+              "body": "图上前 \\(8\\,\\mathrm{ns}\\) 电压保持 \\(12\\,\\mathrm V\\)，电流从零升至 \\(4\\,\\mathrm A\\)。接着 \\(12\\,\\mathrm{ns}\\) 电流不变，电压降至近零。两段的功率峰值都是 \\(48\\,\\mathrm W\\)。忽略小通态压降，两个三角形的面积之和为\\[E_{\\rm on}\\simeq \\tfrac12 V_b I t_{\\rm on},\\]其中 \\(t_{\\rm on}\\) 只含这两段。若电压和电流在同一时间内同时线性反向变化，令归一化时间为 \\(x\\)，积分系数变为 \\(\\int_0^1 x(1-x)\\,\\mathrm dx=1/6\\)。系数由波形决定，纯延迟不能直接计入重叠时间。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "恢复电荷和电容储能应放在哪一项",
+              "body": "采用双脉冲测试给出的开关能量时，先查测试母线、电流、结温、栅电阻、对侧器件及积分边界。若开通波形已包含对侧恢复尖峰，不再叠加 \\(V_bQ_{\\rm rr}\\)。记关断器件的微分输出电容为 \\(C_{\\rm oss}(v)\\)，充到 \\(V_b\\) 所存的能量为\\[E_{\\rm oss}=\\int_0^{V_b}vC_{\\rm oss}(v)\\,\\mathrm dv.\\]只有电容近似恒定时才化为 \\(CV_b^2/2\\)。先追踪下一次换流时这部分能量由哪里吸收或回收，再判断是否另计。两只器件各自的端口积分与整条回路的能量估值也不能混加。"
+            },
+            {
+              "number": "01.03.04",
+              "title": "寄生电感把关断速度变成电压应力",
+              "body": "沿高频电流变化的闭合路径找到局部供电电容、开关管、换流支路和互连。设该路径的等效**寄生电感**（parasitic inductance）为 \\(L_\\sigma\\)。关断电流快速下降时，电感趋向维持原方向的电流，可能把管端电压推到母线以上。过冲量级为\\[\\Delta V\\simeq L_\\sigma\\left\\lvert\\frac{\\mathrm di}{\\mathrm dt}\\right\\rvert.\\]磁场储能 \\(L_\\sigma I^2/2\\) 可能转到电容中并产生振铃，也可能由钳位支路吸收。只有确认每周期耗散的份额与位置后才能折算为该处功耗。共用源极电感还会改变芯片实际栅源电压。"
+            },
+            {
+              "number": "01.03.05",
+              "title": "把驱动电源单独列账",
+              "body": "若驱动器每周期从单极电源 \\(V_g\\) 取出一次总栅电荷 \\(Q_g\\)，没有能量回收，充放电所需的电源功率约为 \\(P_g=Q_gV_g f_s\\)。能量耗散在驱动级、外部电阻和芯片内部栅电阻等位置。静态电流与隔离电源损耗另算。只求主开关结温时，不能把整个驱动电源功率归给开关芯片。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "沿用图中开通波形，关断按同样的分段原则取总宽 \\(30\\,\\mathrm{ns}\\)。取 \\(D=0.5\\)、\\(R=50\\,\\mathrm{m\\Omega}\\)、\\(f_s=100\\,\\mathrm{kHz}\\)。求一只管的主端口损耗。",
+              "solution": "通态功率为 \\(0.05\\times16\\times0.5=0.40\\,\\mathrm W\\)。功率三角形的面积分别为 \\(0.48\\) 和 \\(0.72\\,\\mathrm{\\mu J}\\)。每秒有十万对脉冲，故开关功率为 \\(0.12\\,\\mathrm W\\)，合计 \\(0.52\\,\\mathrm W\\)。这里 \\(D\\) 指平顶段占全周期的比例，转换时间另留，未加入恢复、电容与尾流。"
+            },
+            {
+              "prompt": "另一次关断中，假定 \\(10\\,\\mathrm{nH}\\) 的回路电感承受 \\(4\\,\\mathrm A\\) 在 \\(8\\,\\mathrm{ns}\\) 内线性下降。估算过冲和初始磁场能量。",
+              "solution": "下降速率大小为 \\(0.5\\,\\mathrm{A/ns}\\)，过冲约 \\(5\\,\\mathrm V\\)。若全部叠到 \\(12\\,\\mathrm V\\) 母线上，管端约为 \\(17\\,\\mathrm V\\)。初始储能为 \\(80\\,\\mathrm{nJ}\\)。实际峰值还受电容、其他支路和钳位影响，不能凭这一估计确定耐压。"
+            }
+          ],
+          "example": "沿用图中开通波形，关断按同样的分段原则取总宽 \\(30\\,\\mathrm{ns}\\)。取 \\(D=0.5\\)、\\(R=50\\,\\mathrm{m\\Omega}\\)、\\(f_s=100\\,\\mathrm{kHz}\\)。求一只管的主端口损耗。",
+          "mistake": "用全周期有效值时再乘一次占空比会低估发热。用实测波形积分还需校正电压和电流通道的相对延迟及零点，纳秒量级的错位就能显著改变窄脉冲面积。",
+          "diagram": "pd01-switching-loss"
+        },
+        {
+          "id": "power-electronics-power-devices-safe-operating",
+          "title": "从安全工作区和热阻判断降额与脉冲风险",
+          "english": "Safe operating area, thermal limits and derating",
+          "number": "01.04",
+          "definition": "假设一个开关在启动时暂时承受 \\(12\\,\\mathrm V\\) 和 \\(3\\,\\mathrm A\\)。单看电压、电流都不大，两者相乘却有 \\(36\\,\\mathrm W\\)。在给定脉宽、初温、工作方式和散热条件下，器件允许同时承受的电压与电流组合称为**安全工作区**（safe operating area，SOA）。图中蓝色区只演示如何读一条假设的单脉冲边界。",
+          "formula": "图中用线性坐标，假设初始壳温 \\(25\\,^\\circ\\mathrm C\\)、单次矩形脉冲宽 \\(1\\,\\mathrm{ms}\\)。令 \\(V\\) 为漏源电压，\\(I\\) 为漏电流。先限制 \\(0<V\\le20\\,\\mathrm V\\)，再同时满足\\[I\\le V/R_m,\\quad I\\le6\\,\\mathrm A,\\]\\[VI\\le24\\,\\mathrm W.\\]这里 \\(R_m=0.25\\,\\Omega\\) 仅用于这张读图练习，表示充分增强时模型可达到的最小电阻。阴影上沿取三个电流上限中的最小值。",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "沿边界从左向右读",
+              "body": "在左侧，给定电压只能推动有限电流。到 \\(2\\,\\mathrm V\\) 时电阻线已允许 \\(8\\,\\mathrm A\\)，但封装或芯片电流上限先截到 \\(6\\,\\mathrm A\\)。越过 \\(4\\,\\mathrm V\\) 后，定功率双曲线更紧。最右边由阻断电压截断。真实曲线常用双对数坐标，定功率段呈斜率为负一的直线。在线性放大状态还可能因局部温升引起电流集中，允许值会低于简单的定功率线。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "标注的温度测在哪里",
+              "body": "**结温**（junction temperature）\\(T_j\\) 指芯片有源区温度，壳温 \\(T_c\\) 是封装指定参考点温度，环境温度 \\(T_a\\) 指规定条件下的周围介质温度。数据表中维持低壳温时的连续电流与板上自然冷却时可用的电流可能相差很大。绝对最大额定值不能同时套用。**降额**（derating）是随温度、工作条件和所需裕量收紧可用上限。还要分清允许工作结温、存储温度与自行设定的设计目标。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "稳态温差按同一条热路径计算",
+              "body": "单位稳态热流引起的温差称为**热阻**（thermal resistance）。若已知在指定安装条件下的结到环境热阻 \\(R_{\\theta JA}\\)，单一热源近似下\\[T_j=T_a+P R_{\\theta JA}.\\]若测得壳温且热量主要经指定壳面传出，可改用 \\(T_j\\simeq T_c+P R_{\\theta JC}\\)。对近似串联的散热片路径，可将结到壳、界面、散热片到环境的热阻相加。结到环境的整条路径已包含散热过程，不能再串加一次结到壳热阻。多管共用散热片时，散热片温升取决于总热流。"
+            },
+            {
+              "number": "01.04.04",
+              "title": "从目标结温反推允许损耗",
+              "body": "设目标上限为 \\(T_*\\)，则热预算为\\[P_{\\rm lim}=\\frac{T_*-T_a}{R_{\\theta JA}}.\\]若环境已达目标，模型没有正的耗散余量。很多充分增强的硅 MOSFET 随结温上升导通电阻增大。应从估计的热态电阻起算，用算出的结温更新电阻与开关能量，再检查结果是否收敛且有裕量。板材、铜面积、风速变化都可能使原热阻失效。"
+            },
+            {
+              "number": "01.04.05",
+              "title": "短脉冲为何另查一条曲线",
+              "body": "热容量使温度来不及立刻达到稳态。固定壳温，初始芯片与壳体等温，施加功率 \\(P_p\\) 的矩形脉冲，宽度为 \\(t_p\\)。用结到壳的**瞬态热阻抗**（transient thermal impedance）估算脉冲末端温升，\\[\\Delta T_j=P_p Z_{\\theta JC}(t_p).\\]若图给出的是归一化比值，先乘对应稳态热阻。重复脉冲可使用相应占空比的曲线，或在线性热模型下叠加每次开启与结束的阶跃响应。前一脉冲的余热不会在下个周期自动消失。"
+            },
+            {
+              "number": "01.04.06",
+              "title": "把轨迹放回对应的工作方式",
+              "body": "启动限流可能把 MOSFET 长时间留在高压大电流区，需核对线性模式和直流边界。对切换波形要同时检查尖峰、持续时间与重复条件，不能逐点借用最短脉冲曲线。IGBT 的关断还要查反偏安全工作区和规定的栅极条件。雪崩能量、短路耐受时间各有独立测试前提，不能由一般 SOA 曲线推断。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "图中两点电压均为 \\(12\\,\\mathrm V\\)，电流分别为 \\(1.5\\) 和 \\(3\\,\\mathrm A\\)。哪个在练习区内？另假设同一脉宽的 \\(Z_{\\theta JC}=2\\,\\mathrm{K/W}\\)，第二点的平均芯片温升估值是多少？",
+              "solution": "图上限为 \\(24/12=2\\,\\mathrm A\\)。第一点功率为 \\(18\\,\\mathrm W\\)，在区内。第二点为 \\(36\\,\\mathrm W\\)，已越界。热模型给出 \\(36\\times2=72\\,\\mathrm K\\)，初温为 \\(25\\,^\\circ\\mathrm C\\) 时得到 \\(97\\,^\\circ\\mathrm C\\)。即便这个数低于某个结温上限，也不能推翻越界判断或排除局部热点。"
+            },
+            {
+              "prompt": "回到上一节的 \\(0.52\\,\\mathrm W\\) 开关。取 \\(T_a=30\\,^\\circ\\mathrm C\\)，\\(R_{\\theta JA}=50\\,\\mathrm{K/W}\\)。求稳态结温。若环境升至 \\(60\\,^\\circ\\mathrm C\\)，自定目标 \\(90\\,^\\circ\\mathrm C\\)，余量是多少？",
+              "solution": "固定损耗下温升为 \\(26\\,\\mathrm K\\)，前一情形结温为 \\(56\\,^\\circ\\mathrm C\\)。后一情形热预算为 \\(30/50=0.60\\,\\mathrm W\\)，剩余 \\(0.08\\,\\mathrm W\\)，对应 \\(4\\,\\mathrm K\\)。此处暂时固定热态参数，若损耗随温度增加，这点余量还会缩小。"
+            }
+          ],
+          "example": "图中两点电压均为 \\(12\\,\\mathrm V\\)，电流分别为 \\(1.5\\) 和 \\(3\\,\\mathrm A\\)。哪个在练习区内？另假设同一脉宽的 \\(Z_{\\theta JC}=2\\,\\mathrm{K/W}\\)，第二点的平均芯片温升估值是多少？",
+          "mistake": "平均功率合格不能证明短脉冲安全，单次脉冲在界内也不能证明周期运行安全。图中假定的功率边界没有包含具体芯片的热不稳定区，禁止将它作为实物额定曲线。",
+          "diagram": "pd01-safe-operating"
+        },
+        {
+          "id": "power-electronics-power-devices-gate-drive",
+          "title": "栅电荷与米勒平台、驱动隔离及死区保护",
+          "english": "Gate charge, isolation, dead time and fault protection",
+          "number": "01.05",
+          "definition": "栅极几乎不取稳态电流，为什么驱动器还要能在短时间内输出很大的电流？沿图中横轴读，从关断到指定栅压，驱动器送入的电荷总量称为**总栅电荷**（total gate charge）\\(Q_g\\)。中段虽然栅源电压几乎不动，电荷仍在增加。这一段称为**米勒平台**（Miller plateau），主要对应漏源电压的变化。",
+          "formula": "取流入栅极为正，栅电流 \\(i_g=\\mathrm dQ/\\mathrm dt\\)。平台电荷增量记为 \\(Q_{gd}\\)，若此段电流近似为 \\(I_p\\)，平台时长为\\[t_M\\simeq Q_{gd}/I_p.\\]设驱动高电平为 \\(V_g\\)，平台电压为 \\(V_p\\)，驱动输出电阻、外接和内部栅电阻之和为 \\(R_\\Sigma\\)。忽略寄生电感和输出限流，\\[I_p\\simeq(V_g-V_p)/R_\\Sigma.\\]若驱动高电平不高于平台，以上开通估计不成立。",
+          "sections": [
+            {
+              "number": "01.05.01",
+              "title": "从电荷轴读出三个阶段",
+              "body": "开头主要给栅源电容充电，超过阈值后沟道电流开始建立。达到负载电流后，漏极电位的快速下降需要驱动器继续向栅漏电容提供电荷，形成平台。末段栅压再上升，沟道电阻进一步下降。阈值常在很小的测试电流下定义，要查目标栅压下的导通电阻保证值。图的横轴是电荷，只有在恒定栅电流下才与时间成正比。换了母线电压、负载或栅压终点要重查电荷曲线。"
+            },
+            {
+              "number": "01.05.02",
+              "title": "开得快也可能带动另一只管",
+              "body": "桥臂一侧切换时，另一侧关断管的漏极电压也会快速变化。栅漏电容 \\(C_{gd}\\) 会向栅极耦合大小约为 \\(C_{gd}\\lvert\\mathrm dv_{\\rm DS}/\\mathrm dt\\rvert\\) 的电流。关断回路阻抗偏大时，栅压可能被抬高并引发误导通。减小共用源极电感、加强下拉或使用适用的米勒钳位可降低风险。减小开通电阻则可能增加过冲、振铃与误导通。关断与开通的驱动能力需要分别核对，负偏压也必须符合该器件的栅极限制。"
+            },
+            {
+              "number": "01.05.03",
+              "title": "高侧驱动以谁为参考",
+              "body": "控制沟道的是栅相对源极或发射极的电压。高侧源极随开关节点运动，电平移位可以传递命令，自举供电则需要合适的刷新机会。两者本身都不保证**电气隔离**（galvanic isolation）。需要隔离时，信号和供电路径都要满足相应绝缘要求，另查工作电压、瞬态耐受、爬电距离及电气间隙。**共模瞬态抗扰度**（common-mode transient immunity，CMTI）说明在规定的快速共模电压变化下能否正确传递逻辑，不能代替绝缘额定值。"
+            },
+            {
+              "number": "01.05.04",
+              "title": "把命令间隔换算为实际空档",
+              "body": "为避免上下管同时导通形成直通，先撤掉一侧命令，再延迟另一侧的开通。这个指令空档称为**死区时间**（dead time）\\(t_d\\)。从同一控制边界算起，原管最迟停止危险导通的延时为 \\(t_{\\rm off,max}\\)，新管最早开始导通的延时为 \\(t_{\\rm on,min}\\)。最小物理空档为\\[g=t_d+t_{\\rm on,min}-t_{\\rm off,max}.\\]要求 \\(g\\) 至少覆盖另留的时序裕量。两种换向方向都要计入传播失配、温度和尾流，已计入延时的部分不要重复扣减。空档过长会延长二极管或反向沟道的导电时间，增加压降损失或影响下次换流。"
+            },
+            {
+              "number": "01.05.05",
+              "title": "保护必须赶在器件失效之前",
+              "body": "**欠压锁定**（undervoltage lockout，UVLO）在驱动电源不足时禁止开通。硬件互锁阻断冲突指令。对适用的 IGBT，**退饱和检测**（desaturation detection，DESAT）在开通后监测异常高的集射压降。开通瞬间需短暂消隐以免误报，消隐太长又会放过故障。检测阈值与延时必须匹配器件，某些快速开关需要更快的独立过流通道。最坏消隐、检测、传播和受控关断的总时间应短于同工况保证的耐受时间并留裕量。关断太快会增大电感过压，太慢会增加热应力。故障后应封锁再启动并按安全流程排查。"
+            },
+            {
+              "number": "01.05.06",
+              "title": "纸面验证与实物边界",
+              "body": "本章的数值只供计算与模拟。低电压下电容和电池仍可能释放很大的故障电流。实物学习限于受监督、隔离、限能且具备保护的教学平台，操作前须断能并按平台规程确认储能已安全释放。不得断开示波器保护接地或把接地夹接到浮动开关节点。测量方式与探头须符合实际共模、差模和瞬态额定要求。本章不涉及市电搭建，也不以人为制造直通或短路验证保护。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取图中平台两端为 \\(6\\) 和 \\(14\\,\\mathrm{nC}\\)，\\(V_p=5\\,\\mathrm V\\)，\\(V_g=10\\,\\mathrm V\\)，\\(R_\\Sigma=10\\,\\Omega\\)。在 \\(100\\,\\mathrm{kHz}\\) 下求平台时长与单路栅驱动电源功率。",
+              "solution": "平台电流约为 \\(5/10=0.5\\,\\mathrm A\\)。平台用去 \\(8\\,\\mathrm{nC}\\)，历时约 \\(16\\,\\mathrm{ns}\\)。全程电荷为 \\(20\\,\\mathrm{nC}\\)，平均取电电流仅 \\(2\\,\\mathrm{mA}\\)，电源功率约 \\(20\\,\\mathrm{mW}\\)。平均值不能用来选择峰值推挽能力。本图是独立驱动例，平台时间不必等于前面波形的下降时间。"
+            },
+            {
+              "prompt": "假设一个方向的关断最迟需 \\(95\\,\\mathrm{ns}\\)，另一管开通最早需 \\(25\\,\\mathrm{ns}\\)，要求另留 \\(15\\,\\mathrm{ns}\\)。若指令空档为 \\(80\\,\\mathrm{ns}\\)，是否够用？",
+              "solution": "实际空档的下界为 \\(80+25-95=10\\,\\mathrm{ns}\\)，虽大于零却少了 \\(5\\,\\mathrm{ns}\\) 裕量。按给定假设该方向至少需 \\(85\\,\\mathrm{ns}\\)。另一方向还要独立计算，并核对定时器量化、抖动、续流损耗和误导通风险。"
+            }
+          ],
+          "example": "取图中平台两端为 \\(6\\) 和 \\(14\\,\\mathrm{nC}\\)，\\(V_p=5\\,\\mathrm V\\)，\\(V_g=10\\,\\mathrm V\\)，\\(R_\\Sigma=10\\,\\Omega\\)。在 \\(100\\,\\mathrm{kHz}\\) 下求平台时长与单路栅驱动电源功率。",
+          "mistake": "驱动器标称峰值电流未必是平台电流。隔离不能消除寄生耦合，死区不能阻止所有误导通，缺少短路耐受保证时也不能自行指定一个看似足够快的保护延时。",
+          "diagram": "pd01-gate-drive"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "改变开关频率，比较同一只管的损耗和温升",
+          "language": "python",
+          "intro": "将以下内容保存为 loss.py，在文件所在目录运行 python loss.py。已用 Python 3.12.16 执行，只需标准解释器。比较时固定平顶电流、热态电阻、转换时间与散热条件。",
+          "code": "# loss.py  单管平顶电流与分段线性硬开关模型，采用 SI 单位\nbus, amps, duty = 12.0, 4.0, 0.5\nr_hot, ambient, r_ja = 0.050, 30.0, 50.0\non, off = 20e-9, 30e-9\n\n# 平顶段和两个转换段互不重叠，余下的时间为阻断段\np_cond = amps**2 * r_hot * duty\ne_pair = 0.5 * bus * amps * (on + off)\nfor khz in (100, 250):\n    hz = khz * 1000\n    if not (0 < duty < 1 and duty + hz * (on + off) <= 1):\n        raise ValueError(\"invalid timing\")\n    p_sw = e_pair * hz\n    p_die = p_cond + p_sw\n    tj = ambient + p_die * r_ja  # 单一热源的稳态近似\n    print(f\"{khz} kHz: cond={p_cond:.2f} W, sw={p_sw:.2f} W\")\n    print(f\"  total={p_die:.2f} W, Tj={tj:.1f} C\")\n",
+          "explanation": [
+            "第一行把平顶导通和每秒累积的开关能量分开。一次开通加一次关断共耗 1.20 微焦，频率变为 2.5 倍，开关功率也变为 2.5 倍。",
+            "第二行将这两项相加，再用每瓦 50 开尔文的热阻和 30 摄氏度的环境温度求结温。两次温升分别为 26 和 35 开尔文。",
+            "若平顶段和转换段放不进一个周期，程序会报错。此模型假定每周期都有一次完整开通与关断，不适用于始终导通、跳脉冲或软开关。",
+            "程序只计算单管主端口，未模拟反向恢复、输出电容、驱动电源、寄生振铃、热反馈与脉冲热点。输出不能代替器件模型、实测波形或安全工作区检查。"
+          ],
+          "output": "100 kHz: cond=0.40 W, sw=0.12 W\n  total=0.52 W, Tj=56.0 C\n250 kHz: cond=0.40 W, sw=0.30 W\n  total=0.70 W, Tj=65.0 C"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -4899,6 +5167,26 @@ window.ATLAS_FOCUS = {
     "eigen-quadratic-covariance-ellipses": {
       "caption": "同一矩阵 H 的特征值 6、2，蓝色主轴 q₁=(1,1)/√2，橙色 q₂=(1,−1)/√2。两图比例尺相同。左：xᵀHx=6，半轴长 1、√3，q₁ 较短。右：xᵀH⁻¹x=1，半轴长 √6、√2，q₁ 较长。二者是不同数学等值线；右图本身不声明某固定覆盖概率。",
       "body": "<rect x=\"4\" y=\"6\" width=\"157\" height=\"164\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><rect x=\"169\" y=\"6\" width=\"157\" height=\"164\" rx=\"8\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><text x=\"82\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">直接二次型</text><text x=\"247\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">协方差椭圆</text><path d=\"M22 96H142M82 36V156\" fill=\"none\" stroke=\"#c3cdd5\" stroke-width=\"1\"/><path d=\"M37 141L127 51\" stroke=\"#367ca8\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><path d=\"M37 51L127 141\" stroke=\"#d88f45\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><text x=\"135\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">q₁</text><text x=\"135\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">q₂</text><path d=\"M187 96H307M247 36V156\" fill=\"none\" stroke=\"#c3cdd5\" stroke-width=\"1\"/><path d=\"M202 141L292 51\" stroke=\"#367ca8\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><path d=\"M202 51L292 141\" stroke=\"#d88f45\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\" fill=\"none\"/><text x=\"300\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">q₁</text><text x=\"300\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">q₂</text><ellipse cx=\"82\" cy=\"96\" rx=\"24\" ry=\"41.56922\" transform=\"rotate(-45 82 96)\" fill=\"#a8cee4\" fill-opacity=\".26\" stroke=\"#386e97\" stroke-width=\"2.2\"/><ellipse cx=\"247\" cy=\"96\" rx=\"58.78775\" ry=\"33.94113\" transform=\"rotate(-45 247 96)\" fill=\"#a8cee4\" fill-opacity=\".26\" stroke=\"#386e97\" stroke-width=\"2.2\"/>"
+    },
+    "pd01-power-diode": {
+      "caption": "换流电流随时间的变化。蓝线从正向 4 A 越过零点，橙色负瓣在 10 ns 时达到 −2 A，30 ns 时回到零。阴影面积的大小等于恢复电荷。",
+      "body": "<path d=\"M115 88L155 120L235 88Z\" stroke=\"none\" stroke-width=\"0\" fill=\"#ffe1c1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M35 24H115M35 120H155V88M235 88V143M115 88V143M155 120V143\" stroke=\"#94aabc\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M35 14V143H309M35 88H310\" stroke=\"#627991\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M35 24L115 88\" stroke=\"#165ca6\" stroke-width=\"3.8\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M115 88L155 120L235 88H307\" stroke=\"#a1410b\" stroke-width=\"3.8\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"155\" cy=\"120\" r=\"4.3\" fill=\"#a1410b\" stroke=\"white\" stroke-width=\"1.3\"/><text x=\"22\" y=\"31\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">4</text><text x=\"22\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"17\" y=\"127\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">−2</text><text x=\"161\" y=\"26\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#165ca6\">电流 (A)</text><text x=\"236\" y=\"64\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">反向抽取</text><text x=\"48\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">−20</text><text x=\"115\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"155\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">10</text><text x=\"235\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">30</text><text x=\"318\" y=\"134\" text-anchor=\"end\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">时间 (ns)</text>"
+    },
+    "pd01-power-transistors": {
+      "caption": "固定温度下的两条通态拟合线。蓝线为 MOSFET，橙线为 IGBT，均只画出 4 至 24 A。虚线标出等压降点，横坐标为 20 A，纵坐标为 1 V。",
+      "body": "<path d=\"M44 45H264V145M88 125V145M308 25V145\" stroke=\"#94aabc\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M44 14V145H318\" stroke=\"#627991\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M88 125L308 25\" stroke=\"#165ca6\" stroke-width=\"3.5\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M88 61L308 41\" stroke=\"#a1410b\" stroke-width=\"3.5\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"264\" cy=\"45\" r=\"4.3\" fill=\"#006b61\" stroke=\"white\" stroke-width=\"1.3\"/><text x=\"85\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">压降 (V)</text><text x=\"29\" y=\"52\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">1</text><text x=\"28\" y=\"149\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"88\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">4</text><text x=\"264\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">20</text><text x=\"308\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">24</text><text x=\"167\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">电流 (A)</text><text x=\"116\" y=\"84\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">IGBT</text><text x=\"205\" y=\"117\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#165ca6\">MOSFET</text><path d=\"M205 96L198 78\" stroke=\"#165ca6\" stroke-width=\"1.5\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+    },
+    "pd01-switching-loss": {
+      "caption": "开通的两个时间段。上图蓝色为电压、橙色为电流，两者分别按 12 V 和 4 A 标度。下图为瞬时功率，两幅图共用时间轴，阴影面积为开通能量。",
+      "body": "<path d=\"M45 144L149 91L305 144Z\" stroke=\"none\" stroke-width=\"0\" fill=\"#c7eee4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M149 15V144M305 69V144M45 91H149\" stroke=\"#94aabc\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M45 13V69H314M45 83V144H314\" stroke=\"#627991\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45 26H149L305 69\" stroke=\"#165ca6\" stroke-width=\"3.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45 69L149 26H305\" stroke=\"#a1410b\" stroke-width=\"3.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45 144L149 91L305 144\" stroke=\"#006b61\" stroke-width=\"3.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"24\" y=\"33\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#165ca6\">12</text><text x=\"24\" y=\"73\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"24\" y=\"98\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#006b61\">48</text><text x=\"24\" y=\"149\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"86\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#165ca6\">电压 (V)</text><text x=\"249\" y=\"19\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">电流 (A)</text><text x=\"318\" y=\"33\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">4</text><text x=\"252\" y=\"98\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#006b61\">功率 (W)</text><text x=\"45\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"149\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">8</text><text x=\"305\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">20</text><text x=\"225\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">时间 (ns)</text>"
+    },
+    "pd01-safe-operating": {
+      "caption": "单次矩形脉冲的假设边界。蓝色区域满足图中简化约束。虚线位于 12 V，绿点为 1.5 A，橙色叉为 3 A。横纵轴均为线性刻度。",
+      "body": "<path d=\"M44 144L63.5 48H96L96 48.00L99.25 53.65L102.5 58.67L105.75 63.16L109 67.20L112.25 70.86L115.5 74.18L118.75 77.22L122 80.00L125.25 82.56L128.5 84.92L131.75 87.11L135 89.14L138.25 91.03L141.5 92.80L144.75 94.45L148 96.00L151.25 97.45L154.5 98.82L157.75 100.11L161 101.33L164.25 102.49L167.5 103.58L170.75 104.62L174 105.60L177.25 106.54L180.5 107.43L183.75 108.28L187 109.09L190.25 109.87L193.5 110.61L196.75 111.32L200 112.00L203.25 112.65L206.5 113.28L209.75 113.88L213 114.46L216.25 115.02L219.5 115.56L222.75 116.07L226 116.57L229.25 117.05L232.5 117.52L235.75 117.97L239 118.40L242.25 118.82L245.5 119.23L248.75 119.62L252 120.00L255.25 120.37L258.5 120.73L261.75 121.07L265 121.41L268.25 121.74L271.5 122.06L274.75 122.37L278 122.67L281.25 122.96L284.5 123.24L287.75 123.52L291 123.79L294.25 124.05L297.5 124.31L300.75 124.56L304 124.80V144Z\" stroke=\"#165ca6\" stroke-width=\"2.7\" fill=\"#d4e9fc\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M200 37V144M44 112H200M96 48V144\" stroke=\"#94aabc\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M44 17V144H318\" stroke=\"#627991\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"92\" y=\"23\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">电流 (A)</text><text x=\"29\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">6</text><text x=\"29\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">2</text><text x=\"29\" y=\"150\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"96\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">4</text><text x=\"200\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">12</text><text x=\"304\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">20</text><text x=\"265\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">单次 1 ms</text><text x=\"148\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">电压 (V)</text><text x=\"249\" y=\"63\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#165ca6\">24 W</text><path d=\"M219 68L152 86\" stroke=\"#165ca6\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"200\" cy=\"120\" r=\"4.3\" fill=\"#006b61\" stroke=\"white\" stroke-width=\"1.3\"/><path d=\"M194 90L206 102M206 90L194 102\" stroke=\"#a1410b\" stroke-width=\"3.8\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+    },
+    "pd01-gate-drive": {
+      "caption": "假设的栅极充电曲线。横轴是累积栅电荷。平台从 6 延伸到 14 nC，栅源电压维持在 5 V 附近。到 20 nC 时达到指定的 10 V。",
+      "body": "<path d=\"M123 39H227V142H123Z\" stroke=\"none\" stroke-width=\"0\" fill=\"#ffecce\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45 92H123V142M227 92V142M45 42H305V142\" stroke=\"#94aabc\" stroke-width=\"1.4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\" stroke-dasharray=\"4 4\"/><path d=\"M45 17V142H316\" stroke=\"#627991\" stroke-width=\"1.6\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M45 142L123 92M227 92L305 42\" stroke=\"#165ca6\" stroke-width=\"3.8\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M123 92H227\" stroke=\"#a1410b\" stroke-width=\"4\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"123\" cy=\"92\" r=\"4.3\" fill=\"#a1410b\" stroke=\"white\" stroke-width=\"1.3\"/><circle cx=\"227\" cy=\"92\" r=\"4.3\" fill=\"#a1410b\" stroke=\"white\" stroke-width=\"1.3\"/><text x=\"113\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">栅源电压 (V)</text><text x=\"175\" y=\"70\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">米勒平台</text><text x=\"175\" y=\"122\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#a1410b\">8 nC</text><text x=\"22\" y=\"49\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">10</text><text x=\"27\" y=\"99\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">5</text><text x=\"27\" y=\"148\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"45\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">0</text><text x=\"123\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">6</text><text x=\"227\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">14</text><text x=\"305\" y=\"166\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">20</text><text x=\"255\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19.5px;font-weight:600;fill:#233f5c\">电荷 (nC)</text>"
     }
   }
 };
