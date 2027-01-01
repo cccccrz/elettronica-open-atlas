@@ -4269,6 +4269,165 @@ window.ATLAS_FOCUS = {
           ]
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "linear-algebra-orthogonality",
+      "chapterTitle": "内积、正交与最小二乘",
+      "intro": "内积为向量空间赋予几何结构，使长度、夹角、投影和最小距离可计算。再用正交化与 QR 分解把这一结构转化为稳定的坐标表达和方程求解工具。",
+      "lessons": [
+        {
+          "id": "linear-algebra-orthogonality-inner-product",
+          "title": "内积、范数与距离",
+          "english": "Inner products, norms and distances",
+          "number": "03.01",
+          "definition": "**内积**（Inner product）为向量空间引入长度与角度结构。本讲义复空间内积统一采用对第一个变量共轭线性、第二个变量线性的约定，标准内积为 \\(\\langle x,y\\rangle=x^{\\mathsf H}y\\)。其他内积可以有不同的权重，必须满足共轭对称、线性及正定性。由内积定义**范数**（Norm）及**距离**（Distance），便能定量比较向量之间的差异。",
+          "formula": "\\[\\langle x,y\\rangle=\\overline{\\langle y,x\\rangle}\\]\\[\\|x\\|=\\sqrt{\\langle x,x\\rangle}\\]\\[d(x,y)=\\|x-y\\|.\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "内积结构与不同长度度量",
+              "body": "内积要求 \\(\\langle x,x\\rangle\\geq0\\)，且等号仅在 \\(x=0\\) 时成立；复内积的共轭对称性保证自内积为实数。标准欧氏范数为 \\(\\|x\\|_2=\\sqrt{\\sum_i|x_i|^2}\\)。实值或复值连续函数在有限区间上也可定义积分内积 \\(\\langle f,g\\rangle=\\int_a^b\\overline{f(t)}g(t)\\,dt\\)（假设 a<b），由此衡量平方能量；若推广到 L² 空间，则按几乎处处相等的函数类定义范数。加权内积 \\(x^{\\mathsf H}Wy\\) 也是内积，前提是 W 为 Hermitian 正定矩阵。不是所有范数都由内积诱导。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "Cauchy–Schwarz 不等式与夹角",
+              "body": "**柯西–施瓦茨不等式**（Cauchy–Schwarz inequality）约束内积的绝对值：\\[|\\langle x,y\\rangle|\\leq\\|x\\|\\,\\|y\\|.\\] 当 x 非零时，可把 \\(\\lambda=\\langle x,y\\rangle/\\|x\\|^2\\) 代入平方范数非负性：\\[0\\leq\\|y-\\lambda x\\|^2\\]\\[=\\|y\\|^2-\\frac{|\\langle x,y\\rangle|^2}{\\|x\\|^2}.\\] 整理即得不等式；若 x=0 则显然成立。等号当且仅当两个向量线性相关（包括零向量）。实空间里非零向量的夹角可由内积除以两个长度得到余弦；复内积可能为复数，因此不能直接把它当实角度余弦。内积为 0 定义正交（Orthogonality）。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "范数公理与平行四边形关系",
+              "body": "任意范数都满足正定性、绝对齐次性和三角不等式。对内积诱导的范数，进一步有**平行四边形恒等式**（Parallelogram identity）：\\[\\begin{aligned}\\|x+y\\|^2+\\|x-y\\|^2\\\\=2\\|x\\|^2+2\\|y\\|^2.\\end{aligned}\\] 展开两个自内积后交叉项互相抵消。若 x 与 y 正交，还分别有 \\(\\|x\\pm y\\|^2=\\|x\\|^2+\\|y\\|^2\\)，即勾股关系。图中同一平行四边形的两条对角线分别对应 x+y 与 y−x，长度平方之和与四条边的长度平方之和相等。"
+            }
+          ],
+          "example": "复向量 \\(x=(1,\\mathrm j)^{\\mathsf T}\\)、\\(y=(\\mathrm j,1)^{\\mathsf T}\\)，求内积与两向量范数，是否正交？",
+          "examples": [
+            {
+              "prompt": "复向量 \\(x=(1,\\mathrm j)^{\\mathsf T}\\)、\\(y=(\\mathrm j,1)^{\\mathsf T}\\)，求内积与两向量范数，是否正交？",
+              "solution": "\\(\\langle x,y\\rangle=\\mathrm j-\\mathrm j=0\\)，所以正交。\\(\\|x\\|_2=\\|y\\|_2=\\sqrt2\\)。复内积需对首向量取共轭。"
+            },
+            {
+              "prompt": "取实向量 \\(x=(2,0)^{\\mathsf T}\\)、\\(y=(1,1)^{\\mathsf T}\\)。计算两条对角线的长度平方之和，并验证平行四边形恒等式。",
+              "solution": "\\(x+y=(3,1)^{\\mathsf T}\\) 的长度平方为 10；\\(x-y=(1,-1)^{\\mathsf T}\\) 的长度平方为 2。总和为 12；四边长度平方总和 \\(2\\cdot4+2\\cdot2=12\\)，一致。"
+            }
+          ],
+          "mistake": "复数空间的标准内积不能漏掉共轭；一般范数不一定满足平行四边形恒等式。",
+          "diagram": "orthogonality-parallelogram"
+        },
+        {
+          "id": "linear-algebra-orthogonality-gram-schmidt",
+          "title": "Gram–Schmidt 正交化",
+          "english": "Gram–Schmidt orthogonalization",
+          "number": "03.03",
+          "definition": "**格拉姆–施密特正交化**（Gram–Schmidt orthogonalization）从一组线性无关的向量出发，依次去掉每个新向量在已有正交方向上的分量，再将剩余分量单位化，构造张成同一子空间的标准正交基（Orthonormal basis）。",
+          "formula": "\\[v_k=a_k-\\sum_{j=1}^{k-1}q_j(q_j^{\\mathsf H}a_k)\\]\\[q_k=\\frac{v_k}{\\|v_k\\|_2},\\quad v_k\\ne0.\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "逐步消除已有方向",
+              "body": "第一步取 \\(q_1=a_1/\\|a_1\\|_2\\)。已有单位正交向量 \\(q_1,\\ldots,q_{k-1}\\) 时，每个投影向量 \\(q_j(q_j^{\\mathsf H}a_k)\\) 给出新向量沿该方向的分量（投影公式见 03.02）。减去所有投影后，\\(q_i^{\\mathsf H}v_k=0\\) 对各先前方向都成立，因为它们两两正交。将剩余向量单位化得到 q_k。若原向量组线性无关，每次剩余都不会为零。每一步只改变所用基，不改变此前向量组张成的空间。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "遇到相关向量怎样处理",
+              "body": "若某一步 \\(v_k=0\\)，说明 \\(a_k\\) 已在此前方向的张成空间中；不能再除以 \\(\\|v_k\\|_2=0\\)。若目的只是求列空间的标准正交基，可以跳过这一列，继续处理后续向量。若目的是保留原列数与位置的 QR 因子，则须处理秩亏与可能的零对角元，或用列主元选取建立带置换的分解。近似零与精确零不同，浮点实现通常结合尺度、容差和算法目的判断数值秩。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "经典与改进 Gram–Schmidt",
+              "body": "经典算法（Classical Gram–Schmidt, CGS）对同一个原向量计算所有投影，再统一减去。改进算法（Modified Gram–Schmidt, MGS）则从 \\(w=a_k\\) 开始，每次使用当前剩余 w 计算 \\(r_{jk}=q_j^{\\mathsf H}w\\)，立即更新 \\(w\\leftarrow w-q_jr_{jk}\\)。精确算术下两者相同；浮点运算下，MGS 往往能更好地保持正交性，但仍可能因病态或近相关列而丧失精度，必要时采用再正交化或更可靠的 Householder QR。不要把 MGS 改进等同于任何条件下都精确。"
+            }
+          ],
+          "example": "对 \\(a_1=(3,4)^{\\mathsf T},a_2=(0,5)^{\\mathsf T}\\) 做 Gram–Schmidt 正交化。",
+          "examples": [
+            {
+              "prompt": "对 \\(a_1=(3,4)^{\\mathsf T},a_2=(0,5)^{\\mathsf T}\\) 做 Gram–Schmidt 正交化。",
+              "solution": "第一向量长度为 5，故 \\(q_1=(3/5,4/5)^{\\mathsf T}\\)。\\(q_1^{\\mathsf T}a_2=4\\)，减去投影，\\[v_2=a_2-4q_1=(-12/5,9/5)^{\\mathsf T}.\\] 长度为 3，于是 \\(q_2=(-4/5,3/5)^{\\mathsf T}\\)。两向量内积为 \\((-12+12)/25=0\\)，范数均为 1。"
+            },
+            {
+              "prompt": "若上题再加入 \\(a_3=a_1+a_2\\)，第三步会发生什么？",
+              "solution": "由于 \\(q_1,q_2\\) 已经张成整个二维空间，\\(a_3\\) 属于该空间。减去两个投影后 \\(v_3=0\\)，不能单位化；若要获得该向量组张成空间的标准正交基，只需保留 \\(q_1,q_2\\)。"
+            }
+          ],
+          "mistake": "剩余向量为零时不能单位化；每次投影系数应按复内积约定计算，数值实现还需要考虑容差。",
+          "diagram": "orthogonality-gs-projection"
+        },
+        {
+          "id": "linear-algebra-orthogonality-qr",
+          "title": "QR 分解",
+          "english": "QR factorization",
+          "number": "03.04",
+          "definition": "**QR 分解**（QR factorization）将矩阵表示为标准正交列矩阵与上三角因子的乘积。设 \\(A\\in\\mathbb C^{m\\times n}\\)、\\(m\\geq n\\) 且列满秩，薄 QR（Thin QR）写成 \\(A=QR\\)，其中 Q 的 n 列标准正交，R 为 n 阶可逆上三角矩阵。",
+          "formula": "\\[A=QR,\\qquad Q^{\\mathsf H}Q=I_n\\]\\[Q\\in\\mathbb C^{m\\times n},\\quad R\\in\\mathbb C^{n\\times n}.\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "由正交化得到三角矩阵",
+              "body": "将 A 的各列依次作为 a_k 做 Gram–Schmidt，可得到 q_k 和投影系数 \\(r_{jk}=q_j^{\\mathsf H}a_k\\)（\\(j<k\\)）及 \\(r_{kk}=\\|v_k\\|_2\\)。因为每列 a_k 由前 k 个 q 向量组合构成，所以等式 \\(a_k=\\sum_{j=1}^k q_jr_{jk}\\) 的系数在 R 中形成上三角结构；列满秩时主对角为正（以此归一化约定），R 可逆。因子 Q 的列空间与 A 的列空间一致。薄 QR 对矩形满列秩矩阵只保留这 n 个方向。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "薄分解、全分解与秩亏限制",
+              "body": "在有限维标准内积空间中，可把 Q 的 n 个标准正交列扩展成 m 个列，得全 QR 的 \\(Q_f=[Q\\ Q_\\perp]\\)，满足 \\(Q_f^{\\mathsf H}Q_f=I_m\\)。对应因子为 \\[A=Q_f\\begin{bmatrix}R\\\\0\\end{bmatrix},\\] 其中下块为 \\((m-n)\\times n\\) 零矩阵。图中以 4×2 为例展示尺度与形状。秩亏矩阵也可以有 QR 分解，但不能保证薄 R 对角全非零，更不能直接使用三角逆求唯一解。列主元 QR 可协助发现秩亏，秩亏最小二乘与最小范数解通常进一步采用 SVD 或伪逆（见相关章节）。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "最小二乘转化成三角求解",
+              "body": "设 A 满列秩。对 \\(\\min_x\\|Ax-b\\|_2^2\\)，由 03.02 的残差正交条件可知，令 \\(A=QR\\)，最优解满足 \\(Q^{\\mathsf H}(Ax-b)=0\\)，也就是 \\[Rx=Q^{\\mathsf H}b.\\] 只需进行三角回代，无须形成 \\(A^{\\mathsf H}A\\) 或显式求逆。使用全 Q_f 时，\\(Q_f^{\\mathsf H}b\\) 的前 n 项对应拟合方向，剩余项决定正交残差大小。精确算术下与正规方程等价；数值计算中正规方程会平方二范数条件数，QR 通常较稳定，但病态原问题仍不能靠分解消除。"
+            }
+          ],
+          "example": "给定 \\(A=\\begin{bmatrix}1&1\\\\1&1\\\\1&3\\\\1&3\\end{bmatrix}\\)，求薄 QR。",
+          "examples": [
+            {
+              "prompt": "给定 \\(A=\\begin{bmatrix}1&1\\\\1&1\\\\1&3\\\\1&3\\end{bmatrix}\\)，求薄 QR。",
+              "solution": "第一列范数为 2，\\(q_1=(1,1,1,1)^{\\mathsf T}/2\\)。第二列在 \\(q_1\\) 方向的系数为 \\((1+1+3+3)/2=4\\)，残差为 \\((-1,-1,1,1)^{\\mathsf T}\\)，范数为 2，故 \\[Q=\\frac12\\begin{bmatrix}1&-1\\\\1&-1\\\\1&1\\\\1&1\\end{bmatrix},\\quad R=\\begin{bmatrix}2&4\\\\0&2\\end{bmatrix}.\\] 直接验证 \\(Q^{\\mathsf T}Q=I_2\\) 且 \\(QR=A\\)。"
+            },
+            {
+              "prompt": "使用上题 A，对 \\(b=(1,3,5,7)^{\\mathsf T}\\) 求最小二乘系数和残差平方范数。",
+              "solution": "计算 \\(Q^{\\mathsf T}b=(8,4)^{\\mathsf T}\\)，解 \\(Rx=(8,4)^{\\mathsf T}\\) 得 \\(x_2=2,x_1=0\\)。拟合向量为 \\((2,2,6,6)^{\\mathsf T}\\)，残差 \\((-1,1,-1,1)^{\\mathsf T}\\)，平方范数为 4；残差对 A 的每列均正交。"
+            }
+          ],
+          "mistake": "薄 Q 是 m×n 矩阵且只有列正交；R 可逆及唯一三角求解依赖列满秩条件。",
+          "diagram": "orthogonality-qr-shapes"
+        },
+        {
+          "id": "linear-algebra-orthogonality-orthogonal-matrix",
+          "title": "正交矩阵与酉矩阵",
+          "english": "Orthogonal and unitary matrices",
+          "number": "03.05",
+          "definition": "实方阵 Q 满足 \\(Q^{\\mathsf T}Q=I\\) 时称为**正交矩阵**（Orthogonal matrix）。复方阵 U 满足 \\(U^{\\mathsf H}U=I\\) 时称为**酉矩阵**（Unitary matrix）。由于它们为方阵，因此也分别满足 \\(QQ^{\\mathsf T}=I\\)、\\(UU^{\\mathsf H}=I\\)，其逆即转置或共轭转置。",
+          "formula": "\\[Q^{-1}=Q^{\\mathsf T},\\quad U^{-1}=U^{\\mathsf H}\\]\\[\\langle Ux,Uy\\rangle=\\langle x,y\\rangle\\]\\[\\|Ux\\|_2=\\|x\\|_2.\\]",
+          "sections": [
+            {
+              "number": "03.05.01",
+              "title": "保内积、保长度与条件数",
+              "body": "酉矩阵的列和行均构成标准正交组。直接展开 \\((Ux)^{\\mathsf H}(Uy)=x^{\\mathsf H}U^{\\mathsf H}Uy=x^{\\mathsf H}y\\)，说明标准内积、范数、距离及正交关系在其作用下均保持不变。实正交矩阵为上述结论的实数特例，因此旋转与镜像反射都是正交变换。实正交方阵的行列式为 +1 或 −1，分别对应保持或翻转方向；复酉方阵的行列式绝对值为 1。标准二范数相对条件数为 1，所以在精确算术下不会通过方向差异放大误差。"
+            },
+            {
+              "number": "03.05.02",
+              "title": "矩形标准正交列不是可逆方阵",
+              "body": "设 \\(Q\\in\\mathbb C^{m\\times n}\\)、\\(m>n\\) 且 \\(Q^{\\mathsf H}Q=I_n\\)，则它将 n 维输入等距嵌入 Q 的列空间；但 \\(QQ^{\\mathsf H}\\) 一般不等于 \\(I_m\\)，而是向该列空间的正交投影矩阵。此矩形 Q 没有双侧方阵逆，\\(Q^{\\mathsf H}\\) 只能恢复列空间内的坐标，或提取任意向量的投影坐标。正交投影可能缩短向量；不能把它与完整酉变换混同。"
+            },
+            {
+              "number": "03.05.03",
+              "title": "从标准正交坐标理解工程变换",
+              "body": "当一组列构成整个空间的标准正交基时，坐标变换就是乘其共轭转置，这比一般基的显式求逆更直接。用于信号或数据处理时，酉变换可在新的标准正交方向上重表达信号，长度平方（能量）保持，而各分量的能量分配可能改变。实际是否等距还取决于变换矩阵的归一化约定；后续奇异值分解利用两个酉因子与一个尺度变化因子分离方向和拉伸。"
+            }
+          ],
+          "example": "给定 \\(U=\\frac1{\\sqrt2}\\begin{bmatrix}1&\\mathrm j\\\\\\mathrm j&1\\end{bmatrix}\\)，判断它是否酉矩阵，并求 \\(x=(1,\\mathrm j)^{\\mathsf T}\\) 变换后的范数。",
+          "examples": [
+            {
+              "prompt": "给定 \\(U=\\frac1{\\sqrt2}\\begin{bmatrix}1&\\mathrm j\\\\\\mathrm j&1\\end{bmatrix}\\)，判断它是否酉矩阵，并求 \\(x=(1,\\mathrm j)^{\\mathsf T}\\) 变换后的范数。",
+              "solution": "\\[U^{\\mathsf H}U=\\frac12\\begin{bmatrix}1&-\\mathrm j\\\\-\\mathrm j&1\\end{bmatrix}\\begin{bmatrix}1&\\mathrm j\\\\\\mathrm j&1\\end{bmatrix}=I_2.\\] 所以酉；\\(Ux=(0,\\sqrt2\\,\\mathrm j)^{\\mathsf T}\\)，长度平方为 2，与 x 的长度平方一致，故范数为 \\(\\sqrt2\\)。"
+            },
+            {
+              "prompt": "矩形 \\(Q=\\begin{bmatrix}1&0\\\\0&1\\\\0&0\\end{bmatrix}\\) 满足什么正交关系？求 \\(QQ^{\\mathsf H}\\) 对向量 \\((1,2,3)^{\\mathsf T}\\) 的作用。",
+              "solution": "\\(Q^{\\mathsf H}Q=I_2\\)，但是 \\(QQ^{\\mathsf H}=\\operatorname{diag}(1,1,0)\\ne I_3\\)。作用结果为 \\((1,2,0)^{\\mathsf T}\\)，是向前两坐标方向张成的平面的投影，丢失了第三分量。"
+            }
+          ],
+          "mistake": "正交或酉矩阵必须为方阵才能据单侧正交关系推出双侧逆；矩形薄 QR 的 Q 不应直接称为酉矩阵。"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -4567,6 +4726,18 @@ window.ATLAS_FOCUS = {
     "pe-cc-guard": {
       "caption": "蓝框为参考软启动、补偿器和含调制器的功率级。绿色反馈量在求和点相减。橙框限制可执行的命令，故障关断优先。正常线性区内限幅器原样传递命令。",
       "body": "<path d=\"M3 56h63v35h-63Z\" stroke=\"#1659a2\" stroke-width=\"1.6\" fill=\"#ffffff\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"34.5\" y=\"80\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#1659a2\">软启</text><path d=\"M66 73L80 73\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M72.9 76.7L80 73 72.9 69.3\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"95\" cy=\"73\" r=\"14\" stroke=\"#213c56\" stroke-width=\"1.8\" fill=\"white\"/><text x=\"95\" y=\"80\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#213c56\">Σ</text><text x=\"74\" y=\"55\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#213c56\">+</text><text x=\"79\" y=\"106\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#213c56\">−</text><path d=\"M109 73L124 73\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M116.9 76.7L124 73 116.9 69.3\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M125 56h52v35h-52Z\" stroke=\"#1659a2\" stroke-width=\"1.6\" fill=\"#ffffff\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"151.0\" y=\"80\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#1659a2\">补偿</text><path d=\"M177 73L192 73\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M184.9 76.7L192 73 184.9 69.3\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M193 56h53v35h-53Z\" stroke=\"#ab4515\" stroke-width=\"1.6\" fill=\"#ffffff\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"219.5\" y=\"80\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#ab4515\">限幅</text><path d=\"M246 73L260 73\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M252.9 76.7L260 73 252.9 69.3\" stroke=\"#213c56\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M261 56h65v35h-65Z\" stroke=\"#1659a2\" stroke-width=\"1.6\" fill=\"#ffffff\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"293.5\" y=\"80\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#1659a2\">功率级</text><text x=\"219\" y=\"21\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#ab4515\">故障关断</text><path d=\"M219 28L219 55\" stroke=\"#ab4515\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M215.3 47.9L219 55 222.7 47.9\" stroke=\"#ab4515\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M294 91V143H222\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"294\" cy=\"143\" r=\"3\" fill=\"#066f60\"/><text x=\"268\" y=\"121\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#066f60\">输出</text><path d=\"M294 143L323 143\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M315.9 146.7L323 143 315.9 139.3\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M224 143L209 143\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M216.1 139.3L209 143 216.1 146.7\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M135 125h73v35h-73Z\" stroke=\"#066f60\" stroke-width=\"1.6\" fill=\"#ffffff\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"171.5\" y=\"149\" text-anchor=\"middle\" style=\"font:19px Arial,sans-serif;fill:#066f60\">分压 H</text><path d=\"M135 143H95\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M95 143L95 88\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M98.7 95.1L95 88 91.3 95.1\" stroke=\"#066f60\" stroke-width=\"2\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+    },
+    "orthogonality-parallelogram": {
+      "caption": "图中 x=(2,0)、y=(1,1)，以同一比例绘制。两条对角线长度对应 x+y 和 x−y（方向可反）；它们的长度平方总和为 12，与四条边的长度平方总和一致。",
+      "body": "<path d=\"M52 136H188L256 68H120Z\" fill=\"#e1edf7\" stroke=\"#7195b4\" stroke-width=\"1.7\"/><path d=\"M52 136H188\" stroke=\"#2f7baf\" stroke-width=\"2.6\"/><path d=\"M52 136L120 68\" stroke=\"#d88f45\" stroke-width=\"2.6\"/><path d=\"M52 136L256 68\" stroke=\"#7195b4\" stroke-width=\"1.9\" stroke-dasharray=\"4 3\"/><path d=\"M120 68L188 136\" stroke=\"#729b91\" stroke-width=\"1.9\" stroke-dasharray=\"4 3\"/><text x=\"117\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px\">x</text><text x=\"76\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px\">y</text><text x=\"225\" y=\"53\" text-anchor=\"middle\" style=\"font-size:18px\">x+y</text><text x=\"222\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">x−y</text><text x=\"37\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px\">0</text>"
+    },
+    "orthogonality-gs-projection": {
+      "caption": "图为 a₁=(3,4)、a₂=(0,5) 的正交化。蓝色投影向量为 4q₁=(2.4,3.2)，橙色残差 v₂=a₂−4q₁=(-2.4,1.8) 与 q₁ 垂直。缩放后 q₂=v₂/3，成为单位正交方向。",
+      "body": "<path d=\"M105 143L168 59\" stroke=\"#b5c2d0\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M105 143L155.4 75.8\" stroke=\"#2f7baf\" stroke-width=\"3\" fill=\"none\"/><path d=\"M155.4 75.8L105 38\" stroke=\"#d88f45\" stroke-width=\"3\" fill=\"none\"/><path d=\"M105 143L105 38\" stroke=\"#7195b4\" stroke-width=\"2\" fill=\"none\"/><path d=\"M149.4 71.3L144.9 77.3L150.9 81.8\" stroke=\"#617c9a\" stroke-width=\"1.4\" fill=\"none\"/><g stroke-width=\"2\" fill=\"none\"><path d=\"M143 79L155.4 75.8L156 88\" stroke=\"#2f7baf\"/><path d=\"M117 40L105 38L111 49\" stroke=\"#d88f45\"/><path d=\"M100 48L105 38L110 48\" stroke=\"#7195b4\"/></g><text x=\"94\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"79\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">a₂</text><text x=\"187\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">a₁</text><text x=\"165\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">4q₁</text><text x=\"145\" y=\"39\" text-anchor=\"middle\" style=\"font-size:18px\">v₂</text>"
+    },
+    "orthogonality-qr-shapes": {
+      "caption": "4×2 满列秩矩阵的薄 QR（上）使用 4×2 标准正交列矩阵 Q 和 2×2 三角 R；全 QR（下）扩展为 4×4 的 Qf，右因子 Rf 为 4×2，包含上部 R 与下部 2×2 零块。块的高度按行数、宽度按列数成比例。",
+      "body": "<text x=\"37\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">A</text><text x=\"143\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">Q</text><text x=\"252\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">R</text><text x=\"82\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px\">=</text><text x=\"198\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px\">×</text><text x=\"37\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">A</text><text x=\"143\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">Qf</text><text x=\"252\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px\">Rf</text><text x=\"82\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">=</text><text x=\"198\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px\">×</text><rect x=\"16\" y=\"29\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#e1edf7\" stroke=\"#7195b4\"/><rect x=\"122\" y=\"29\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#d9eae8\" stroke=\"#729b91\"/><rect x=\"230\" y=\"29\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#edcc9c\" stroke=\"#b58c54\"/><rect x=\"16\" y=\"113\" width=\"42\" height=\"48\" rx=\"3\" fill=\"#e1edf7\" stroke=\"#7195b4\"/><rect x=\"101\" y=\"113\" width=\"84\" height=\"48\" rx=\"3\" fill=\"#d9eae8\" stroke=\"#729b91\"/><rect x=\"230\" y=\"113\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#edcc9c\" stroke=\"#b58c54\"/><rect x=\"230\" y=\"137\" width=\"44\" height=\"24\" rx=\"3\" fill=\"#f3f6fa\" stroke=\"#90a5bb\"/><text x=\"37\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"143\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"252\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px\">2×2</text><text x=\"37\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">4×2</text><text x=\"143\" y=\"143\" text-anchor=\"middle\" style=\"font-size:18px\">4×4</text><text x=\"290\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px\">R</text><text x=\"290\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px\">0</text>"
     }
   }
 };
