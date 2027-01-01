@@ -118,6 +118,21 @@ window.ATLAS_FOCUS = {
           "mistake": "MLQ 的固定分类与 MLFQ 的动态反馈不可混淆。等待队列、优先级、剩余时间、当前时间片是不同状态；不要用一个变量代替全部。",
           "diagram": "os-sched-queues"
         }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：事件驱动的最短剩余时间调度",
+          "language": "python",
+          "intro": "用 Python 3 实现本章的 SRTF 规则。单核、每个任务只有一个 CPU burst，无 I/O、无切换开销。使用本章同一组 A、B、C 任务，比较程序时间线与手算结果；运行 python3 srtf_demo.py。",
+          "code": "from math import inf\n\n\ndef srtf(tasks):\n    # tasks: 唯一名称 -> (非负整数到达时刻, 正整数 CPU 时间)\n    left = {name: burst for name, (_, burst) in tasks.items()}\n    t, current = 0, None\n    timeline, finish = [], {}\n\n    while left:\n        ready = [n for n in left if tasks[n][0] <= t]\n        arrivals = [tasks[n][0] for n in left if tasks[n][0] > t]\n        next_arrival = min(arrivals, default=inf)\n        if not ready:\n            timeline.append((t, next_arrival, \"idle\"))\n            t, current = next_arrival, None\n            continue\n\n        # 剩余 CPU 时间相同时优先保留当前任务；\n        # 其余平局按到达时刻、名称排序。\n        current = min(ready, key=lambda n: (\n            left[n], n != current, tasks[n][0], n\n        ))\n        # 直接推进到下一到达或当前任务结束，不逐拍扫描。\n        end = min(t + left[current], next_arrival)\n        timeline.append((t, end, current))\n        left[current] -= end - t\n        t = end\n        if left[current] == 0:\n            finish[current] = t\n            del left[current]\n            current = None\n    return timeline, finish\n\n\nif __name__ == \"__main__\":\n    tasks = {\"A\": (0, 6), \"B\": (2, 3), \"C\": (3, 1)}\n    timeline, finish = srtf(tasks)\n    for start, end, name in timeline:\n        print(f\"{start}-{end}: {name}\")\n    for name, (arrival, burst) in tasks.items():\n        turnaround = finish[name] - arrival\n        waiting = turnaround - burst  # 无 I/O、无切换开销\n        print(f\"{name}: T={turnaround}, W={waiting}\")",
+          "explanation": [
+            "left 保存未完成任务的剩余 CPU 工作量。每次事件发生时找出已到达的未完成任务，并按剩余时间、当前任务优先、到达时刻及名称依次判断。",
+            "若当前没有就绪任务，直接记录空闲段，并推进到下一到达时刻；若有就绪任务，则推进到下一到达或当前任务完成中较早的时刻，扣除实际运行时间。",
+            "若到达任务没有更短的剩余时间，当前任务可以继续；相邻记录若是同一任务，只表示其间发生了一次事件，而不一定真的发生上下文切换。本代码不逐个单位时间比较。",
+            "完成时刻减到达时刻得到周转时间 T；因本模型没有阻塞，周转时间减去 CPU 工作时间得到等待时间 W。A、B、C 分别等待 4、1、0 个单位，平均值为 5/3。"
+          ],
+          "output": "0-2: A\n2-3: B\n3-4: C\n4-6: B\n6-10: A\nA: T=10, W=4\nB: T=4, W=1\nC: T=1, W=0"
+        }
       ]
     },
     {
@@ -480,6 +495,21 @@ window.ATLAS_FOCUS = {
           "example": "使用 04.04.04 的同一初始状态，进程0请求 \\((1,1)\\)。先检查 Need 与 Available，若进行假想分配，求新的 Work 和三个 Need，判断是否批准。",
           "mistake": "Need 是最大剩余需求，不是当前 Request。安全性检查中 Work 与真实 Available 不相同，且归还的是 Allocation，不是 Need 或 Max 直接加到 Work。请求不超过 Available 并非批准的充分条件；不安全并不等于已经死锁。",
           "diagram": "os-sync-banker"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：用互斥锁与条件变量交接一次数据",
+          "language": "c",
+          "intro": "下面用两个线程完成一次数据交接，主线程生产数据，消费者只在 ready 成立后读取。适用于支持 POSIX Threads 的 C 环境，可用 gcc -std=c11 -Wall -Wextra -pthread condition_demo.c -o condition_demo 编译，再运行 ./condition_demo。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <pthread.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nstatic pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;\nstatic pthread_cond_t cv = PTHREAD_COND_INITIALIZER;\nstatic int ready = 0, value = 0;\n\n/* pthread 函数直接返回错误码，而不是依赖 errno。 */\nstatic void check(int rc) {\n    if (rc != 0) {\n        fprintf(stderr, \"%s\\n\", strerror(rc));\n        exit(EXIT_FAILURE);\n    }\n}\n\nstatic void *consumer(void *unused) {\n    (void)unused;\n    check(pthread_mutex_lock(&lock));\n    while (!ready) {\n        /* 等待时释放锁，返回时重新持有锁。 */\n        check(pthread_cond_wait(&cv, &lock));\n    }\n    printf(\"Consumed: %d\\n\", value);\n    check(pthread_mutex_unlock(&lock));\n    return NULL;\n}\n\nint main(void) {\n    pthread_t thread;\n    check(pthread_create(&thread, NULL, consumer, NULL));\n\n    check(pthread_mutex_lock(&lock));\n    value = 42;  /* 生产数据，再改变受同一锁保护的谓词。 */\n    ready = 1;\n    check(pthread_cond_signal(&cv));\n    check(pthread_mutex_unlock(&lock));\n\n    check(pthread_join(thread, NULL));\n    check(pthread_cond_destroy(&cv));\n    check(pthread_mutex_destroy(&lock));\n    return EXIT_SUCCESS;\n}",
+          "explanation": [
+            "ready 和 value 均由同一个互斥锁保护，条件变量负责通知，不保存数据，也不保存一次通知。",
+            "消费者持锁检查谓词。pthread_cond_wait 将释放锁和进入等待协调为一个操作，返回前重新获取锁；即使发生虚假唤醒，while 也会重新判断 ready。",
+            "主线程可能先通知，也可能在消费者等待之后通知。若通知已经发生，消费者获取锁后看到 ready 为 1 就不会等待。因此不依赖 pthread_create 后哪个线程先运行。",
+            "先写数据，再设置谓词并通知，最后释放锁；消费者结束后 main 通过 pthread_join 确认其退出，才销毁同步对象。程序只演示一次交接；扩展到循环或多消费者时须另行设计谓词和通知策略。"
+          ],
+          "output": "Consumed: 42"
         }
       ]
     },
@@ -1064,6 +1094,21 @@ window.ATLAS_FOCUS = {
           "example": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
           "mistake": "fork 的父进程返回值不是0，失败也不会新增子进程；exec 成功不返回旧代码且通常保留 PID。wait 获取子进程状态而不是把子进程内存复制给父进程。阻塞与就绪等待不同，僵尸不是仍在执行的进程。",
           "diagram": "os-model-states"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：进程地址空间与子进程退出码",
+          "language": "c",
+          "intro": "在普通 POSIX 系统中运行单线程 C 程序，通过 fork 和 waitpid 观察子进程修改普通变量并退出后，父进程仍保留自己的变量。可用 gcc -std=c11 -Wall -Wextra process_demo.c -o process_demo 编译，再运行 ./process_demo。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\nint main(void) {\n    int value = 10;\n    pid_t pid = fork();\n    if (pid < 0) {\n        perror(\"fork\");\n        return EXIT_FAILURE;\n    }\n    if (pid == 0) {\n        value += 7;   /* 子进程修改自己的普通变量。 */\n        _exit(value); /* 退出码是 17；不刷新继承的 stdio 缓冲。 */\n    }\n\n    int status;\n    pid_t result;\n    do {\n        result = waitpid(pid, &status, 0);\n    } while (result == -1 && errno == EINTR);\n    if (result == -1) {\n        perror(\"waitpid\");\n        return EXIT_FAILURE;\n    }\n\n    /* 正常退出才可读取 WEXITSTATUS。 */\n    if (!WIFEXITED(status)) {\n        fprintf(stderr, \"Child did not exit normally\\n\");\n        return EXIT_FAILURE;\n    }\n    printf(\"Parent value: %d\\n\", value);\n    printf(\"Child exit status: %d\\n\", WEXITSTATUS(status));\n    return EXIT_SUCCESS;\n}",
+          "explanation": [
+            "fork 成功后两个执行流从同一调用点返回，但返回值不同。子进程得到 0，父进程得到子进程 PID；失败则返回 -1。",
+            "value 是普通局部变量，不是共享内存。子进程把自己的 value 改为 17，不会把父进程的 value 改成 17。无需假定真实系统是否通过写时复制实现进程复制。",
+            "子进程用 _exit(17) 结束，父进程用 waitpid 等待指定子进程。如果等待被信号中断且 errno 是 EINTR，则重试。父进程先验证正常退出，再取退出码（这里只演示可以表示的小整数 17）。",
+            "两行输出都由父进程在成功等待后打印，因此本例输出顺序固定；这不意味着 fork 后父子进程一般按某种固定顺序执行。退出码只能传递有限状态，不能用作任意进程数据传输。"
+          ],
+          "output": "Parent value: 10\nChild exit status: 17"
         }
       ]
     },
