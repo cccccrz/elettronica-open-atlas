@@ -59,4 +59,7 @@
 - [ ] 已记录 [分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md) 的收尾处置（非 Git 标 N/A），不会提前清理活跃、受保护、发布/回退、未知或有独有成果/开放 PR/依赖的分支
 - 收尾 / Closeout：分支处置状态 / merge 与 release SHA（适用时）/ 回退或归档引用 / 实际清理结果或保留理由、owner、复查日期或释放条件：
 - 删除审批 / Deletion approval（适用时）：独立 dry-run 证据、明确授权的分支及准确 HEAD、执行后读回核验；未删除不得标作已删除（合并不自动授权删除）：
-- 当前状态及未验证部分：
+- PR 流转状态 / PR queue state（[状态说明](https://github.com/cccccrz/elettronica-open-atlas/blob/main/docs/collaboration.md#pr-等待状态与任务状态分开)）：waiting-on-author / waiting-maintainer / blocked / ready / merged / closed-with-reason（记录实情，不要求创建标签）：
+- 当前责任人 / Owner、具体下一步 / Next action、下一次复查时间或触发条件 / Review condition：
+- 未合并关闭原因或实际 merge SHA（适用时；合并不表示已发布）：
+- 当前任务/发布/分支处置状态及未验证部分：

@@ -1,0 +1,30 @@
+# Elettronica Atlas · contributor entry / 协作者入口
+
+This is the public, offline-readable Atlas. Read only the files needed for your assigned task. The rules below apply to people and AI-assisted contributors; they do not grant more access, install tools, or authorize publication.
+
+## 1. Start here / 先确定任务
+
+- Read [contribution requirements 中文](CONTRIBUTING.md) / [English](CONTRIBUTING.en.md) and [collaboration workflow](docs/collaboration.md). They govern the actual work, rather than this entry repeating them.
+- Use the existing issue/ticket and its canonical IDs. Verify current `main` full SHA and candidate branch HEAD, owner, allowed paths and dependencies. Keep a single authoritative explanation and existing deep links. If a scope overlaps, coordinate before editing.
+- Choose relevant capabilities using the Atlas [task-to-Skill matrix 中文](CONTRIBUTING.md#41-skill-选用与知识库场景) / [English](CONTRIBUTING.en.md#41-skill-selection-for-atlas-work) and the [pinned shared catalog v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.en.md). Inventory actual tools and versions read-only; use equivalent approved manual steps when unavailable. Do not automatically install or run unfamiliar instructions, or bypass authorization.
+
+## 2. Route to the relevant files / 按任务定位
+
+| Task / 任务 | Start with / 首先查看 |
+| --- | --- |
+| Taxonomy, canonical IDs, prerequisites | `assets/taxonomy.js`, `assets/catalog.js` |
+| Lesson, formula or example | Find canonical ID in `assets/taxonomy.js`, then verify its record in the authoritative existing content module (`assets/focus-content.js`, `assets/legacy-content.js`, `assets/pilot-content.js` as applicable); consult `assets/catalog.js` only for applicable legacy/catalog metadata |
+| Teaching demonstration | Existing `assets/demos.js`, `assets/pilot-demo.js`, `assets/ssp-demo.js`, `assets/fixed-demo.js` as applicable |
+| Navigation, layout, rendering | `index.html`, `assets/app.js`, `assets/style.css`; keep the current design and bundled math renderer |
+| Documentation, coordination, releases | [collaboration workflow](docs/collaboration.md), [PR template](.github/PULL_REQUEST_TEMPLATE.md), current [README release record](README.md#本地阅读) |
+
+Do not load or edit unrelated modules, private materials, secrets, or protected originals. New dependencies, external code and assets require scope, source/license, risk review and approval.
+
+## 3. Verify, then hand off / 验证与交接
+
+- This repository is a static offline site. Open `index.html` in a browser using the actual affected entry points. Check deep links, calculations, interaction, narrow/mobile and desktop widths as applicable. Independently recalculate changed mathematical examples and run original code examples in a suitable authorized environment.
+- For changed JavaScript, an available Node.js runtime can run `node --check assets/app.js` (substitute the actual changed JavaScript path) for each changed file (syntax only; record the actual Node version and result). This is not a full test or browser check. No repository-local test runner, package lock, tool-version file, or custom CI workflow is provided at this revision. Do not claim CI ran or install tools merely to satisfy the syntax command; use an equivalent check or record the blocker.
+- Use the independent G0–G4 requirements in [collaboration](docs/collaboration.md#4-独立-qa-与发布关卡) and record actual evidence in the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Required gates apply even with no Skill. Documentation-only tasks use applicable checks, not unrelated UI tests.
+- Record candidate SHA and PR status, owner, next action and review condition. A merged PR is not a verified release; preserve the actual publication source, rollback references and independent decisions. Close out using [branch lifecycle v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.en.md); no branch deletion without separate explicit authorization and confirmed dry-run.
+
+Design reference for the concise project routing pattern: [AIRI's public AGENTS.md](https://github.com/moeru-ai/airi/blob/main/AGENTS.md). Project-specific routes and rules above are authored for this Atlas; no external instructions are installed.
