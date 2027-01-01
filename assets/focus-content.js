@@ -2607,6 +2607,128 @@ window.ATLAS_FOCUS = {
           "output": "C: 24.00 mV\nOUT: 38.50 mV"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-random-vectors",
+      "chapterTitle": "随机向量与联合分布",
+      "intro": "由单个随机变量推广到多个同时观测的量。联合分布保留相互关系，边缘化得到单变量分布，条件化用于观测之后的推断；再由协方差和联合高斯性质刻画二阶结构。",
+      "lessons": [
+        {
+          "id": "probability-random-vectors-joint",
+          "title": "联合 PMF/PDF 与联合 CDF",
+          "english": "Joint PMF, PDF and CDF",
+          "number": "04.01",
+          "definition": "在同一个概率空间上，将多个实随机变量组成的列向量 \\(\\boldsymbol X=(X_1,\\ldots,X_n)^{\\mathsf T}\\) 称为**随机向量**（Random vector）。两个分量可以表示同一次测量的两个通道。**联合分布**（Joint distribution）描述这些分量同时落在特定区域中的概率，既记录每个分量的行为，也记录它们之间的统计依赖。",
+          "formula": "\\[F_{X,Y}(x,y)=P(X\\leq x,Y\\leq y)\\]\\[p_{X,Y}(x,y)=P(X=x,Y=y)\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "联合样本结果与离散概率表",
+              "body": "对于离散向量，**联合概率质量函数**（Joint probability mass function, PMF）在每个数值对上给出概率，非负且 \\(\\sum_x\\sum_y p_{X,Y}(x,y)=1\\)。例如令 \\(X\\in\\{0,1\\}\\) 表示设备负载类别，\\(Y\\in\\{0,1,2\\}\\) 表示同一次观测中记录的告警数，图示为一个假定的联合概率表。每格表示两个条件同时发生，不是行或列条件分布。某集合事件的概率等于其中所有格的概率相加。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "二维概率密度与支撑区域",
+              "body": "若联合分布绝对连续，存在非负的**联合概率密度函数**（Joint probability density function, PDF）\\(f_{X,Y}\\)，使区域 \\(D\\) 内的概率为 \\[P((X,Y)\\in D)=\\iint_D f_{X,Y}(x,y)\\,dx\\,dy.\\] 在整个平面上的积分须为 1，单个点或一条零面积曲线所含概率为 0。密度值并非点概率，量纲为两坐标单位乘积的倒数。若两随机变量具有各自的普通密度，并不保证联合分布也具有二维普通密度；例如 \\(Y=X\\) 时全部概率集中在对角线上。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "联合累积分布函数与矩形概率",
+              "body": "**联合累积分布函数**（Joint cumulative distribution function, CDF）适用于任意二维随机向量。它累计左下矩形内的概率，对各参数非降且分别右连续，两个阈值同时趋于正无穷时其值趋于 1。绝对连续时 \\[F_{X,Y}(x,y)=\\int_{-\\infty}^{x}\\int_{-\\infty}^{y}f_{X,Y}(u,v)\\,dv\\,du.\\] 对半开矩形 \\(a<X\\leq b,\\ c<Y\\leq d\\)，从大矩形扣除两个边带，再加回重复扣掉的左下角：\\[\\begin{aligned}P&=F(b,d)-F(a,d)\\\\&\\quad-F(b,c)+F(a,c).\\end{aligned}\\] 这里 \\(F=F_{X,Y}\\)，结果必须非负（联合 CDF 除了坐标非降，还要满足此类矩形非负条件）。"
+            }
+          ],
+          "example": "利用图中的六格联合 PMF，计算 P(X=1,Y≥1) 与 F(0,1)。",
+          "examples": [
+            {
+              "prompt": "利用图中的六格联合 PMF，计算 P(X=1,Y≥1) 与 F(0,1)。",
+              "solution": "第一项包含 \\((1,1),(1,2)\\) 两格，概率为 \\(0.1+0.3=0.4\\)。第二项包含 \\((0,0),(0,1)\\) 两格，概率为 \\(0.1+0.2=0.3\\)。"
+            },
+            {
+              "prompt": "二维密度在三角区域 0<x<y<1 内为常数 c，区域外为零。求 c 与 P(Y≤1/2)。",
+              "solution": "总积分为 \\(\\int_0^1\\int_0^y c\\,dx\\,dy=c/2=1\\)，故 \\(c=2\\)。把上界缩至 \\(1/2\\)，概率为 \\(\\int_0^{1/2}2y\\,dy=1/4\\)。结果也等于小三角面积占总三角面积的比例。"
+            }
+          ],
+          "mistake": "联合 CDF 不是各边缘 CDF 的简单乘积；该分解需要独立性。",
+          "diagram": "random-vector-joint-table"
+        },
+        {
+          "id": "probability-random-vectors-marginal",
+          "title": "边缘分布与积分",
+          "english": "Marginal distributions and integration",
+          "number": "04.02",
+          "definition": "**边缘分布**（Marginal distribution）表示忽略其他分量后，只保留所关心的分量的概率分布。忽略是把另一个分量的所有可能取值的联合概率相加或积分；不是令另一个分量等于零，也不要求分量独立。",
+          "formula": "\\[p_X(x)=\\sum_y p_{X,Y}(x,y)\\]\\[f_X(x)=\\int_{-\\infty}^{+\\infty}f_{X,Y}(x,y)\\,dy\\]\\[F_X(x)=\\lim_{y\\to+\\infty}F_{X,Y}(x,y)\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "把联合概率表投影到单变量",
+              "body": "04.01 中每行对应一个 \\(X\\) 的取值。第 0 行概率和为 \\(0.1+0.2+0.1=0.4\\)，第 1 行为 \\(0.2+0.1+0.3=0.6\\)，即 \\(X\\) 的边缘 PMF。对列求和得到 \\(Y\\) 的边缘质量 \\(0.3,0.3,0.4\\)。边缘化保留了各分量的分布，却丢失了它们如何共同变化的信息；仅给出两边缘，通常不能恢复联合分布。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "连续情形要按有效支撑积分",
+              "body": "用 04.01 的三角模型，密度 2 仅在 \\(0<x<y<1\\) 内为非零。求 \\(X\\) 的边缘时固定 \\(x\\)，沿图中竖方向扫过所有 \\(y\\)；当 \\(0<x<1\\) 时只有 \\(x<y<1\\) 有贡献，故 \\[f_X(x)=\\int_x^1 2\\,dy=2(1-x).\\] 求 \\(Y\\) 的边缘时固定 \\(y\\)，沿横方向扫过所有 \\(x\\)，当 \\(0<y<1\\) 时 \\[f_Y(y)=\\int_0^y 2\\,dx=2y.\\] 两者在 0 至 1 的范围外均为 0。注意积分变量不同，积分上下限也随固定坐标改变。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "边缘分布与独立性判据",
+              "body": "**独立随机变量**（Independent random variables）要求所有 Borel 可测集合 \\(A,B\\) 满足 \\(P(X\\in A,Y\\in B)=P(X\\in A)P(Y\\in B)\\)。这等价于联合 CDF 对所有阈值可分解为 \\(F_X(x)F_Y(y)\\)；离散情形等价于各格联合质量等于对应边缘质量的乘积，绝对连续情形等价于联合密度几乎处处等于边缘密度的乘积。04.01 表中的 \\(p(0,0)=0.1\\)，但 \\(p_X(0)p_Y(0)=0.4\\times0.3=0.12\\)，故不独立。一般零协方差不能替代此判据，联合高斯的特殊结论见 04.05。"
+            }
+          ],
+          "example": "三角模型的 f_X(x)=2(1−x)（0<x<1）是否归一化？求 P(X>1/2)。",
+          "examples": [
+            {
+              "prompt": "三角模型的 f_X(x)=2(1−x)（0<x<1）是否归一化？求 P(X>1/2)。",
+              "solution": "\\(\\int_0^1 2(1-x)\\,dx=1\\)，故正确；\\(P(X>1/2)=\\int_{1/2}^1 2(1-x)\\,dx=1/4\\)。"
+            },
+            {
+              "prompt": "两随机比特边缘均等概率取 0 和 1。模型一只允许 (0,0),(1,1)，各占 1/2；模型二四种数对各占 1/4。哪一个独立？",
+              "solution": "模型一联合概率 \\(P(0,0)=1/2\\ne1/4\\)，依赖。模型二各格联合概率等于边缘概率之积 \\(1/2\\times1/2=1/4\\)，独立。两模型边缘相同而联合不同。"
+            }
+          ],
+          "mistake": "边缘化是沿另一坐标对有效支撑积分；不能把二维密度的一条任意切片直接当作一维边缘密度。",
+          "diagram": "random-vector-triangle"
+        },
+        {
+          "id": "probability-random-vectors-conditional",
+          "title": "条件分布与条件期望",
+          "english": "Conditional distributions and expectation",
+          "number": "04.03",
+          "definition": "**条件分布**（Conditional distribution）是在另一个随机变量被观测后，重新描述目标变量的分布。已知离散 \\(X=x\\) 时，原联合概率表中只保留对应行，并以该行总概率重新归一化。连续模型虽常有 \\(P(X=x)=0\\)，仍可在联合密度模型下用条件密度描述给定数值的分布。",
+          "formula": "\\[p_{Y\\mid X}(y\\mid x)=\\frac{p_{X,Y}(x,y)}{p_X(x)}\\]\\[f_{Y\\mid X}(y\\mid x)=\\frac{f_{X,Y}(x,y)}{f_X(x)}\\] 分别要求 \\(p_X(x)>0\\) 或使用一个满足 \\(0<f_X(x)<\\infty\\) 的密度版本（几乎处处）。",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "条件分布是选择后归一化",
+              "body": "离散情形由第 01 章条件概率定义直接得到。以 04.01 表中 \\(X=1\\) 的行为例，总概率 0.6，因此 \\(Y=0,1,2\\) 的条件质量依次为 \\(1/3,1/6,1/2\\)；它们相加为 1。这个分布不能与 \\(Y\\) 的边缘分布 \\(0.3,0.3,0.4\\) 混同。若离散条件事件概率为 0，不可用上述比值定义。对于具有联合 PDF 的连续模型，条件密度是联合密度对边缘密度的归一化比，而不是零除以零的单点概率之比；严格而言，密度版本以及条件分布在边缘零测集上的值可以改变，条件密度公式只要求在边缘分布几乎处处成立。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "从切片密度读取条件均值",
+              "body": "**条件期望**（Conditional expectation）是按条件分布加权的目标变量均值。以 \\(E|Y|<\\infty\\) 为例，\\[E[Y\\mid X=x]=\\sum_y y\\,p_{Y\\mid X}(y\\mid x)\\] 对连续密度，将求和换成 \\(\\int y f_{Y\\mid X}(y\\mid x)\\,dy\\)。它是给定观测值 \\(x\\) 的函数，不是对某未知样本的必然预测。三角模型中 \\(0<x<1\\)，\\(f_X(x)=2(1-x)\\)，故 \\[f_{Y\\mid X}(y\\mid x)=\\frac1{1-x},\\quad x<y<1.\\] 图中以固定 \\(x=1/2\\) 为例，条件密度为 2，积分为 1；其均值为 \\(3/4\\)。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "由条件均值还原总体均值",
+              "body": "如果 \\(Y\\) 可积，**全期望公式**（Law of total expectation）说明先对给定 \\(X\\) 的分布平均，再对 \\(X\\) 的分布平均，结果与直接平均 \\(Y\\) 一致：\\[E[Y]=E\\big[E[Y\\mid X]\\big].\\] 其中 \\(E[Y\\mid X]\\) 是随机变量。三角模型中一般有 \\(E[Y\\mid X=x]=(1+x)/2\\)；再对 \\(X\\) 按其边缘密度加权，\\[E[Y]=\\int_0^1 (1+x)(1-x)\\,dx=\\frac23.\\] 也可直接用 \\(Y\\) 的边缘密度 \\(2y\\) 计算。条件分布与条件期望提供了研究估计问题的基础；线性最小均方估计的专门推导见统计信号处理方向。"
+            }
+          ],
+          "example": "对 04.01 的联合表计算 E[Y|X=1]，并说明为什么它不一定是一个实际可取的告警数。",
+          "examples": [
+            {
+              "prompt": "对 04.01 的联合表计算 E[Y|X=1]，并说明为什么它不一定是一个实际可取的告警数。",
+              "solution": "条件质量依次为 \\(1/3,1/6,1/2\\)，所以 \\(0\\times1/3+1\\times1/6+2\\times1/2=7/6\\)。该值为按条件分布加权的平均，实际告警数仍只能为 0、1、2。"
+            },
+            {
+              "prompt": "三角模型已观测 X=1/4，求 P(Y>3/4|X=1/4) 和条件均值。",
+              "solution": "条件密度为 \\(1/(1-1/4)=4/3\\)，支撑为 \\(1/4<y<1\\)。概率是 \\((1-3/4)\\times4/3=1/3\\)，条件均值为 \\((1+1/4)/2=5/8\\)。"
+            }
+          ],
+          "mistake": "条件密度不是点概率；给定 X=x 与忽略 X 得到的边缘分布通常不同。",
+          "diagram": "random-vector-conditional-slice"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -2781,6 +2903,18 @@ window.ATLAS_FOCUS = {
     "dcdc-ripple-sizing": {
       "caption": "升压输出相对初始内部电压的变化量。绿点标出端电压最低和最高值，右端竖线是下一次闭合时的电阻压降变化。",
       "body": "<path d=\"M54 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"54\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M146 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"146\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">4</text><path d=\"M261 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"257\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">9</text><path d=\"M284 27V148\" stroke=\"#93a8bf\" stroke-width=\"1.2\" fill=\"none\" stroke-linejoin=\"round\" stroke-dasharray=\"4 4\"/><text x=\"284\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">10</text><path d=\"M54 37H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"42\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">0</text><path d=\"M54 73H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"78\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−12</text><path d=\"M54 109H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"114\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−24</text><path d=\"M54 145H284\" stroke=\"#bacbda\" stroke-width=\"1\" fill=\"none\" stroke-linejoin=\"round\"/><text x=\"46\" y=\"150\" text-anchor=\"end\" style=\"font-size:17px;fill:#203953\">−36</text><text x=\"312\" y=\"170\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">µs</text><text x=\"22\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#203953\">mV</text><text x=\"96\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#2159ae\">电容内部</text><text x=\"214\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">输出端</text><path d=\"M54 37L146 109Q215 46 284 37\" stroke=\"#2159ae\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><path d=\"M54 73L146 145V67Q215 22 284 31V73\" stroke=\"#007661\" stroke-width=\"3.2\" fill=\"none\" stroke-linejoin=\"round\"/><circle cx=\"146\" cy=\"145\" r=\"4\" fill=\"#007661\"/><circle cx=\"261\" cy=\"29.5\" r=\"4\" fill=\"#007661\"/><text x=\"295\" y=\"18\" text-anchor=\"middle\" style=\"font-size:17px;fill:#007661\">+2.5</text><path d=\"M267 26L277 19\" stroke=\"#007661\" stroke-width=\"1.5\" fill=\"none\" stroke-linejoin=\"round\"/>"
+    },
+    "random-vector-joint-table": {
+      "caption": "离散联合 PMF：行变量为 X，列变量为 Y。六格概率合计为 1；每格是联合概率。例如X=1 行、Y=2 列的 0.3 表示两条件同时发生。",
+      "body": "<text x=\"33\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">X∖Y</text><text x=\"111\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"190\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"269\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"33\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"33\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><rect x=\"76\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"111\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"155\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"190\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.2</text><rect x=\"234\" y=\"41\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"269\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"76\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"111\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.2</text><rect x=\"155\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"190\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.1</text><rect x=\"234\" y=\"96\" width=\"70\" height=\"43\" rx=\"5\" fill=\"#e1edf7\" stroke=\"#7899b8\"/><text x=\"269\" y=\"124\" text-anchor=\"middle\" style=\"font-size:18px\">0.3</text>"
+    },
+    "random-vector-triangle": {
+      "caption": "深色三角区域是 0<x<y<1，密度为 2。求 X 的边缘密度时固定 x（橙色竖线），沿 y 积分；求 Y 的边缘密度时固定 y（蓝色横线），沿 x 积分。图示切线仅帮助看积分区间，不代表点概率。",
+      "body": "<path d=\"M92 140L92 20H212Z\" fill=\"#dbeaf3\" stroke=\"#507d99\" stroke-width=\"1.7\"/><path d=\"M70 140H235M92 155V8\" stroke=\"#617c9a\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M140 92V20M92 56H176\" fill=\"none\" stroke=\"#e18c46\" stroke-width=\"3\"/><path d=\"M92 56H176\" fill=\"none\" stroke=\"#3576b6\" stroke-width=\"3\"/><path d=\"M212 140V20\" stroke=\"#a9bacc\" stroke-dasharray=\"3 4\" fill=\"none\"/><text x=\"77\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"77\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"212\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"235\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px\">x</text><text x=\"72\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">y</text><text x=\"205\" y=\"74\" text-anchor=\"middle\" style=\"font-size:18px\">y=x</text>"
+    },
+    "random-vector-conditional-slice": {
+      "caption": "固定 X=1/2 的条件分布：Y 仅在 1/2<y<1 上具有普通密度 2，矩形面积 2×(1−1/2)=1；竖线表示密度跳变，不表示点质量。虚线标出均值 3/4。",
+      "body": "<path d=\"M33 140H315M55 155V10\" fill=\"none\" stroke=\"#647f9b\" stroke-width=\"1.4\"/><path d=\"M155 140V34H270V140Z\" fill=\"#dfebe9\" stroke=\"#4d938a\" stroke-width=\"1.5\"/><path d=\"M33 140H155M155 34H270M270 140H315\" fill=\"none\" stroke=\"#328c7f\" stroke-width=\"2.8\"/><path d=\"M212.5 34V140\" fill=\"none\" stroke=\"#e18c46\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><path d=\"M55 34H155\" stroke=\"#a9bacc\" stroke-dasharray=\"3 4\" fill=\"none\"/><text x=\"39\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"77\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px\">f</text><text x=\"155\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">½</text><text x=\"213\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">¾</text><text x=\"270\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"306\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px\">y</text>"
     }
   }
 };
