@@ -1,8 +1,11 @@
 "use strict";
 
 const pilotContent=window.ATLAS_PILOT||{lessons:[]};
-const pilotById=new Map(pilotContent.lessons.map(c=>[c.id,c]));
-const cards = [...window.PUBLIC_LESSONS,...pilotContent.lessons];
+const chapterContent = [pilotContent,...(window.ATLAS_FOCUS?.chapters||[])];
+const chapterContentById = new Map(chapterContent.map(c=>[c.chapterId,c]));
+const authoredLessons = chapterContent.flatMap(c=>c.lessons);
+const pilotById=new Map(authoredLessons.map(c=>[c.id,c]));
+const cards = [...window.PUBLIC_LESSONS,...authoredLessons];
 const byId = new Map(cards.map(x => [x.id,x]));
 const $ = id=>document.getElementById(id);
 const el=(tag,cls="",content="")=>{
@@ -151,6 +154,7 @@ function renderNav(){
  if(pendingTreeFocus){const button=nav.querySelector('[data-nav="'+pendingTreeFocus+'"]');pendingTreeFocus=null;if(button)button.focus({preventScroll:true});}
 }
 const diagrams = {
+  ...(window.ATLAS_FOCUS?.diagrams||{}),
   complex:{caption:"复数 z=3+4j 的实部、虚部与模",body:'<path class="axis" d="M37 145H276M95 160V18"/><path class="guide" d="M95 38H215V145"/><path class="plot" d="M95 145 215 38"/><circle class="node" cx="215" cy="38" r="4"/><path class="accent" d="M132 145 A37 37 0 0 0 122 119"/><text x="220" y="33">3+4j</text><text x="213" y="159">3</text><text x="78" y="42">4</text><text x="258" y="137">Re</text><text x="104" y="25">Im</text><text x="148" y="85">5</text><text x="133" y="132">θ</text>'},
   projection:{caption:"正交投影：x = (4,2)，proj = (3,3)；等比例坐标中残差 e 与目标方向 u 垂直",body:'<path class="axis" d="M37 146H292M68 165V15"/><path class="guide" d="M68 146 198 16"/><path class="plot" d="M68 146 188 86"/><path class="accent" d="M68 146 158 56"/><path class="plot" d="M188 86 158 56" stroke-dasharray="4 3"/><path class="axis" d="M150 64 158 72 166 64"/><circle class="node" cx="188" cy="86" r="4"/><circle class="node" cx="158" cy="56" r="3"/><text x="192" y="98">x (4,2)</text><text x="82" y="46">proj (3,3)</text><text x="174" y="62">e</text><text x="204" y="17">u</text><text x="55" y="160">0</text><path class="axis" d="M98 143v6M65 116h6"/><text x="94" y="160">1</text><text x="52" y="120">1</text>'},
   probability:{caption:"全集中的条件区域：A∩B 在 B 内",body:'<rect class="axis" x="30" y="15" width="270" height="145" rx="8"/><circle cx="130" cy="91" r="52" fill="#dfebfb" stroke="#7199cf"/><circle cx="195" cy="91" r="52" fill="#bce6d5aa" stroke="#4a9f84"/><text x="94" y="78">A</text><text x="218" y="78">B</text><text x="142" y="96">A∩B</text><text x="40" y="34">Ω</text>'},
@@ -336,7 +340,8 @@ function showChapter(ch,section=null,part=null){
  const shell=el("article","reader-shell"),header=el("div","reader-header"),body=el("div","reader-body");
  header.append(el("div","eyebrow blue",path[0].english.toUpperCase()+" · 第"+ch.number+"章"),el("h1","",ch.title),el("p","plan-note",countLong(ch)));
 
- if(ch.id===pilotContent.chapterId&&pilotContent.intro)body.append(mathText("p","pilot-intro",pilotContent.intro));
+ const authoredChapter=chapterContentById.get(ch.id);
+ if(authoredChapter?.intro)body.append(mathText("p","pilot-intro",authoredChapter.intro));
  let labMounted=false;
  for(const t of ch.children.filter(n=>!n.alias)){
   const sub=el("section",t.kind==="planned"?"chapter-subsection subsection-planned":"chapter-subsection subsection-written");
