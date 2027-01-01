@@ -17,7 +17,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Elettronica 电子工程知识图谱，七个学科节点连接中心知识点。">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="./assets/style.css?v=focus-r11-1">
+<link rel="stylesheet" href="./assets/style.css?v=portal-r1-1">
 <script defer src="./assets/catalog.js?v=legacy-r7-1"></script>
 <script defer src="./assets/taxonomy.js?v=legacy-r7-1"></script>
 <script defer src="./assets/demos.js?v=legacy-r7-1"></script>
@@ -28,7 +28,7 @@
 <script defer src="./assets/fixed-demo.js?v=legacy-r7-1"></script>
 <script defer src="./assets/pilot-demo.js?v=legacy-r7-1"></script>
 <script defer src="./assets/katex.min.js?v=legacy-r7-1"></script>
-<script defer src="./assets/app.js?v=focus-r11-1"></script>
+<script defer src="./assets/app.js?v=portal-r1-1"></script>
 </head>
 <body>
 <a href="#content" class="skip">跳至内容</a>
@@ -39,6 +39,7 @@
       <span><b>Elettronica</b><small>电子工程知识图谱</small></span>
     </a>
     <a href="#overview" class="home-link"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m0 3v4m0 3v4"/></svg>知识总览</a>
+    <a class="contribute-link" href="https://github.com/cccccrz/elettronica-open-atlas/blob/main/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank" title="参与共建（在新标签页打开）">参与共建</a>
     <button id="nav-toggle" type="button" class="nav-toggle icon-button" aria-controls="sidebar" aria-expanded="false" aria-label="打开目录" title="打开目录"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM10 5v14m7-10-3 3 3 3"/></svg></button>
   </div>
 </header>
@@ -60,6 +61,32 @@
     </div>
   </aside>
   <main id="content" class="main" tabindex="-1">
+    <section id="portal" class="portal" hidden aria-labelledby="portal-title">
+      <div class="portal-hero">
+        <div class="portal-intro">
+          <div class="portal-kicker"><span aria-hidden="true"></span> ELETTRONICA · ENGINEERING ATLAS</div>
+          <h1 id="portal-title">连接知识，<br><em>理解电子工程。</em></h1>
+          <p>从数学原理到真实工程应用，沿着学科网络探索公式、推导、图解、例题与交互实验。</p>
+          <div class="portal-actions"><a class="portal-primary" href="#overview">进入知识总览 <span aria-hidden="true">↗</span></a><a class="portal-secondary" href="#learning-start">交互学习示例 <span aria-hidden="true">→</span></a></div>
+          <form id="portal-search" class="portal-search" role="search"><label class="portal-visually-hidden" for="portal-query">搜索知识库</label><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="portal-query" type="search" placeholder="查找知识点或公式" autocomplete="off"><button type="submit">搜索</button></form>
+          <div class="portal-stats" aria-label="实时知识库统计"><div><strong id="portal-topic-count">–</strong><span>已发布讲义</span></div><div><strong id="portal-complete-count">–</strong><span>完整章节</span></div><div><strong id="portal-domain-count">–</strong><span>一级学科</span></div></div>
+        </div>
+        <div class="portal-map">
+          <div class="portal-map-head"><span><i aria-hidden="true"></i> 学科导航网络</span><button id="portal-motion" type="button" aria-pressed="false" title="暂停图谱动效">暂停动效</button></div>
+          <svg id="portal-graph" viewBox="0 0 640 410" role="group" aria-labelledby="portal-graph-title portal-graph-desc">
+            <title id="portal-graph-title">七大学科导航网络</title><desc id="portal-graph-desc">中心为知识库，外围学科节点可点击进入对应领域。连线表示导航关系，不表示先修依赖。</desc>
+            <defs><pattern id="portal-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#577b9d" stroke-width=".45" opacity=".28"/></pattern><radialGradient id="portal-glow"><stop stop-color="#50b9dc" stop-opacity=".2"/><stop offset="1" stop-color="#50b9dc" stop-opacity="0"/></radialGradient></defs>
+            <rect width="640" height="410" fill="url(#portal-grid)"/><circle cx="320" cy="205" r="158" fill="url(#portal-glow)"/>
+            <g class="portal-orbits" aria-hidden="true"><circle cx="320" cy="205" r="80"/><circle cx="320" cy="205" r="118"/><circle cx="320" cy="205" r="166"/></g><g id="portal-edges" aria-hidden="true"></g>
+            <g class="portal-hub" aria-hidden="true"><circle cx="320" cy="205" r="52"/><circle cx="320" cy="205" r="42"/><path d="M305 205h30M320 190v30M310 195l20 20M330 195l-20 20"/><g class="portal-hub-dots"><circle cx="305" cy="205" r="3"/><circle cx="335" cy="205" r="3"/><circle cx="320" cy="190" r="3"/><circle cx="320" cy="220" r="3"/></g><text x="320" y="275" text-anchor="middle">ELETTRONICA</text></g>
+            <g id="portal-nodes"></g>
+          </svg>
+          <p class="portal-map-hint">点击学科节点，探索相关知识。连线仅表示导航关系。</p>
+        </div>
+      </div>
+      <div class="portal-section-head"><div><p>EXPLORE THE ATLAS</p><h2>选择你的学习方向</h2></div><a href="#overview">查看完整知识总览 <span aria-hidden="true">→</span></a></div>
+      <div id="portal-domains" class="portal-domains" aria-label="一级学科入口"></div>
+    </section>
     <section id="browse">
       <div class="hero" id="home-hero">
         <div class="hero-inner">
@@ -99,7 +126,7 @@
       <section id="planned-results" class="planned-results" hidden></section><p class="empty" id="empty" hidden>未找到匹配的知识点。可以试试更简短的中文或英文术语。</p>
     </section>
     <section id="reader" hidden tabindex="-1" aria-label="知识点正文"></section>
-    <footer><span>电子工程知识图谱</span><span id="footer-edition">公开内容 · 原创教学示例 · 开放学习版</span><a href="https://github.com/cccccrz/elettronica-open-atlas/blob/contribution-guide-v1/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank">参与共建</a></footer>
+    <footer><span>电子工程知识图谱</span><span id="footer-edition">公开内容 · 原创教学示例 · 开放学习版</span></footer>
   </main>
 </div>
 <noscript><p class="noscript">请启用 JavaScript 以使用搜索和知识导航；本站不连接外部服务。</p></noscript>
