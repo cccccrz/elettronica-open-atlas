@@ -9810,6 +9810,142 @@ window.ATLAS_FOCUS = {
           "output": "front A B C\nA 1/2 .. 1\nB empty\nC 0 .. 1/2\nD empty\nnominal B\nrobust 5 None\nrobust 11/2 D\nrobust 6 B\nrobust 9 C\nslope 3/5 1/2"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-representation",
+      "chapterTitle": "特征构造与尺度处理",
+      "intro": "本章围绕合成传感记录说明怎样选取有物理意义的特征，再通过严格的训练集尺度拟合和冗余分析建立可靠的工程学习表示。重点是特征的定义、可获得性与独立评价，而不是单纯增加特征数量。",
+      "lessons": [
+        {
+          "id": "feature-engineering-representation-features",
+          "title": "时域、频域和统计特征的工程选择",
+          "english": "Time-domain, frequency-domain and statistical features",
+          "number": "01.01",
+          "definition": "**特征构造**（Feature engineering）根据分析或预测目标，将原始信号、图像或结构化记录变换为具有工程含义的数值表示。特征不是原始信号的完整替代；压缩时保留哪些信息，取决于任务所关注的变化。",
+          "formula": "\\[\\boldsymbol z=\\Phi(\\boldsymbol x)\\]\\[\\mu=\\frac1N\\sum_{n=0}^{N-1}x[n]\\]\\[\\mathrm{RMS}=\\sqrt{\\frac1N\\sum_n x[n]^2}.\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "窗口、均值与波动幅度",
+              "body": "对于实值传感记录，先确定可用时间窗口、采样率与步长，通常将一个窗口映射为特征向量。在各窗口计算均值衡量直流或位置偏移；以分母N计算方差 \\(v=\\frac1N\\sum_n(x[n]-\\mu)^2\\) 衡量相对于均值的波动；**均方根**（Root mean square，RMS）衡量平方平均后的幅度。利用中心化后样本和为0，展开平方得到 \\[\\mathrm{RMS}^2=v+\\mu^2.\\] 该恒等式用的是分母N的窗口方差，不是分母N−1的无偏样本方差。峰峰值、峰均比等可用于分析突变或冲击，但对噪声和异常测量更敏感。RMS与均值保留同信号量纲，方差为量纲平方。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "频率信息与能量归一化",
+              "body": "相同的RMS并不保证相同的振荡规律。频谱特征包括峰值所在频点、频带均方贡献与频带功率比例等。对长度N实值记录、采样率 \\(f_s\\)，未经加窗的DFT频点间距为 \\(f_s/N\\)。若DFT采用前向无系数、反变换除以N的约定，则单侧每个频点的均方贡献为 \\[P_k=\\frac{a_k|X[k]|^2}{N^2}.\\] 其中DC与偶数长度的Nyquist点取 \\(a_k=1\\)，其他保留正频率格点取 \\(a_k=2\\) 以合并镜像贡献；这些 \\(P_k\\) 的和等于RMS²。该量是每个频点的均方贡献，不是按Hz计的PSD。采用其他窗、归一化或PSD估计应按相应方法处理增益、窗能量及频带积分，不能直接比较定义不同的数值。频谱泄漏、噪声、混叠或有限分辨率可使最大频点不等于真实物理频率，相关变换和采样理论见信号章节。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "按设备和任务选择特征",
+              "body": "状态监测中缓慢温漂可能更适合均值或低频特征，短暂机械冲击可能需要峰值或频带能量，异常振荡模式可能需要峰值频率。将不同采样率、记录长度、传感器增益产生的特征用于同一模型之前，须检查物理单位、频段以及窗口长度是否可比。预测未来状态时不能从未来数据计算当前特征，跨训练与测试分割的重叠窗口也可能伪造独立样本。特征越多不等于信息越充分；采集成本、计算预算、鲁棒性与可解释性同样重要。"
+            }
+          ],
+          "example": "两段四点实值记录 A=(2,−2,2,−2)，B=(2,2,−2,−2)，采样率12 Hz。比较均值、RMS和主要非DC频点。",
+          "examples": [
+            {
+              "prompt": "两段四点实值记录 A=(2,−2,2,−2)，B=(2,2,−2,−2)，采样率12 Hz。比较均值、RMS和主要非DC频点。",
+              "solution": "两段均值均为0、RMS均为2。DFT格点间距3 Hz；A的正负交替能量集中在Nyquist频点6 Hz，B的能量在正负3 Hz频点，合并后为单侧3 Hz。说明幅值特征相同但频率特征可区分。"
+            },
+            {
+              "prompt": "窗口 x=(1,3,5,7)，计算均值、分母N方差与RMS，说明RMS是否仅反映波动。",
+              "solution": "均值4，中心化后(−3,−1,1,3)，方差(9+1+1+9)/4=5。RMS²=(1+9+25+49)/4=21，RMS=\\(\\sqrt{21}\\)。其中均值平方为16，波动部分为5，因此RMS同时含偏移和波动。"
+            }
+          ],
+          "mistake": "比较频谱特征前明确采样率、窗、FFT约定和单/双侧定义；不能把均方贡献直接称为PSD。",
+          "diagram": "feature-window-comparison-new"
+        },
+        {
+          "id": "feature-engineering-representation-normalization",
+          "title": "中心化、标准化与数据泄漏",
+          "english": "Centering, standardization and data leakage",
+          "number": "01.02",
+          "definition": "**中心化**（Centering）减去特征的参考均值；**标准化**（Standardization）进一步按参考标准差缩放，使非恒定训练特征在本节约定下均值为0、方差为1。**数据泄漏**（Data leakage）是在建模过程中使用了实际预测时不可获得或不应参与模型选择的信息。",
+          "formula": "\\[\\mu_j=\\frac1{N_{\\rm tr}}\\sum_{i\\in\\mathrm{tr}}x_{ij}\\]\\[s_j^2=\\frac1{N_{\\rm tr}}\\sum_{i\\in\\mathrm{tr}}(x_{ij}-\\mu_j)^2\\]\\[z_{ij}=\\frac{x_{ij}-\\mu_j}{s_j}\\quad(s_j>0).\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "尺度差异与学习目标",
+              "body": "传感数据可能分别以伏特、赫兹、摄氏度表示，绝对数值尺度会影响欧氏距离、梯度变化和部分参数惩罚。标准化后用同一标准差尺度比较，能减轻某些模型被大尺度变量支配的情况，却不保证变量同等重要，也不消除变量之间的相关性、更不意味着分布变成高斯。Min-max缩放不同于标准化：根据训练极值 a、b 计算 \\((x-a)/(b-a)\\)，训练值落在[0,1]，新值可能超出。对于常量训练列，标准差为0，可选择删除或明确设尺度1，不能直接做除零操作；不能因此假定将来的数据仍然恒定。基于排序的常规树分裂对严格单调变换通常不敏感，但并非所有模型都适合忽略标度。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "划分数据后才能拟合尺度",
+              "body": "在训练数据上计算每列均值和标准差，将这两个参数作为训练产物保存到预处理流程；对验证、最终测试和生产样本统一应用冻结的参数。若先对全数据计算均值，再划分训练测试，则测试分布信息已经进入训练；无标签预处理依然可能泄漏数据。对交叉验证，每一折的均值、标准差、缺失填补统计、学得的特征选择和其他可学习变换都应由本折训练部分拟合，验证部分只变换和评价。部署前若按既定方案用训练与验证数据重拟合，应将整个流程重新拟合，并继续隔离最终测试集。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "冻结变换、分布变化与边界",
+              "body": "只要测试特征分布与训练不同，标准化后的测试均值可能不是0、方差也可能不是1；这不意味着变换错误，而可能是分布变化。若线上更新标准化参考，需要限制为预测时确实可获得的数据，并将更新策略纳入独立时间验证，不得回溯使用未来样本。对于物理阈值有意义的特征，应保留单位和换算参数，保证告警逻辑可追溯。对于稀疏特征，减去非零均值可能把隐含的零元素全部变成非零，造成存储开销，需结合模型选择处理方案。"
+            }
+          ],
+          "example": "训练值(1,3,5)，测试值9。按训练均值和分母N标准差求测试z值。",
+          "examples": [
+            {
+              "prompt": "训练值(1,3,5)，测试值9。按训练均值和分母N标准差求测试z值。",
+              "solution": "训练均值3，方差 \\((4+0+4)/3=8/3\\)，标准差 \\(\\sqrt{8/3}\\approx1.6330\\)，测试值 \\(z=6/\\sqrt{8/3}\\approx3.6742\\)。若把测试值用于重新估计均值，就是泄漏。"
+            },
+            {
+              "prompt": "训练特征一列恒为7，验证样本含9。采用尺度1的约定时，训练变换结果是多少，验证值是多少？",
+              "solution": "训练均值7、标准差0，明确用尺度1代替零；训练全部为0，验证值(9−7)/1=2。训练恒定并不证明新数据恒定，也不能宣称变换后的训练方差为1。"
+            }
+          ],
+          "mistake": "标准化只在训练数据拟合，测试数据不能参与；标准化不保证正态、独立或新数据均值0。",
+          "diagram": "feature-train-scaling-new"
+        },
+        {
+          "id": "feature-engineering-representation-selection",
+          "title": "特征选择与冗余评估",
+          "english": "Feature selection and redundancy assessment",
+          "number": "01.03",
+          "definition": "**特征选择**（Feature selection）从现有特征中选出子集，目标是在保持有效预测信息的同时减少冗余、噪声、测量与计算开销。它区别于生成新坐标的特征变换，例如PCA的主成分方向。",
+          "formula": "\\[r_{XY}=\\frac{\\mathrm{Cov}(X,Y)}{\\sigma_X\\sigma_Y}\\quad(\\sigma_X\\sigma_Y>0)\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "冗余特征与零相关的含义",
+              "body": "Pearson相关系数衡量线性关联，绝对值接近1可能提示两特征携带相似的线性变化，但相关并不自动证实它们在所有工况完全可替代，也不能推出因果。若一个特征是另一个的确定性线性变换且没有额外测量信息，从信息角度是冗余的。反过来，零相关只表明协方差为0，在一般分布下不蕴含独立或无法预测。图中 x 的对称采样使 x 与 x² 的线性相关为0，目标却完全由 x 决定。对于常量特征相关系数分母为0，不能直接报告为零相关。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "过滤、包装和嵌入方法",
+              "body": "过滤法依据单特征统计量或特征间关系预先选择，计算成本低，但可能遗漏非线性与组合关系。包装法比较不同特征子集训练后的验证表现，可能较昂贵且需防止反复选择造成过拟合；嵌入法在模型训练时形成选择，例如某些L1惩罚模型产生稀疏系数，具体结果取决于数据与模型。置换重要性在已训练模型上扰动指定特征并观察评价分数变化，可判断该模型在评价数据上的利用方式。相关特征相互替代时单列置换可能低估整体贡献；随机打乱也可能生成不自然组合，因此不能把数值当成普遍重要性或因果效应。若用于选择，应在独立测试之前的训练和验证流程中完成。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "组合效应与选择的验证",
+              "body": "有些目标依赖多个变量的组合，即使任何一个变量单独看与目标无关联也不能随意删除。例如两个独立等可能的二值输入为 \\(X_1,X_2\\)，目标Y为异或；只看任一输入不提供目标信息，而两个输入联合确定目标。实际选择先明确任务、成本与模型能力，再在各训练折内执行选择并根据验证表现比较；可报告不同划分下的稳定性以及减少特征后是否节省实际测量成本。最终用未参与选择的测试数据评价，分布变化或更换模型后需重新验证。"
+            }
+          ],
+          "example": "x=(−3,−2,−1,1,2,3)，u=−2x，y=x²。比较Pearson相关 r(x,u)、r(x,y)，零相关是否应删除x？",
+          "examples": [
+            {
+              "prompt": "x=(−3,−2,−1,1,2,3)，u=−2x，y=x²。比较Pearson相关 r(x,u)、r(x,y)，零相关是否应删除x？",
+              "solution": "x均值0，u=−2x且方差非零，故相关系数−1。x与y的中心交叉乘积和为0（相反x的三次项抵消），故相关为0。但y由x完全决定，不能仅凭线性相关为0认定x无用。"
+            },
+            {
+              "prompt": "四组等可能输入(0,0)、(0,1)、(1,0)、(1,1)，对应异或目标0、1、1、0。分别观察X₁=0与X₁=1，求Y=1的条件概率。",
+              "solution": "两种条件下Y=1均为1/2，单独观察X₁不提供目标信息；X₂也同样。联合给出两个输入则Y唯一确定，说明单变量筛选可能遗漏组合信息。"
+            }
+          ],
+          "mistake": "相关性、单列置换重要性与真实预测贡献不等价，更不能解释因果；选择步骤必须纳入无泄漏评价。",
+          "diagram": "feature-nonlinear-redundancy-new"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：窗口特征与冻结尺度",
+          "language": "python",
+          "intro": "用Python标准库处理两组合成实值窗口，比较均值、RMS与单侧主要非DC频点，再对独立合成测试值使用训练集拟合的尺度。",
+          "code": "from cmath import exp\nfrom math import pi, sqrt\n\ndef features(x, fs):\n    if len(x) < 2 or fs <= 0:\n        raise ValueError(\"need at least two samples and positive fs\")\n    n = len(x)\n    mean = sum(x)/n\n    rms = sqrt(sum(v*v for v in x)/n)\n    # 实数记录、矩形窗；单侧每个DFT频点的均方贡献。\n    power = []\n    for k in range(n//2+1):\n        z = sum(v*exp(-2j*pi*k*i/n) for i, v in enumerate(x))\n        factor = 1 if k == 0 or (n % 2 == 0 and k == n//2) else 2\n        power.append(factor*abs(z)**2/n**2)\n    # 常量记录没有有意义的非DC峰值；相对阈值只用于浮点近零。\n    dominant = max(range(1, len(power)), key=power.__getitem__)\n    peak = dominant*fs/n if power[dominant] > 1e-12*sum(power) else None\n    return mean, rms, peak\n\nfor name, x in [(\"A\", [2,-2,2,-2]), (\"B\", [2,2,-2,-2])]:\n    mean, rms, peak = features(x, 12)\n    print(f\"{name}: mean={mean:.1f}, RMS={rms:.1f}, peak={peak:g} Hz\")\n\n# 只拟合训练数据；验证/测试使用同一个冻结变换。\ntrain = [1.0, 3.0, 5.0]\ntest = [9.0]\nmu = sum(train)/len(train)\nscale = sqrt(sum((x-mu)**2 for x in train)/len(train))\nif scale == 0:\n    scale = 1.0  # 明确约定常数列不除以0\ntransform = lambda x: (x-mu)/scale\nprint(f\"mean={mu:.4f}, scale={scale:.4f}\")\nprint(\"train z:\", [round(transform(x), 4) for x in train])\nprint(\"test z:\", [round(transform(x), 4) for x in test])",
+          "explanation": [
+            "实值DFT单侧能量中DC和偶数长度Nyquist不重复计数，其他正频率合并负频率镜像；窗口使用矩形窗且频率只报告主要格点。",
+            "两窗口均值为0、RMS为2，但分别在6 Hz和3 Hz具有主要非DC频点。",
+            "训练均值为3、分母N标准差约1.633，测试9得到约3.6742，测试样本不会修改尺度。零标准差约定尺度1；峰值近零时按未定义处理。"
+          ],
+          "output": "A: mean=0.0, RMS=2.0, peak=6 Hz\nB: mean=0.0, RMS=2.0, peak=3 Hz\nmean=3.0000, scale=1.6330\ntrain z: [-1.2247, 0.0, 1.2247]\ntest z: [3.6742]"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -10504,6 +10640,18 @@ window.ATLAS_FOCUS = {
     "optimization-engineering-optimization-box": {
       "caption": "四行从同一零点起算。蓝段和橙段相加得到最坏用时，右端数字以秒计。竖虚线标出六秒期限，恰好到线也合格。",
       "body": "<title>单位盒扰动下的最大用时与六秒期限</title><text x=\"36\" y=\"16\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">用时（秒）</text><text x=\"206\" y=\"16\" text-anchor=\"middle\" style=\"font-size:18px;fill:#ac4719\">期限</text><path d=\"M38 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"38\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">0</text><path d=\"M122 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"122\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">3</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"206\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">6</text><path d=\"M290 22V149\" fill=\"none\" stroke=\"#bdcbd9\" stroke-width=\"1\" stroke-dasharray=\"none\"/><text x=\"290\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"43\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">A</text><rect x=\"38\" y=\"29\" width=\"56\" height=\"15\" fill=\"#14568f\"/><rect x=\"94\" y=\"29\" width=\"42\" height=\"15\" fill=\"#cd6328\"/><text x=\"146.0\" y=\"42\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">3.5</text><text x=\"17\" y=\"74\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">B</text><rect x=\"38\" y=\"60\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"60\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"216\" y=\"73\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">6</text><text x=\"17\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">C</text><rect x=\"38\" y=\"91\" width=\"224\" height=\"15\" fill=\"#14568f\"/><rect x=\"262\" y=\"91\" width=\"28\" height=\"15\" fill=\"#cd6328\"/><text x=\"300\" y=\"104\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">9</text><text x=\"17\" y=\"136\" text-anchor=\"middle\" style=\"font-size:17px;fill:#14568f\">D</text><rect x=\"38\" y=\"122\" width=\"140\" height=\"15\" fill=\"#14568f\"/><rect x=\"178\" y=\"122\" width=\"14\" height=\"15\" fill=\"#cd6328\"/><text x=\"215\" y=\"135\" text-anchor=\"start\" style=\"font-size:18px;fill:#243d55\">5.5</text><path d=\"M206 22V149\" fill=\"none\" stroke=\"#753414\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>"
+    },
+    "feature-window-comparison-new": {
+      "caption": "两段实值四点记录幅值统计相同但主要振荡频率不同，刻度n为样本编号。",
+      "body": "<path d=\"M40 55L310 55\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"22\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"22\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"245\" y=\"29\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">A: 6 Hz</text><path d=\"M63 55L63 31\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"63\" cy=\"31\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M127 55L127 79\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"127\" cy=\"79\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M191 55L191 31\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"191\" cy=\"31\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M255 55L255 79\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"255\" cy=\"79\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M40 126L310 126\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"22\" y=\"107\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"22\" y=\"153\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><text x=\"245\" y=\"100\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">B: 3 Hz</text><path d=\"M63 126L63 102\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"63\" cy=\"102\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M127 126L127 102\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"127\" cy=\"102\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M191 126L191 150\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"191\" cy=\"150\" r=\"4.5\" fill=\"#4ca9b1\"/><path d=\"M255 126L255 150\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"255\" cy=\"150\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"63\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"127\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"191\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"255\" y=\"172\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text>"
+    },
+    "feature-train-scaling-new": {
+      "caption": "例题1的数据流：训练输入拟合均值与尺度，测试只应用冻结变换，未参与拟合。数值为四舍五入。",
+      "body": "<rect x=\"10\" y=\"8\" width=\"146\" height=\"38\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"83\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">训练：1,3,5</text><rect x=\"174\" y=\"8\" width=\"146\" height=\"38\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"247\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">测试：9</text><path d=\"M83 46L83 60\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"10\" y=\"60\" width=\"146\" height=\"52\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"83\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">均值 3</text><text x=\"83\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">尺度 1.633</text><path d=\"M156 86L174 86\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M247 46L247 60\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"174\" y=\"60\" width=\"146\" height=\"52\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"247\" y=\"81\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">冻结变换</text><text x=\"247\" y=\"103\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">z=3.674</text><text x=\"165\" y=\"148\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">测试不参与拟合</text>"
+    },
+    "feature-nonlinear-redundancy-new": {
+      "caption": "六个等权样本满足y=x²；两侧点对称而导致线性相关为零，并非没有确定性关系。",
+      "body": "<path d=\"M30 142L312 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 142L165 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"147\" y=\"19\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><text x=\"311\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><circle cx=\"45\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"45\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−3</text><circle cx=\"85\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"85\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−2</text><circle cx=\"125\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"125\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><circle cx=\"205\" cy=\"130\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"205\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><circle cx=\"245\" cy=\"94\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"245\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><circle cx=\"285\" cy=\"34\" r=\"4.5\" fill=\"#4ca9b1\"/><text x=\"285\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"148\" y=\"39\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">9</text><text x=\"148\" y=\"99\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"148\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"240\" y=\"63\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y=x²</text>"
     }
   }
 };
