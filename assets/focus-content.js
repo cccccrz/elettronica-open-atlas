@@ -8683,6 +8683,180 @@ window.ATLAS_FOCUS = {
           ]
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "machine-learning-foundations",
+      "chapterTitle": "学习问题、损失与泛化",
+      "intro": "本章从学习任务中的反馈信息出发，明确模型训练与最终评价的界线，用分类和回归算例理解评价指标，并从经验风险、正则化和偏差方差解释为什么训练误差不足以证明模型可靠。",
+      "lessons": [
+        {
+          "id": "machine-learning-foundations-learning",
+          "title": "监督、无监督与强化学习的区别",
+          "english": "Supervised, unsupervised and reinforcement learning",
+          "number": "01.01",
+          "definition": "**机器学习**（Machine learning）利用经验数据调整模型，使模型能对未见样本进行预测、发现结构或决定行动。学习类型由训练时可获得的信息与任务目标决定，不由算法名称或输入特征维数决定。",
+          "formula": "\\[\\mathcal D=\\{(x_i,y_i)\\}_{i=1}^{N}\\]\\[\\hat y=f_\\theta(x).\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "标签与预测任务",
+              "body": "**监督学习**（Supervised learning）使用输入与目标配对的样本，学习从输入到目标的映射。分类预测离散类别，例如用采集窗口的特征判断设备是否异常；回归预测数量，例如估计温度或电流大小。标签可能来自测量或人工标注，也可能存在误差。模型参数 \\(\\theta\\) 通过训练确定，推理时只需要可用输入 \\(x\\)。若模型输出类别概率，可根据成本与阈值转成最终类别，不应把概率本身直接等同于类别。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "无标签数据中的结构",
+              "body": "**无监督学习**（Unsupervised learning）通常只利用输入样本而没有指定的目标标签。聚类寻找具有相似表示的样本组，降维寻找低维表示，异常检测可学习参考正常结构后寻找偏离。聚类结果并不自动等同于故障类别，仍需物理解释与独立核查。主成分分析关注方差与低维重构，具体矩阵推导见线性代数和降维章节。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "行动、反馈与长期收益",
+              "body": "**强化学习**（Reinforcement learning）中，智能体按策略与环境交互，观察状态、选择动作并得到奖励，目标是改善累积收益而非每一步都有正确动作标签。简化的折扣收益定义为 \\[G_t=\\sum_{k=0}^{\\infty}\\gamma^k r_{t+k+1}\\] 当奖励有界且 \\(0\\le\\gamma<1\\) 时该和收敛；有限任务也可直接求有限期收益。动作可能影响未来状态，探索新动作和利用已知较优动作之间需权衡。奖励不是类别标签，动作选择的训练数据也不必服从独立同分布。实际工程中有安全约束时不能无控制地探索。"
+            }
+          ],
+          "example": "三类任务：根据带工况标签的振动数据识别工况；给无标签频谱自动分组；仿真中决定何时切换节能模式以优化整个周期收益。分别属于什么？",
+          "examples": [
+            {
+              "prompt": "三类任务：根据带工况标签的振动数据识别工况；给无标签频谱自动分组；仿真中决定何时切换节能模式以优化整个周期收益。分别属于什么？",
+              "solution": "第一项监督分类；第二项无监督聚类；第三项可建模为强化学习，前提是动作影响后续状态且有定义的奖励。若节能模式只需根据固定规则切换，则不一定需要学习。"
+            },
+            {
+              "prompt": "两个仿真策略的两步奖励分别为(4,0)与(2,4)，折扣因子0.8，终止后无奖励。哪个累积收益更大？",
+              "solution": "策略一为4；策略二为 \\(2+0.8\\times4=5.2\\)。后者虽然首步奖励较低，但长期收益更大。"
+            }
+          ],
+          "mistake": "监督学习的标签、无监督学习的结构与强化学习的奖励不能混作同一训练信号。",
+          "diagram": "ml-learning-modes"
+        },
+        {
+          "id": "machine-learning-foundations-splits",
+          "title": "模型选择应用：训练/验证/测试划分与交叉验证",
+          "english": "Train-validation-test split and cross-validation",
+          "number": "01.02",
+          "definition": "**泛化**（Generalization）指学习所得模型在未参与训练的目标分布新样本上的表现。训练集用于拟合参数，验证集用于选择模型与超参数，测试集用于在选择完成后估计最终表现。",
+          "formula": "\\[\\bar L_{\\rm CV}=\\frac1K\\sum_{k=1}^K L_k.\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "参数拟合、模型选择与最终评价",
+              "body": "同一模型的权重等参数由训练集确定，而模型结构、正则化强度或分类阈值等可作为超参数，通过验证表现选择。最终保留测试集在模型选择完成后才评价；即使没有调用训练函数，反复根据测试结果调参也会使测试集参与选择。预处理的拟合也属于训练，例如特征标准化、缺失填补与数据驱动的特征筛选，只能用相应训练数据估计。若部署需要在选择后重新使用训练与验证数据拟合最终模型，可以这样做，但应重新拟合整个预处理流程，仍不得引入测试数据。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "K折交叉验证与选择偏差",
+              "body": "**交叉验证**（Cross-validation）将开发数据划分成 K 折，每轮用其余折拟合模型、保留一折评价，使每个样本恰作一次验证对象（标准不重复K折）。每折损失 \\(L_k\\) 的平均描述该评价方案下的表现；折大小不同且需要等权样本均值时，应按样本数加权可加损失，不应直接平均非可加指标来代替汇总预测指标。比较候选模型需使用一致划分。选择候选时使用的交叉验证均值通常具有选择偏差，最终仍需要独立测试，或在样本稀缺时通过外层验证估计整个选择过程的表现。各折训练集重叠，折分数不能直接当作独立重复观测。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "划分方式须符合部署情形",
+              "body": "随机划分适用于独立同分布样本的近似情形；分类任务可用分层划分保持类别比例，但同一设备、受试对象或批次的多条关联记录应按组划分，避免组间泄漏。时间预测要遵守先过去后未来，还需防止窗口跨边界共享记录或使用未来信息；实际训练、验证、测试期要对应部署目标。数据分布改变后，即使原测试分数优秀，也不保证未来表现。"
+            }
+          ],
+          "example": "100个独立样本留出20个作最终测试；余下80个做等大小5折。在每一轮候选超参数的评估中，各用多少数据？",
+          "examples": [
+            {
+              "prompt": "100个独立样本留出20个作最终测试；余下80个做等大小5折。在每一轮候选超参数的评估中，各用多少数据？",
+              "solution": "每折16，训练64、验证16。五轮分别留出不同折。20个测试样本从选择中排除；选择完成可用全部80个开发样本重新拟合，再在20个测试样本上最终评价。"
+            },
+            {
+              "prompt": "候选A的5折MAE为(2,3,2,4,4)，候选B为(3,3,3,3,2)。等大折下哪个验证MAE更小？能否把它当作独立测试误差？",
+              "solution": "A均值3.0，B均值2.8，若只依据MAE且其余条件相同则选择B。该分数参与了选择，不是独立测试结果。"
+            }
+          ],
+          "mistake": "先切分，再拟合整个训练流程；测试集不是调参集，随机划分不适用于所有数据依赖结构。",
+          "diagram": "ml-split-flow"
+        },
+        {
+          "id": "machine-learning-foundations-metrics",
+          "title": "分类和回归评估指标",
+          "english": "Classification and regression metrics",
+          "number": "01.03",
+          "definition": "**评估指标**（Evaluation metric）将预测与真实目标的差异或质量归纳为可解释的数值。指标应对应真实决策成本，并在独立测试数据上评价。不同指标并不保证对两个模型给出相同排序。",
+          "formula": "\\[\\mathrm{Accuracy}=\\frac{TP+TN}{TP+FP+FN+TN}\\]\\[\\mathrm{Precision}=\\frac{TP}{TP+FP}\\]\\[\\mathrm{Recall}=\\frac{TP}{TP+FN}\\]\\[F_1=\\frac{2TP}{2TP+FP+FN}.\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "混淆矩阵与类别不平衡",
+              "body": "在二分类中，将关注的事件定义为正类。**混淆矩阵**（Confusion matrix）将真实类别与预测类别交叉计数：TP真实正且预测正；FP真实负却预测正；FN真实正却预测负；TN真实负且预测负。准确率反映整体正确比例；精确率衡量报警中真实事件比例；召回率衡量真实事件中被检测到的比例；F1是精确率与召回率的调和平均，在对应分母非零时可用以上计数公式。零分母指标数学上未定义，软件可按明确约定返回0或缺失值。少数类极少时，始终预测负可能有很高准确率却无法检测任何正类。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "阈值、ROC与错误代价",
+              "body": "若模型提供连续分数，改变判正阈值会改变误报和漏报。在固定分数数据上提高阈值通常使TP、FP非增。ROC曲线绘制 \\(\\mathrm{TPR}=TP/(TP+FN)\\) 与 \\(\\mathrm{FPR}=FP/(FP+TN)\\) 的关系，ROC-AUC衡量不同正负样本分数之间的排序能力（平分计半）；正负样本须均存在。PR曲线则绘制精确率和召回率，对少数正类任务往往更直接，但也受正类比例影响。阈值需在验证集上按实际错误代价选择，例如漏检代价大时关注召回率与可接受误报，不能仅凭AUC推断某阈值上的实际报警准确率。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "回归误差、量纲与基线",
+              "body": "对实值目标，残差为 \\(e_i=y_i-\\hat y_i\\)。平均绝对误差与均方误差分别为 \\[\\mathrm{MAE}=\\frac1N\\sum_i|e_i|\\]\\[\\mathrm{MSE}=\\frac1N\\sum_i e_i^2\\]\\[\\mathrm{RMSE}=\\sqrt{\\mathrm{MSE}}.\\] MAE和RMSE与目标同量纲；平方误差对较大误差更敏感。决定系数 \\[R^2=1-\\frac{\\sum_i e_i^2}{\\sum_i(y_i-\\bar y)^2}\\] 适用于测试目标总平方离差非零的情形；测试分数可为负，意味着预测平方误差超过以该测试集均值为常数的参考平方误差。实际部署的基线预测不能用未来测试标签拟合。目标恒定时分母为零，不能直接使用该公式。详细回归推断见统计回归章节。"
+            }
+          ],
+          "example": "100个设备中仅5个异常，模型检出4个异常又误报6个。求混淆矩阵、准确率、精确率、召回率和F1。",
+          "examples": [
+            {
+              "prompt": "100个设备中仅5个异常，模型检出4个异常又误报6个。求混淆矩阵、准确率、精确率、召回率和F1。",
+              "solution": "TP=4、FN=1、FP=6、TN=89。准确率0.93；精确率0.4；召回率0.8；F1为 \\(8/15\\approx0.5333\\)。始终预测正常得到0.95准确率、召回率0，说明准确率不能单独选择报警模型。"
+            },
+            {
+              "prompt": "真实值(2,4,6)，预测(3,4,4)，求MAE、MSE、RMSE与决定系数。",
+              "solution": "残差(−1,0,2)，绝对误差和3，平方和5，故MAE=1，MSE=5/3，RMSE=\\(\\sqrt{5/3}\\approx1.291\\)。真实均值4，总平方离差8，因此 \\(R^2=1-5/8=0.375\\)。"
+            }
+          ],
+          "mistake": "准确率不代表少数类检测能力，R²不保证在测试集为非负；报告分母约定、指标和部署条件。",
+          "diagram": "ml-confusion"
+        },
+        {
+          "id": "machine-learning-foundations-generalization",
+          "title": "过拟合、正则化与偏差方差",
+          "english": "Overfitting, regularization and bias-variance",
+          "number": "01.04",
+          "definition": "**过拟合**（Overfitting）是模型过度适应训练样本的偶然细节而未能良好泛化的现象。**正则化**（Regularization）通过惩罚函数或约束控制模型复杂性，减少对训练样本偶然变化的敏感性，但强度过大也会损害拟合。",
+          "formula": "\\[\\hat R(\\theta)=\\frac1N\\sum_i \\ell(y_i,f_\\theta(x_i))\\]\\[J(\\theta)=\\hat R(\\theta)+\\lambda\\Omega(\\theta).\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "损失函数、经验风险与训练误差",
+              "body": "**损失函数**（Loss function）量化一次预测的代价，经验风险是训练集损失的均值；真实风险是目标分布下损失的期望。训练最小化经验风险并不保证真实风险最小。回归可选平方误差，二分类概率预测常用交叉熵：\\[\\ell(y,p)=-y\\log p-(1-y)\\log(1-p)\\] 其中 \\(y\\in\\{0,1\\}\\)、\\(0<p<1\\)。对真实正类，越接近1的预测概率损失越小；对真实负类则相反。训练目标和最终评估指标可以不同，例如训练使用可微损失，验证使用F1选择阈值。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "欠拟合与正则化强度",
+              "body": "**欠拟合**（Underfitting）常表现为训练和验证误差都偏高，例如模型表达能力不足。过拟合常表现为训练误差很低、验证误差较高；也需排除分布差异、标签质量等原因。L2正则化常用 \\(\\Omega(\\theta)=\\|\\theta\\|_2^2\\)，L1常用 \\(\\Omega(\\theta)=\\|\\theta\\|_1\\)，截距通常不惩罚但需声明约定。正则强度 \\(\\lambda\\ge0\\) 由验证选择；L1在一定条件下促进稀疏解，L2通常收缩权重，不能保证所有任务性能提升。特征尺度影响相对惩罚，先在训练集拟合尺度。早停也可限制拟合程度。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "平方损失下的偏差与方差",
+              "body": "假设固定输入 \\(x\\)，目标 \\(Y=m(x)+\\varepsilon\\)，其中条件噪声均值为0、条件方差为 \\(\\sigma^2(x)\\)，测试噪声与训练数据条件独立。重复抽取训练集 D 得到预测 \\(\\hat f_D(x)\\)，且相关二阶矩有限。则 \\[\\begin{aligned}\\mathbb E[(Y-\\hat f_D)^2\\mid x] &= \\sigma^2(x)+b(x)^2\\\\&\\quad+v(x)\\end{aligned}\\] 其中 \\(b(x)=\\mathbb E_D[\\hat f_D(x)]-m(x)\\)，\\(v(x)=\\mathrm{Var}_D[\\hat f_D(x)]\\)。交叉项因中心化及独立条件消失。偏差表示平均预测与真实条件均值的差，方差表示训练样本变化引起的预测波动。噪声项是该条件模型下不可消除的误差。复杂模型可能降低偏差、提高方差，但具体变化不保证单调；该分解基于平方损失，不能直接套用到准确率或F1。"
+            }
+          ],
+          "example": "单参数无截距模型的训练损失为(θ−3)²，增加L2惩罚 λθ²。求 λ=0 与 λ=2 的最优参数。",
+          "examples": [
+            {
+              "prompt": "单参数无截距模型的训练损失为(θ−3)²，增加L2惩罚 λθ²。求 λ=0 与 λ=2 的最优参数。",
+              "solution": "目标导数为 \\(2(\\theta-3)+2\\lambda\\theta\\)，二阶导数为 \\(2(1+\\lambda)>0\\)。最优参数 \\(\\theta^*=3/(1+\\lambda)\\)，故分别为3、1。强惩罚使权重缩小，但是否改善泛化需验证。"
+            },
+            {
+              "prompt": "固定输入下真条件均值为5，两个等概率训练集结果预测4与8，测试条件噪声方差2。求偏差平方、方差及期望平方误差。",
+              "solution": "平均预测6，偏差平方1；方差 \\(((4-6)^2+(8-6)^2)/2=4\\)。总期望平方误差为2+1+4=7；直接平均预测到真均值的平方误差也是(1+9)/2=5，再加噪声2。"
+            }
+          ],
+          "mistake": "训练误差降低不是泛化改善的充分证据；偏差方差分解不是所有损失下通用，也不能把正则化效果说成单调保证。",
+          "diagram": "ml-risk-curves"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：只在验证集选择分类阈值",
+          "language": "python",
+          "intro": "用两组合成分数演示阈值选择与冻结后的测试评价，不训练实际模型，也不代表任何设备真实性能。",
+          "code": "# 合成二分类分数；训练阶段已经结束，只在验证集选择阈值。\nval = [(0.8, 1), (0.6, 1), (0.4, 0), (0.3, 0), (0.2, 0)]\ntest = [(0.9, 1), (0.55, 1), (0.7, 0), (0.1, 0), (0.2, 0)]\n\ndef counts(rows, threshold):\n    tp = fp = fn = tn = 0\n    for score, label in rows:\n        pred = score >= threshold\n        if pred and label: tp += 1\n        elif pred: fp += 1\n        elif label: fn += 1\n        else: tn += 1\n    return tp, fp, fn, tn\n\ndef f1(rows, threshold):\n    tp, fp, fn, _ = counts(rows, threshold)\n    d = 2*tp + fp + fn\n    return 2*tp/d if d else 0.0  # 本例约定零分母为0\n\n# 阈值候选事先确定；仅验证集参与比较；平局取较高阈值。\nthresholds = [0.3, 0.5, 0.7]\nchosen = max(thresholds, key=lambda t: (f1(val, t), t))\nprint(f\"validation threshold={chosen:.1f}, F1={f1(val, chosen):.3f}\")\n# 测试只评价冻结的阈值，不再调整。\ntp, fp, fn, tn = counts(test, chosen)\nprint(f\"test TP={tp}, FP={fp}, FN={fn}, TN={tn}\")\nprint(f\"test F1={f1(test, chosen):.3f}\")",
+          "explanation": [
+            "预先确定三个候选阈值，验证集计算F1选出阈值0.5；平局取较高阈值，所有选择均不使用测试集。",
+            "冻结阈值后，测试集产生TP=2、FP=1、FN=0、TN=2，F1=0.8。",
+            "此处只演示评价流程；实际任务需要独立训练过程、足够代表性的样本、合理划分和与业务成本相符的指标。"
+          ],
+          "output": "validation threshold=0.5, F1=1.000\ntest TP=2, FP=1, FN=0, TN=2\ntest F1=0.800"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -9309,6 +9483,22 @@ window.ATLAS_FOCUS = {
     "fe05-joint": {
       "caption": "三维斜视图。水平与纵深分别表示两根得分轴，竖直方向表示有符号的残差。蓝色截面限制得分，橙色端面把残差限制在负一至正一之间。虚线表示背面。",
       "body": "<path d=\"M48.03 56.1L233.97 41.9V121.9L48.03 136.1Z\" fill=\"#e1effa\"/><g transform=\"matrix(1 0 -1.363636 1 141 129)\"><path d=\"M-83.29 7.1A88 22 0 0 1 83.29 -7.1\" stroke=\"#b54412\" stroke-width=\"1.9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"5 4\"/><path d=\"M-83.29 7.1A88 22 0 0 0 83.29 -7.1\" stroke=\"#b54412\" stroke-width=\"2.3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><path d=\"M48.03 56.1V136.1M233.97 41.9V121.9\" stroke=\"#135798\" stroke-width=\"2.3\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -1.363636 1 141 89)\"><ellipse cx=\"0\" cy=\"0\" rx=\"88\" ry=\"22\" stroke=\"#135798\" stroke-width=\"2.2\" fill=\"#98c6ea\" fill-opacity=\"0.5\"/></g><g transform=\"matrix(1 0 -1.363636 1 141 49)\"><ellipse cx=\"0\" cy=\"0\" rx=\"88\" ry=\"22\" stroke=\"#b54412\" stroke-width=\"2.2\" fill=\"#ffe7ce\" fill-opacity=\"0.5\"/></g><path d=\"M141 89H313M306 84L313 89L306 94M141 89V9M136 16L141 9L146 16\" stroke=\"#243e58\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M141 89L186 56M178 57L186 56L183 64\" stroke=\"#135798\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"112\" y=\"17\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">残差</text><text x=\"258\" y=\"50\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">+1</text><text x=\"258\" y=\"135\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#b54412\">−1</text><text x=\"279\" y=\"79\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#243e58\">得分一</text><text x=\"199\" y=\"50\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">得分二</text><text x=\"141\" y=\"171\" text-anchor=\"middle\" style=\"font:600 17px Arial,sans-serif;fill:#135798\">两项均未超限</text>"
+    },
+    "ml-learning-modes": {
+      "caption": "三类学习的主要训练反馈与目标；箭线只表示概念对应关系。",
+      "body": "<rect x=\"10\" y=\"8\" width=\"135\" height=\"40\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">带目标标签</text><rect x=\"186\" y=\"8\" width=\"134\" height=\"40\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"253\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">预测</text><path d=\"M145 28L186 28\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"10\" y=\"68\" width=\"135\" height=\"40\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">无目标标签</text><rect x=\"186\" y=\"68\" width=\"134\" height=\"40\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"253\" y=\"94\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">发现结构</text><path d=\"M145 88L186 88\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"10\" y=\"128\" width=\"135\" height=\"40\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"77\" y=\"154\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">行动与奖励</text><rect x=\"186\" y=\"128\" width=\"134\" height=\"40\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"253\" y=\"154\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">长期收益</text><path d=\"M145 148L186 148\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/>"
+    },
+    "ml-split-flow": {
+      "caption": "等大五折的一个轮次：开发数据中的一折用于验证，其余训练；测试始终独立。",
+      "body": "<rect x=\"10\" y=\"12\" width=\"240\" height=\"40\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"130\" y=\"38\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">开发集 80</text><rect x=\"250\" y=\"12\" width=\"70\" height=\"40\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"285\" y=\"38\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">测试20</text><rect x=\"10\" y=\"66\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"34\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"58\" y=\"66\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"82\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"106\" y=\"66\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"130\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"154\" y=\"66\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"178\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"202\" y=\"66\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"226\" y=\"90\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">16</text><text x=\"165\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">一折验证，其余训练</text><text x=\"165\" y=\"157\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">选择完成后才测试</text>"
+    },
+    "ml-confusion": {
+      "caption": "真实为行、预测为列，绿色正确、浅橙错误；格子面积不代表频数。",
+      "body": "<text x=\"206\" y=\"17\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">预测类别</text><text x=\"148\" y=\"39\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">正</text><text x=\"264\" y=\"39\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">负</text><text x=\"52\" y=\"68\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">真实正</text><text x=\"52\" y=\"122\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">真实负</text><rect x=\"90\" y=\"43\" width=\"116\" height=\"48\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"148\" y=\"73\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">TP 4</text><rect x=\"206\" y=\"43\" width=\"116\" height=\"48\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"264\" y=\"73\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">FN 1</text><rect x=\"90\" y=\"97\" width=\"116\" height=\"48\" rx=\"4\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"148\" y=\"127\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">FP 6</text><rect x=\"206\" y=\"97\" width=\"116\" height=\"48\" rx=\"4\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"264\" y=\"127\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">TN 89</text><text x=\"165\" y=\"167\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">100个设备（合成）</text>"
+    },
+    "ml-risk-curves": {
+      "caption": "概念示意：模型复杂度增大时训练误差可能持续下降，验证误差则可能先降后升；非实测曲线，也非普遍定律。",
+      "body": "<path d=\"M48 142L315 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M48 142L48 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"25\" y=\"27\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">误差</text><text x=\"213\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">复杂度 →</text><path d=\"M48 30 C118 87 213 122 313 129\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M48 20 C112 65 151 88 188 84 S262 57 313 20\" stroke=\"#e2a85c\" stroke-width=\"3\" fill=\"none\"/><text x=\"220\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">验证</text><text x=\"278\" y=\"115\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">训练</text>"
     }
   }
 };
