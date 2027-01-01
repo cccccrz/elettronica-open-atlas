@@ -7819,6 +7819,179 @@ window.ATLAS_FOCUS = {
           "output": "1-way: M M M M, misses=4\n2-way: M M H H, misses=2\nAMAT=2.60 ns, memory fraction=2.00%"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "architecture-benchmark",
+      "chapterTitle": "体系结构性能与设计取舍",
+      "intro": "本章围绕工作负载和度量口径，分别讨论加速比、带宽时延瓶颈、计数器与实验设计，以及专用加速器的端到端取舍。模型例作为计算工具，不冒充真实设备性能。",
+      "lessons": [
+        {
+          "id": "architecture-benchmark-speedup",
+          "title": "加速比、Amdahl 与 Gustafson 法则",
+          "english": "Speedup, Amdahl and Gustafson laws",
+          "number": "06.01",
+          "definition": "**加速比**（Speedup）衡量在相同工作量、相同结果要求下，新方案相对于基准方案的执行时间改善。并行模型中，固定问题大小与随资源扩大问题大小是两种不同的评价方式。",
+          "formula": "\\[S=\\frac{T_{\\rm base}}{T_{\\rm new}}\\]\\[E_N=\\frac{S_N}{N}\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "执行时间、加速比与效率",
+              "body": "对于单个固定任务，时间越短性能越高，S>1 表示相对基准加速；并行效率 \\(E_N\\) 是相对于 N 个相同处理资源的理想线性加速的比例。原始方案若已并行，基准也应明确。类似 CPU 时间公式 \\(T=N_{\\mathrm{inst}}\\,\\mathrm{CPI}/f_{\\mathrm{clk}}\\) 中，指令数、平均每指令周期数和时钟频率共同影响性能；不能仅凭更高主频或 IPC 判断整个任务更快。这里的公式适用于相应计数和时钟口径；动态时钟或额外 I/O 等需分别考虑，见 ISA 性能章节。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "Amdahl：固定工作量",
+              "body": "设基准单资源执行时间归一化为1，其中份额 s 不可被该并行方案加速，余下 \\(1-s\\) 理想均分给 N 个同等资源。忽略通信、同步、启动和负载不均衡代价，则 \\[T_N/T_1=s+\\frac{1-s}{N}\\]\\[S_N=\\frac1{s+(1-s)/N}.\\] 这就是 Amdahl 法则（Amdahl law）的常用固定工作量模型。如果 s>0，N 趋于无穷时加速上界为1/s；s=0时理想模型为线性加速 N。若只把某部分加速 k 倍而非分给 N 个资源，只需把对应 k 代入加速因子形式。若额外开销存在，应在归一化时间中增加对应项，不能从理想公式直接断言真实速度。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "Gustafson：扩大的工作量",
+              "body": "Gustafson 法则（Gustafson law）从 N 个资源处理一个扩大后的问题的执行时间出发，将该时间归一化为1；其中 α 是这次并行执行的串行时间比例，余下 \\(1-\\alpha\\) 是可并行部分耗时。假设同样扩大的工作量在单资源上串行部分耗时不变，理想并行部分需 N 倍时间，则该扩大工作量的加速比 \\[S_N^{\\rm scaled}=\\alpha+N(1-\\alpha)\\]\\[=N-\\alpha(N-1).\\] 注意 Amdahl 的 s 按原单资源时间定义，而 Gustafson 的 α 按扩大问题在 N 资源上的时间定义，两个比例不能机械等同。若仍用同一固定工作量，二者的定义可通过时间关系转换；扩展问题大小后则没有矛盾。现实扩容还可能受内存、通信及算法变化限制。"
+            }
+          ],
+          "example": "固定任务有80%的单资源时间可理想并行、20%串行，N=4。求Amdahl加速比、效率及无限资源上界。",
+          "examples": [
+            {
+              "prompt": "固定任务有80%的单资源时间可理想并行、20%串行，N=4。求Amdahl加速比、效率及无限资源上界。",
+              "solution": "\\(S_4=1/(0.2+0.8/4)=2.5\\)，效率 \\(2.5/4=0.625\\)，即62.5%；无限资源理想上界 \\(1/0.2=5\\)。"
+            },
+            {
+              "prompt": "扩大后的问题在4资源上运行10秒，其中串行工作2秒、并行工作8秒，假定并行工作可线性分配。估算相同扩大问题的单资源时间和Gustafson加速比。",
+              "solution": "串行时间2秒仍需2秒，单资源做全部并行部分需32秒，总时间34秒，故 S=3.4。此时 α=0.2，但同一扩大问题的单资源串行份额为2/34≈0.0588，不能把 Amdahl 的 s 也直接设为0.2。"
+            }
+          ],
+          "mistake": "加速比须指定基准与同等工作量；Amdahl 和 Gustafson 的串行比例不是同一个定义。",
+          "diagram": "benchmark-amdahl"
+        },
+        {
+          "id": "architecture-benchmark-bandwidth-latency",
+          "title": "带宽与时延瓶颈",
+          "english": "Bandwidth and latency bottlenecks",
+          "number": "06.02",
+          "definition": "**时延**（Latency）是某次请求从发出到指定完成事件的时间；**带宽**（Bandwidth）或吞吐量（Throughput）衡量单位时间传输或处理的数据/任务量。高带宽不保证单个请求的低延迟。",
+          "formula": "\\[T_{\\rm transfer}\\approx L+D/B\\]\\[P\\le\\min(P_{\\rm peak},BI)\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "固定开销与传输时间",
+              "body": "对简化的串行传输，L 是独立于数据量的固定启动延迟，D 为数据字节数，B 为持续传输速率（字节/秒），则总时延近似 L+D/B。小请求易被固定开销限制，大块传输才更可能接近持续带宽。若 L 已是包含整个请求数据传输时间的测量值，不应再重复加入 D/B。多个并发请求、队列及全双工传输可能使此简单模型失效。带宽通常用 GB/s 或 GiB/s，二者分别按10的幂与2的幂计；测量数据量和单位必须统一。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "并发与带宽时延积",
+              "body": "若系统在稳态处理速率为 B 字节/s，单个字节对应的平均在途时间为 L 秒，则平均在途字节数约为 \\(B L\\)（带宽时延积，取一致口径的 Little 法则）。例如长延迟存储需要一定数量同时在途的数据才能隐藏等待并提高请求吞吐。若每个独立请求传输 d 字节且请求平均完成时延为 L，在途窗口上限 M 个请求时，吞吐近似受 \\(Md/L\\) 的限制，同时不能超过系统持续带宽。实际并行度受依赖关系、控制器队列、缓存、协议和资源限制。不能把在途窗口的理想上界当作系统实测吞吐。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "Roofline：计算与数据移动上界",
+              "body": "**运算强度**（Operational intensity）定义为计算量 W 除以跨选定存储层次边界的数据传输量 D，即 \\(I=W/D\\)，通常单位 FLOP/byte。假设计算峰值 \\(P_{\\rm peak}\\)（FLOP/s）和所选边界持续可用带宽 B（byte/s），则 Roofline 上界为 \\(P\\le\\min(P_{\\rm peak},BI)\\)。由时间下界 \\(T\\ge\\max(W/P_{\\rm peak},D/B)\\) 可以得到上述性能上界：理想完全重叠时两种代价的较大者主导，若不能重叠或有额外开销，实际时间更长。转折运算强度 \\(I_*=P_{\\rm peak}/B\\)。低于此处的斜段受带宽上界限制，高于此处受计算峰值上界限制。数据量必须对应明确边界（例如DRAM流量而非简单数组尺寸），运算次数和精度也要一致。"
+            }
+          ],
+          "example": "一次假设传输固定启动延迟10 μs，持续带宽1 GB/s（十进制）。若D=1000 B和D=1 MB，总时延分别是多少？",
+          "examples": [
+            {
+              "prompt": "一次假设传输固定启动延迟10 μs，持续带宽1 GB/s（十进制）。若D=1000 B和D=1 MB，总时延分别是多少？",
+              "solution": "1000 B的传输时间1 μs，总时延11 μs；1 MB=10⁶ B的传输时间1 ms，总时延1.01 ms。固定开销在小传输中占比更高。"
+            },
+            {
+              "prompt": "计算峰值100 GFLOP/s，选定存储边界可用带宽20 GB/s。运算强度分别为2和8 FLOP/B时，Roofline上界及转折位置？",
+              "solution": "2时带宽上界40 GFLOP/s，小于100，故上界40；8时带宽上界160，受计算峰值约束为100。转折 \\(I_*=100/20=5\\,\\mathrm{FLOP/B}\\)。这不是实测性能。"
+            }
+          ],
+          "mistake": "带宽与时延不互为倒数；Roofline 是给定假设下的性能上界，不是实机速度承诺。",
+          "diagram": "benchmark-roofline"
+        },
+        {
+          "id": "architecture-benchmark-performance-counters",
+          "title": "性能计数器与基准测量",
+          "english": "Performance counters and benchmarking",
+          "number": "06.03",
+          "definition": "**性能计数器**（Performance counters）记录处理器或系统中的部分硬件/软件事件；**基准测试**（Benchmark）通过可复现的工作负载和测量规则评价性能。计数器能够解释性能现象，但其事件定义和采样范围需与实际问题一致。",
+          "formula": "\\[\\mathrm{CPI}=\\frac{N_{\\mathrm{cycles}}}{N_{\\mathrm{inst}}}\\]\\[\\mathrm{IPC}=\\frac{N_{\\mathrm{inst}}}{N_{\\mathrm{cycles}}}\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "事件计数与计量口径",
+              "body": "如果统计的是同一范围内的已完成（retired）指令数和对应 CPU 周期数，平均 CPI（Cycles per instruction）与 IPC（Instructions per cycle）互为倒数（要求分母非零）。IPC>1 可能出现在能够每周期完成多条指令的处理器中。频率变化时，周期数除以一个标称频率未必等于实际 CPU 时间；墙钟时间还包括等待、调度和 I/O 等影响。缓存缺失计数、分支预测失败、向量指令事件的定义在不同架构/处理器/工具间可能不同，不能盲目将相同事件名字当成同一物理含义。计数同时覆盖多个线程或 CPU 时，分子与分母还应来自相同范围，并注意聚合值与单线程比值含义不同。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "可重复测量的实验设计",
+              "body": "比较方案时，应使用同一输入、精度或正确性标准、计时边界及软件配置；记录硬件、线程数、编译选项、数据规模、内存布局、频率管理和环境条件。先明确冷启动还是预热后的稳态，避免把预热差异当成算法改善。重复运行并报告样本统计（如中位数、均值、分位数及波动范围），不要只挑一次最快成绩；服务系统还需注意尾时延与并发负载。避免测试结果未被使用而被编译器消除，必要时验证输出。标准化 benchmark 有明确的规则和工作负载，但某套分数只代表规定任务，不能替代与目标应用相关的实际测试。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "计数器限制与性能诊断",
+              "body": "硬件事件通常由 PMU（Performance Monitoring Unit）提供；操作系统工具有时需要权限、支持的事件或机器配置，开发者不应假定每台设备都能获取所有指标。若同时请求过多事件，工具可能轮换监测（Multiplexing）并根据启用时间和实际监测时间对结果估计缩放，导致短测量或非平稳负载偏差。应检查事件是否支持、计数是否有效及是否缩放，必要时减少同时监测的事件。同一现象可能有多重原因，例如 IPC 下降既可能源于内存停顿、分支错误，也可能源于数据依赖；先通过受控测试和多项证据定位瓶颈，再决定优化。"
+            }
+          ],
+          "example": "假设方案A执行2.0×10⁹条指令、CPI=1.5、固定3.0 GHz；方案B执行1.8×10⁹条指令、CPI=1.2、固定2.4 GHz。忽略额外等待且工作结果相同，比较CPU执行时间。",
+          "examples": [
+            {
+              "prompt": "假设方案A执行2.0×10⁹条指令、CPI=1.5、固定3.0 GHz；方案B执行1.8×10⁹条指令、CPI=1.2、固定2.4 GHz。忽略额外等待且工作结果相同，比较CPU执行时间。",
+              "solution": "A为 \\(2.0\\times1.5/3.0=1.0\\) s；B为 \\(1.8\\times1.2/2.4=0.9\\) s。因此 B 的主频虽低，仍相对A加速 \\(1/0.9\\approx1.111\\) 倍。"
+            },
+            {
+              "prompt": "两个同范围计数为6000万周期与4000万已完成指令，求 CPI 与 IPC。若实际混合了不同线程的周期和指令，是否仍可解释为同一线程性能？",
+              "solution": "CPI=1.5，IPC=2/3≈0.6667；只有计数口径一致时，这一互倒关系具有对应平均事件速率意义。混合不同线程范围不能据此推断某一线程的真实性能。"
+            }
+          ],
+          "mistake": "同名计数不一定代表同义事件；更高 IPC、钟频或一次跑分不等于任意任务更快。"
+        },
+        {
+          "id": "architecture-benchmark-acceleration",
+          "title": "硬件加速器的体系结构选择",
+          "english": "Accelerator architecture trade-offs",
+          "number": "06.04",
+          "definition": "**硬件加速器**（Hardware accelerator）通过专用或可配置数据通路提升特定工作负载的计算效率。合理选择必须考虑完整任务的加速、传输和准备成本，而不只看某个算术内核的理想峰值。",
+          "formula": "\\[T_{\\rm new}=T_{\\rm other}+T_{\\rm kernel,new}\\]\\[+T_{\\rm overhead}\\]",
+          "sections": [
+            {
+              "number": "06.04.01",
+              "title": "通用计算与专业数据通路",
+              "body": "通用 CPU 适合复杂控制流、分支和需要灵活调度的任务。GPU 通常在大量可并行且具有足够数据复用的计算中提供许多计算资源，但分支发散、内存访问和任务规模会影响利用率。FPGA 可以按工作负载构造定制数据通路与流水线，适用于结构明确、持续数据流或精度可定制的处理；开发、实现和资源约束需单独评估。ASIC 可针对稳定任务实现高度专用结构，通常能降低某些算术和数据移动成本，但前期成本、验证和可变功能受限。这些是典型设计取舍，并不是任何具体产品的性能结论。"
+            },
+            {
+              "number": "06.04.02",
+              "title": "端到端时延与盈亏平衡",
+              "body": "假设基准时间 T₀=T_other+T_kernel，把内核加速 k 倍，且新增不重叠的传输、启动、准备和同步总成本 O，则新时间 \\[T_1=T_{\\rm other}+T_{\\rm kernel}/k+O.\\] 比基准更快需要 \\(O<T_{\\rm kernel}(1-1/k)\\)（k>1）。若传输与计算可重叠，应按实际调度的关键路径计算，而不能将所有代价盲目相加。批处理能摊薄固定启动开销，但可能增加单任务响应时延；对实时或交互任务也要核对尾时延、最坏时延及截止约束。"
+            },
+            {
+              "number": "06.04.03",
+              "title": "能量、精度与资源比较",
+              "body": "除时间之外，工程上常比较能量每任务、吞吐每瓦、芯片面积、器件成本和数字精度等。若平均功率近似恒定，则每次任务能量 \\(E=P_{\\rm avg}T\\)，实际功率变化时用积分 \\(E=\\int P(t)\\,dt\\)。比较必须使用相同任务与系统边界（例如是否包含宿主CPU、内存及传输），且明确结果精度和质量；低精度带来的速度提升若不能满足精度要求，就不能视为无条件等价。吞吐和时延也随任务批量、利用率及主存带宽改变。以真实目标任务建立基准，测量最关键路径，再结合面积、功耗、精度和开发维护成本决策。"
+            }
+          ],
+          "example": "原任务100 ms，其中80 ms计算内核可加速8倍；其余不变，新增不可重叠传输/启动15 ms。求总时延和端到端加速比，以及最大新增开销的临界值。",
+          "examples": [
+            {
+              "prompt": "原任务100 ms，其中80 ms计算内核可加速8倍；其余不变，新增不可重叠传输/启动15 ms。求总时延和端到端加速比，以及最大新增开销的临界值。",
+              "solution": "其余20 ms，内核变为10 ms，新时间20+10+15=45 ms。端到端加速 \\(100/45\\approx2.222\\)，不是8倍。盈亏平衡新增开销 \\(80(1-1/8)=70\\) ms，只有小于70 ms才比基准更快。"
+            },
+            {
+              "prompt": "同一任务方案A平均功率20 W、耗时0.1 s；B功率35 W、耗时0.045 s，功率测量范围相同且输出质量相同。比较每次任务能量。",
+              "solution": "A消耗 \\(20\\times0.1=2\\) J，B消耗 \\(35\\times0.045=1.575\\) J，在这些测量口径和工作负载假设下，B功率更高却因耗时更短而能量更少。"
+            }
+          ],
+          "mistake": "只比较内核峰值会忽略数据移动和启动开销；更低功率也不必然每任务能量更低。",
+          "diagram": "benchmark-end-to-end"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：固定/扩大问题加速比与性能上界",
+          "language": "python",
+          "intro": "使用 Python 3 计算原创假设模型中的 Amdahl/Gustafson 结果、加速器端到端时延以及 Roofline 性能上界。程序不会执行任何实机基准测试。",
+          "code": "# 仅计算假设模型，不测量当前设备，不需要外部库\ndef amdahl(serial, workers):\n    return 1 / (serial + (1 - serial) / workers)\n\ndef gustafson(serial_scaled, workers):\n    return workers - serial_scaled * (workers - 1)\n\nfor workers in (1, 2, 4, 8, 16):\n    # 两个模型的串行份额测量基准不同；同数值不表示相同工作量\n    s1 = amdahl(0.2, workers)\n    s2 = gustafson(0.2, workers)\n    print(f\"N={workers:2d}: fixed={s1:.3f}, scaled={s2:.3f}\")\n\n# 假设原任务100 ms，其中80 ms可加速8倍，但增加15 ms开销\nbaseline, kernel, speed, overhead = 100, 80, 8, 15\nnew_time = baseline - kernel + kernel / speed + overhead\nprint(f\"end-to-end: {new_time:.1f} ms, speedup={baseline/new_time:.3f}\")\n\n# Roofline: FLOP/s 上界由计算峰值或内存带宽先达到者决定\nfor intensity in (2, 8):\n    bound = min(100, 20 * intensity)  # 100 GFLOP/s, 20 GB/s\n    print(f\"intensity={intensity}: bound={bound} GFLOP/s\")",
+          "explanation": [
+            "两类加速比的串行时间份额来自不同执行基准，数值同为0.2只表示选择了相同模型参数，不代表同一工作负载。",
+            "端到端例必须加入15 ms不可重叠额外开销；内核8倍加速并不等于整个系统8倍。",
+            "Roofline 计算使用100 GFLOP/s 与20 GB/s两个假设上界，运算强度为2或8 FLOP/B；实际性能还需用符合相同条件的工作负载测量。"
+          ],
+          "output": "N= 1: fixed=1.000, scaled=1.000\nN= 2: fixed=1.667, scaled=1.800\nN= 4: fixed=2.500, scaled=3.400\nN= 8: fixed=3.333, scaled=6.600\nN=16: fixed=4.000, scaled=13.000\nend-to-end: 45.0 ms, speedup=2.222\nintensity=2: bound=40 GFLOP/s\nintensity=8: bound=100 GFLOP/s"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -8385,6 +8558,18 @@ window.ATLAS_FOCUS = {
     "cache-amat-path": {
       "caption": "两级串行示例，从CPU原始请求看90%在L1命中，10%查询L2，其中8%（相对CPU）在L2命中、2%到主存；L2局部缺失率为20%。每次到达对应层才付该层查询的额外时间。",
       "body": "<rect x=\"13\" y=\"10\" width=\"78\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"52\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">CPU</text><path d=\"M91 30L122 30 M114.97933950487702 33.835404308833624L122 30L114.97933950487702 26.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"122\" y=\"10\" width=\"82\" height=\"40\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"163\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">L1</text><text x=\"163\" y=\"68\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1 ns</text><path d=\"M204 30L248 30 M240.97933950487703 33.835404308833624L248 30L240.97933950487703 26.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"248\" y=\"10\" width=\"68\" height=\"40\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282\" y=\"36\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">90%</text><text x=\"282\" y=\"68\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">命中</text><path d=\"M163 73L163 91 M159.16459569116637 83.97933950487702L163 91L166.83540430883363 83.97933950487702\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"211\" y=\"82\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10%</text><rect x=\"122\" y=\"92\" width=\"82\" height=\"32\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"163\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">L2</text><text x=\"82\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 ns</text><path d=\"M204 108L246 108 M238.97933950487703 111.83540430883363L246 108L238.97933950487703 104.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"248\" y=\"92\" width=\"68\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"282\" y=\"114\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">8%</text><path d=\"M163 125L163 143 M159.16459569116637 135.97933950487703L163 143L166.83540430883363 135.97933950487703\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"212\" y=\"143\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2%</text><rect x=\"102\" y=\"144\" width=\"122\" height=\"30\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"163\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">主存 60 ns</text>"
+    },
+    "benchmark-amdahl": {
+      "caption": "固定工作量 Amdahl 模型，串行份额 s=0.2；横轴资源数N，纵轴加速比。N=4时加速2.5，资源增加时趋近5的上界（示意模型非测量）。",
+      "body": "<path d=\"M42 140L310 140\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M48 140L48 13\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M48 20L300 20\" stroke=\"#e2a85c\" stroke-width=\"1.8\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"24\" y=\"26\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"24\" y=\"86.0\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2.5</text><text x=\"24\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"238\" y=\"16\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">上界5</text><path d=\"M48.000 116.000 L49.250 114.581 L50.500 113.204 L51.750 111.866 L53.000 110.566 L54.250 109.302 L55.500 108.073 L56.750 106.878 L58.000 105.714 L59.250 104.581 L60.500 103.478 L61.750 102.403 L63.000 101.356 L64.250 100.335 L65.500 99.339 L66.750 98.367 L68.000 97.419 L69.250 96.494 L70.500 95.591 L71.750 94.708 L73.000 93.846 L74.250 93.004 L75.500 92.180 L76.750 91.375 L78.000 90.588 L79.250 89.818 L80.500 89.065 L81.750 88.327 L83.000 87.606 L84.250 86.899 L85.500 86.207 L86.750 85.529 L88.000 84.865 L89.250 84.214 L90.500 83.576 L91.750 82.951 L93.000 82.338 L94.250 81.736 L95.500 81.146 L96.750 80.568 L98.000 80.000 L99.250 79.443 L100.500 78.896 L101.750 78.359 L103.000 77.831 L104.250 77.313 L105.500 76.805 L106.750 76.305 L108.000 75.814 L109.250 75.331 L110.500 74.857 L111.750 74.391 L113.000 73.933 L114.250 73.482 L115.500 73.039 L116.750 72.603 L118.000 72.174 L119.250 71.752 L120.500 71.337 L121.750 70.928 L123.000 70.526 L124.250 70.131 L125.500 69.741 L126.750 69.357 L128.000 68.980 L129.250 68.608 L130.500 68.241 L131.750 67.880 L133.000 67.525 L134.250 67.174 L135.500 66.829 L136.750 66.489 L138.000 66.154 L139.250 65.823 L140.500 65.498 L141.750 65.176 L143.000 64.860 L144.250 64.548 L145.500 64.240 L146.750 63.936 L148.000 63.636 L149.250 63.341 L150.500 63.049 L151.750 62.762 L153.000 62.478 L154.250 62.198 L155.500 61.921 L156.750 61.649 L158.000 61.379 L159.250 61.113 L160.500 60.851 L161.750 60.592 L163.000 60.336 L164.250 60.084 L165.500 59.834 L166.750 59.588 L168.000 59.344 L169.250 59.104 L170.500 58.866 L171.750 58.632 L173.000 58.400 L174.250 58.171 L175.500 57.945 L176.750 57.721 L178.000 57.500 L179.250 57.282 L180.500 57.066 L181.750 56.852 L183.000 56.641 L184.250 56.433 L185.500 56.226 L186.750 56.023 L188.000 55.821 L189.250 55.622 L190.500 55.424 L191.750 55.229 L193.000 55.036 L194.250 54.846 L195.500 54.657 L196.750 54.470 L198.000 54.286 L199.250 54.103 L200.500 53.922 L201.750 53.743 L203.000 53.566 L204.250 53.391 L205.500 53.218 L206.750 53.046 L208.000 52.877 L209.250 52.709 L210.500 52.542 L211.750 52.378 L213.000 52.215 L214.250 52.053 L215.500 51.894 L216.750 51.736 L218.000 51.579 L219.250 51.424 L220.500 51.270 L221.750 51.118 L223.000 50.968 L224.250 50.819 L225.500 50.671 L226.750 50.525 L228.000 50.380 L229.250 50.236 L230.500 50.094 L231.750 49.953 L233.000 49.814 L234.250 49.675 L235.500 49.538 L236.750 49.403 L238.000 49.268 L239.250 49.135 L240.500 49.003 L241.750 48.872 L243.000 48.743 L244.250 48.614 L245.500 48.487 L246.750 48.360 L248.000 48.235 L249.250 48.111 L250.500 47.988 L251.750 47.866 L253.000 47.746 L254.250 47.626 L255.500 47.507 L256.750 47.389 L258.000 47.273 L259.250 47.157 L260.500 47.042 L261.750 46.928 L263.000 46.816 L264.250 46.704 L265.500 46.593 L266.750 46.483 L268.000 46.374 L269.250 46.265 L270.500 46.158 L271.750 46.052 L273.000 45.946 L274.250 45.841 L275.500 45.737 L276.750 45.634 L278.000 45.532 L279.250 45.430 L280.500 45.330 L281.750 45.230 L283.000 45.131 L284.250 45.033 L285.500 44.935 L286.750 44.838 L288.000 44.742 L289.250 44.647 L290.500 44.552 L291.750 44.459 L293.000 44.365 L294.250 44.273 L295.500 44.181 L296.750 44.090 L298.000 44.000\" stroke=\"#4ca9b1\" fill=\"none\" stroke-width=\"2.5\"/><text x=\"48.0\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><circle cx=\"48.0\" cy=\"116.0\" r=\"3.5\" fill=\"#4ca9b1\"/><text x=\"98.0\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><circle cx=\"98.0\" cy=\"80.0\" r=\"3.5\" fill=\"#4ca9b1\"/><text x=\"164.66666666666669\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">8</text><circle cx=\"164.66666666666669\" cy=\"60.0\" r=\"3.5\" fill=\"#4ca9b1\"/><text x=\"298.0\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">16</text><circle cx=\"298.0\" cy=\"44.0\" r=\"3.5\" fill=\"#4ca9b1\"/>"
+    },
+    "benchmark-roofline": {
+      "caption": "原创线性坐标的 Roofline 上界示意：横轴运算强度（FLOP/B），纵轴性能（GFLOP/s），带宽20 GB/s、计算峰值100 GFLOP/s，交点I=5；I=2上界40、I=8上界100。经典 Roofline 也常用对数坐标。",
+      "body": "<path d=\"M48 142L310 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M48 142L48 17\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"24\" y=\"26\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">100</text><text x=\"24\" y=\"98\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">40</text><text x=\"24\" y=\"147\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><path d=\"M48 22L306 22\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M48 142L177 22\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M177 22L306 22\" stroke=\"#e2a85c\" stroke-width=\"3\" fill=\"none\"/><path d=\"M177 22L177 142\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><text x=\"48\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"99.6\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"177\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"254.4\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">8</text><text x=\"306\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10</text><text x=\"104\" y=\"40\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">带宽</text><text x=\"251\" y=\"48\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">计算峰值</text><circle cx=\"99.6\" cy=\"94\" r=\"4\" fill=\"#4ca9b1\"/><circle cx=\"254.4\" cy=\"22\" r=\"4\" fill=\"#e2a85c\"/>"
+    },
+    "benchmark-end-to-end": {
+      "caption": "端到端假设例的时长按比例绘制。原方案20 ms非加速部分（蓝）+80 ms内核（青）；新方案20 ms不变+10 ms加速内核+15 ms额外开销（橙），共45 ms。",
+      "body": "<text x=\"54\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">原方案</text><rect x=\"18\" y=\"34\" width=\"59.0\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"77.0\" y=\"34\" width=\"236.0\" height=\"35\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"47.5\" y=\"58\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">20</text><text x=\"195.0\" y=\"58\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">80</text><text x=\"284\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">100 ms</text><text x=\"54\" y=\"101\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">新方案</text><rect x=\"18\" y=\"110\" width=\"59.0\" height=\"35\" rx=\"3\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"77.0\" y=\"110\" width=\"29.5\" height=\"35\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"106.5\" y=\"110\" width=\"44.25\" height=\"35\" rx=\"3\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"47.5\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">20</text><text x=\"91.75\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"128.625\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">15</text><text x=\"210\" y=\"135\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">45 ms</text>"
     }
   }
 };
