@@ -201,15 +201,61 @@ function makeScopeCard(n){
  a.append(el("span","scope-card-name",labelOf(n)));if(devMode)a.append(el("small",n.direct.size?"":"planned",countLong(n)));
  return a;
 }
+// The landing portal presents the real catalogue domains, not synthetic teaching records.
+const portalDomainVisuals={
+ math:{pos:[320,46],short:"数学",symbol:"∑",color:"#8dbdff"},
+ physics:{pos:[500,94],short:"物理",symbol:"ψ",color:"#a6d6ee"},
+ electronics:{pos:[550,225],short:"电子",symbol:"Ω",color:"#6ed6c4"},
+ signal:{pos:[455,350],short:"信号",symbol:"∿",color:"#87dbe8"},
+ computing:{pos:[185,350],short:"计算机",symbol:"⌘",color:"#9eb9ff"},
+ control:{pos:[90,225],short:"控制",symbol:"↺",color:"#8accc4"},
+ "data-ai":{pos:[140,94],short:"AI",symbol:"⊕",color:"#b7b3ff"}
+};
+const svgNS="http://www.w3.org/2000/svg";
+function portalSvg(tag,attrs={},label=""){const node=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(label)node.textContent=label;return node;}
+function showPortal(){
+ scope=all;currentTopic=null;currentChapter=null;currentSubtopic=null;lastBrowseHash="#overview";
+ $("portal").hidden=false;$("layout").classList.add("portal-active");$("browse").hidden=true;$("reader").hidden=true;$("reader").replaceChildren();
+ $("portal-query").value="";document.querySelector(".brand").setAttribute("aria-current","page");document.querySelector(".home-link").setAttribute("aria-current","false");
+ document.title="电子工程知识图谱 · Elettronica";setMobileOpen(false);setHeroPlaying(false);window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
+}
+function initPortal(){
+ $("portal-topic-count").textContent=String(cards.length);
+ $("portal-complete-count").textContent=String([...nodes.values()].filter(n=>n.kind==="chapter"&&n.direct.size>0&&n.plans.size===0).length);
+ $("portal-domain-count").textContent=String(roots.length);
+ const graph=$("portal-nodes"),edges=$("portal-edges"),domains=$("portal-domains");
+ const activate=(id,on)=>{for(const t of $("portal").querySelectorAll('[data-portal-domain="'+id+'"]'))t.classList.toggle("portal-domain-active",on);};
+ roots.forEach((root,i)=>{
+  const visual=portalDomainVisuals[root.id], [x,y]=visual.pos, {symbol,short,color}=visual;
+  const path="M320 205 Q"+((320+x)/2+(y-205)*.13)+" "+((205+y)/2+(320-x)*.13)+" "+x+" "+y;
+  const edge=portalSvg("g",{"data-portal-domain":root.id,style:"--node-color:"+color+";--pulse-delay:"+(-i*.47)+"s"});
+  edge.append(portalSvg("path",{d:path,class:"portal-edge"}),portalSvg("path",{d:path,pathLength:100,class:"portal-pulse"}));edges.append(edge);
+  const a=portalSvg("a",{href:nodeHash(root),tabindex:0,"aria-label":"进入"+root.title,"data-portal-domain":root.id,class:"portal-node",style:"--node-color:"+color});
+  a.append(portalSvg("circle",{cx:x,cy:y,r:32,class:"portal-node-halo"}),portalSvg("circle",{cx:x,cy:y,r:23,class:"portal-node-core"}),portalSvg("text",{x,y:y+7,"text-anchor":"middle",class:"portal-node-symbol"},symbol));
+  const labelY=y<70?y+55:y>320?y+48:y+52;
+  a.append(portalSvg("text",{x,y:labelY,"text-anchor":"middle",class:"portal-graph-label"},root.title),portalSvg("text",{x,y:labelY,"text-anchor":"middle",class:"portal-graph-short"},short));graph.append(a);
+  const card=el("a","portal-domain-card");card.href=nodeHash(root);card.dataset.portalDomain=root.id;card.style.setProperty("--node-color",color);
+  const code=el("span","portal-card-symbol",symbol);code.setAttribute("aria-hidden","true");
+  const title=el("div","portal-card-title");title.append(el("h3","",root.title),el("small","",root.english));
+  const count=el("span","portal-domain-count",root.direct.size?root.direct.size+" 篇正文":root.ids.size?root.ids.size+" 个关联入口":"暂无正式讲义");
+  const arrow=el("span","portal-domain-arrow","↗");arrow.setAttribute("aria-hidden","true");card.append(code,title,count,arrow);domains.append(card);
+  for(const entry of [a,card]){entry.addEventListener("pointerenter",()=>activate(root.id,true));entry.addEventListener("pointerleave",()=>activate(root.id,false));entry.addEventListener("focus",()=>activate(root.id,true));entry.addEventListener("blur",()=>activate(root.id,false));entry.addEventListener("click",event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();jump(nodeHash(root));});}
+ });
+ $("portal-search").addEventListener("submit",event=>{event.preventDefault();search=$("portal-query").value;$("query").value=search;$("tree-query").value=search;jump("#overview",{clear:false});});
+ for(const a of $("portal").querySelectorAll('a[href="#overview"],a[href="#learning-start"]'))a.addEventListener("click",event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;event.preventDefault();jump(a.getAttribute("href"));});
+ const motion=$("portal-motion"),reduced=window.matchMedia("(prefers-reduced-motion: reduce)");let paused=false;
+ const update=()=>{const stopped=paused||reduced.matches;$("portal").classList.toggle("portal-motion-paused",stopped);motion.disabled=reduced.matches;motion.setAttribute("aria-pressed",String(stopped));motion.textContent=reduced.matches?"动效已简化":stopped?"播放动效":"暂停动效";motion.title=motion.textContent;};
+ motion.addEventListener("click",()=>{paused=!paused;update();});reduced.addEventListener?.("change",update);update();
+}
 function renderBrowse(){
  currentTopic=null;currentChapter=null;currentSubtopic=null;
  $("browse").hidden=false;$("reader").hidden=true;$("reader").replaceChildren();
- const isHome=scope===all&&(!location.hash||location.hash==="#");
+ const isHome=scope===all&&location.hash==="#learning-start";
  $("home-hero").hidden=!isHome;
  const brand=document.querySelector(".brand"),overview=document.querySelector(".home-link");
- brand.setAttribute("aria-current",isHome?"page":"false");
+ brand.setAttribute("aria-current","false");
  overview.setAttribute("aria-current",isHome?"false":"page");
- document.title=isHome?"电子工程知识图谱 · Elettronica":scope.title+" · Elettronica";
+ document.title=isHome?"交互学习示例 · Elettronica":scope.title+" · Elettronica";
  renderNav();
  const found=cards.filter(c=>scope.ids.has(c.id)&&topicMatches(c,search));
  const planFound=devMode?[...scope.plans].map(id=>planned.get(id)).filter(t=>searchMatch(ancestors(t).map(n=>n.title),search)):[];
@@ -217,7 +263,7 @@ function renderBrowse(){
  $("results-title").textContent=scope===all?(devMode?"已建知识点":"全部知识点"):labelOf(scope);
  $("results-count").textContent=devMode?found.length+" 个可读知识点 · "+planFound.length+" 个待建":found.length+" 个知识点";
  $("empty").hidden=found.length>0||planFound.length>0;
- $("empty").textContent=devMode?(scope.ids.size===0&&scope.plans.size===0?"此方向已列入学科规划，正文尚未建设。":scope===all&&search?"未找到匹配的已建知识点，或仅匹配待建方向。":"未找到匹配的知识点。可以试试更简短的中文或英文术语。"):"未找到匹配的知识点。可以试试更简短的中文或英文术语。";
+ $("empty").textContent=devMode?(scope.ids.size===0&&scope.plans.size===0?"此方向已列入学科规划，正文尚未建设。":scope===all&&search?"未找到匹配的已建知识点，或仅匹配待建方向。":"未找到匹配的知识点。可以试试更简短的中文或英文术语。"):scope.kind==="domain"&&!scope.ids.size&&!search?"此学科暂无正式讲义。可以返回知识总览探索其他已发布内容。":"未找到匹配的知识点。可以试试更简短的中文或英文术语。";
  $("clear").hidden=!search;
  const branchChildren=(scope===all?roots:scope.children.filter(n=>n.kind!=="topic"&&n.kind!=="planned")).filter(visible);
  const choices=search?(scope===all?[...nodes.values()].filter(n=>visible(n)&&nodeMatches(n,search)):branchChildren.filter(n=>nodeMatches(n,search))):branchChildren;
@@ -408,14 +454,16 @@ function showPlanned(id){
 }
 function route(){
  const hash=location.hash;
+ if(!hash||hash==="#"){showPortal();return;}
+ $("portal").hidden=true;$("layout").classList.remove("portal-active");
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id)){if(devMode)showPlanned(id);else jump("#overview");}else showLesson(id);return;}
  const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
- const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);if(n&&!visible(n)){jump("#overview");return;}scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
- expandPath(scope);lastBrowseHash=scope===all?(hash==="#overview"?"#overview":"#"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}renderBrowse();
+ const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);if(n&&!visible(n)&&n.kind!=="domain"){jump("#overview");return;}scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
+ expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }
-$("nav-toggle").addEventListener("click",()=>setMobileOpen($("nav-toggle").getAttribute("aria-expanded")!=="true"));
+$("nav-toggle").addEventListener("click",()=>{if(!$("portal").hidden){jump("#overview",{close:false,focus:false});setMobileOpen(true);return;}setMobileOpen($("nav-toggle").getAttribute("aria-expanded")!=="true");});
 $("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;for(const id of branchKeys())expanded.add(id);renderNav();$("expand-tree").focus();});
 $("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;expanded.clear();renderNav();$("collapse-tree").focus();});
 $("hide-sidebar").addEventListener("click",()=>setSidebarCollapsed(true));
@@ -465,6 +513,7 @@ heroPhase.addEventListener("input",()=>{setHeroPlaying(false);phasorTime=Number(
 heroPlay.addEventListener("click",()=>setHeroPlaying(!phasorPlaying));
 $("hero-mobile-demo").addEventListener("click",()=>{const open=$("hero-mobile-demo").getAttribute("aria-expanded")!=="true";$("hero-art").classList.toggle("mobile-demo-open",open);$("hero-mobile-demo").setAttribute("aria-expanded",String(open));$("hero-mobile-demo").setAttribute("aria-label",open?"隐藏交互工程图":"查看交互工程图");if(!open)setHeroPlaying(false);});
 heroPhase.value="30";drawHero(30);setHeroPlaying(false);
-if(typeof window.matchMedia==="function"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches&&(!location.hash||location.hash==="#"))setHeroPlaying(true);
+if(typeof window.matchMedia==="function"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches&&location.hash==="#learning-start")setHeroPlaying(true);
+initPortal();
 window.addEventListener("hashchange",route);
 route();
