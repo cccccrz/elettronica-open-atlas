@@ -2294,6 +2294,128 @@ window.ATLAS_FOCUS = {
           "output": "# t=6 ns done=0 sum=0\n# t=16 ns done=0 sum=0\n# t=26 ns done=0 sum=0\n# t=36 ns done=1 sum=263\n# t=46 ns done=0 sum=263\n# t=56 ns done=1 sum=510\n# t=66 ns done=0 sum=510\n# t=76 ns done=0 sum=510\n# t=86 ns done=0 sum=0\n# t=96 ns done=0 sum=0\n# t=106 ns done=1 sum=0\n# t=116 ns done=0 sum=0\n# PASS 12 checks\n"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "probability-random-vars",
+      "chapterTitle": "随机变量、分布与矩",
+      "intro": "将试验结果映射为数值，再用累积分布、质量、密度与矩描述随机变量。分布函数的几何结构还能帮助分析数字量化、幅值变换与统计估计。",
+      "lessons": [
+        {
+          "id": "probability-random-vars-random-variable",
+          "title": "离散与连续随机变量定义",
+          "english": "Discrete and continuous random variables",
+          "number": "02.01",
+          "definition": "**随机变量**（Random variable）是在概率空间 \\((\\Omega,\\mathcal F,P)\\) 上定义的实值可测函数。它将每个样本点 \\(\\omega\\) 映射为一个数 \\(X(\\omega)\\)。可测性要求对任意实阈值 \\(x\\)，集合 \\(\\{\\omega:X(\\omega)\\leq x\\}\\) 是事件。这就使数值范围可以获得概率，而不要求样本点本身是数。",
+          "formula": "\\[X:\\Omega\\longrightarrow\\mathbb R\\]\\[P_X(B)=P\\{\\omega:X(\\omega)\\in B\\}\\] 其中 \\(B\\) 为实数轴上的 Borel 可测集合（Borel set），例如任意区间。",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "把物理结果映射为数值",
+              "body": "一次三路传感器自检可以得到状态序列，例如失败、正常、失败。可定义随机变量 \\(X\\) 表示失败数，此时该样本点映射到 2；也可另定义 \\(Y\\) 表示第一路是否失败。随机变量是函数，不是某一次观测中随机变动的符号。试验前不知道实际样本点，一旦样本点确定，函数值也确定。不同样本点可有相同的函数值，相关概率应相加；图示将两路判决结果映射为失败数。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "离散质量和绝对连续密度的来源",
+              "body": "**离散随机变量**（Discrete random variable）的概率集中在有限或可数个数值上；**绝对连续随机变量**（Absolutely continuous random variable）的分布可由普通可积密度描述。两类分类依据的是概率分布，而不是书写为整数还是小数。例如有限精度数字码即使换算为小数电压，仍只取有限个离散值；理想化的连续时间电压幅值模型可采用绝对连续分布。混合模型可兼有点质量和连续部分，另有不具普通密度而又无原子的分布（不在本章展开）。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "取值范围、支撑与量纲",
+              "body": "分布的**支撑**（Support）可理解为其概率集中所在的最小闭集；更具体地，实数 \\(x\\) 属于支撑，当且仅当它的每个开邻域都具有正概率。有限离散模型的支撑由正概率取值组成；绝对连续均匀模型可在闭区间上具有支撑，即使所有单点的概率都是 0。数学上函数的值域与分布的支撑并不总是完全一致。若 \\(X\\) 以伏特计量，则区间概率与累积分布均无量纲，密度的量纲为每伏特；因此密度数值随测量单位变化，而同一物理区间的概率不变。"
+            }
+          ],
+          "example": "两个数字判决结果取值为 00、01、10、11，概率分别为 0.1、0.2、0.3、0.4。令 X 为序列中 1 的个数，写出 X 的分布。",
+          "examples": [
+            {
+              "prompt": "两个数字判决结果取值为 00、01、10、11，概率分别为 0.1、0.2、0.3、0.4。令 X 为序列中 1 的个数，写出 X 的分布。",
+              "solution": "0 仅由 00 获得，概率 0.1；1 对应 01 或 10，概率 \\(0.2+0.3=0.5\\)；2 仅由 11 获得，概率 0.4。三者相加为 1，支撑为 \\(\\{0,1,2\\}\\)。这里不要求两位独立。"
+            },
+            {
+              "prompt": "一只 ADC 的输出码为 0、1、2、3，换算后读数依次为 0、0.1、0.2、0.3 V，且四码都可能。读数是否为绝对连续随机变量？",
+              "solution": "不是。读数只可能取 4 个值，概率集中于有限点集，因此是离散随机变量。写成带小数的物理单位不改变分布类别。"
+            }
+          ],
+          "mistake": "样本点、随机变量映射、随机变量的数值及其概率，是不同层面的对象。",
+          "diagram": "random-variable-mapping"
+        },
+        {
+          "id": "probability-random-vars-cdf",
+          "title": "CDF 的单调性、右连续性与图形",
+          "english": "CDF monotonicity and right continuity",
+          "number": "02.03",
+          "definition": "02.02 已给出累积分布函数的定义和密度关系。本节从集合关系说明任意实值随机变量的 CDF 为何非降、右连续，怎样读出跳跃处的单点概率以及区间是否包含端点。",
+          "formula": "\\[x<y\\Rightarrow F_X(x)\\leq F_X(y)\\]\\[\\lim_{h\\downarrow0}F_X(x+h)=F_X(x)\\]\\[P(X=x)=F_X(x)-F_X(x^-)\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "单调性与右连续性为何成立",
+              "body": "若 \\(x<y\\)，事件 \\(\\{X\\leq x\\}\\) 包含于 \\(\\{X\\leq y\\}\\)，由概率单调性可得 CDF 非降。若 \\(x_n\\downarrow x\\)，事件 \\(\\{X\\leq x_n\\}\\) 递减，交集为 \\(\\{X\\leq x\\}\\)。概率测度对递减事件列具有从上连续性（由可数可加性推出），因而右极限等于函数值。由于实随机变量取有限实值，阈值趋于负无穷时对应事件概率趋于 0，趋于正无穷时概率趋于 1。这些性质与右连续性以及非降共同刻画实数轴上的合法 CDF。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "开闭端点与跳跃概率",
+              "body": "记 \\(F_X(x^-)=\\lim_{t\\uparrow x}F_X(t)=P(X<x)\\)。差别恰好是点质量。对于 \\(a<b\\)，用下列公式区分四种区间：\\[P(a<X\\leq b)=F_X(b)-F_X(a)\\]\\[P(a\\leq X\\leq b)=F_X(b)-F_X(a^-)\\]\\[P(a<X<b)=F_X(b^-)-F_X(a)\\]\\[P(a\\leq X<b)=F_X(b^-)-F_X(a^-)\\] 在无原子模型中，单点概率均为 0，这四种写法数值相同；在跳跃点不可省略端点信息。右连续阶梯图应在每个跳跃的上端绘实心点，下端如果未取得则绘空心点或以虚线表示跳跃。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "混合分布的平滑段和跳跃段",
+              "body": "考虑非负读数：以概率 \\(1/4\\) 精确输出 0（例如复位状态），其余 \\(3/4\\) 的读数在区间 0 至 2 内均匀分布。故 \\[F_X(x)=\\begin{cases}0,&x<0,\\\\\\frac14+\\frac{3x}{8},&0\\leq x<2,\\\\1,&x\\geq2.\\end{cases}\\] 图中在 0 处由 0 跳至 \\(1/4\\)，随后斜率 \\(3/8\\)，至 2 时等于 1。绝对连续部分的密度为 \\(3/8\\)（在 0 至 2 的开区间内），积分总计 \\(3/4\\)；剩余的概率 \\(1/4\\) 来自原子。普通导数只还原连续密度部分，不能还原 CDF 的跳跃质量。"
+            }
+          ],
+          "example": "使用本节混合 CDF，求 P(X=0)、P(0<X≤1)、P(0≤X≤1)。",
+          "examples": [
+            {
+              "prompt": "使用本节混合 CDF，求 P(X=0)、P(0<X≤1)、P(0≤X≤1)。",
+              "solution": "\\(P(X=0)=1/4-0=1/4\\)。\\(F_X(1)=1/4+3/8=5/8\\)，故 \\(P(0<X\\leq1)=5/8-1/4=3/8\\)；\\(P(0\\leq X\\leq1)=5/8-0=5/8\\)。"
+            },
+            {
+              "prompt": "某离散变量在 1 处 CDF 左极限为 0.2，值为 0.6；在 3 处左极限为 0.8，值为 0.9。求 P(1<X<3) 与 P(1≤X≤3)。",
+              "solution": "开区间概率为 \\(0.8-0.6=0.2\\)，闭区间概率为 \\(0.9-0.2=0.7\\)。二者差 \\(0.5\\) 是两个端点原子概率 \\(0.4+0.1\\)。"
+            }
+          ],
+          "mistake": "非降、右连续不代表连续或处处可微；跳跃量不是普通密度的高度。",
+          "diagram": "random-variable-mixed-cdf"
+        },
+        {
+          "id": "probability-random-vars-transform",
+          "title": "随机变量函数的分布",
+          "english": "Distributions of transformed random variables",
+          "number": "02.04",
+          "definition": "设 \\(X\\) 的分布已知，\\(g\\) 为可测实函数，则 \\(Y=g(X)\\) 定义了新的随机变量。**随机变量变换**（Transformation of a random variable）关注同一试验下新数值如何对应原来的取值集合与概率。概率必须保持：把多个原取值映到同一目标值时，应把它们的概率合并。",
+          "formula": "\\[F_Y(y)=P\\{g(X)\\leq y\\}\\]\\[p_Y(y)=\\sum_{x:g(x)=y}p_X(x)\\] 后式适用于离散情形。",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "从事件反解变换的取值范围",
+              "body": "先写出 \\(\\{g(X)\\leq y\\}\\) 对应的原变量集合，再利用 \\(X\\) 的分布计算其概率。这是 **分布函数法**（CDF method），不要求变换单调。若 \\(Y=aX+b\\) 且 \\(a>0\\)，有 \\(F_Y(y)=F_X((y-b)/a)\\)。若 \\(a<0\\)，除以负数会反转不等号：\\[F_Y(y)=1-F_X(((y-b)/a)^-).\\] 对任意分布必须保留左极限；若 \\(a=0\\)，则 \\(Y=b\\) 为常量，概率全部集中在一点。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "连续单调变换与密度缩放",
+              "body": "若 \\(X\\) 具有密度，且变换在其支撑的内部可微、严格单调、导数不为零，采用通常的可微逆函数换元可得 \\[f_Y(y)=f_X(g^{-1}(y))\\left|\\frac{d g^{-1}(y)}{dy}\\right|.\\] 在变换后的取值范围之外密度为 0（密度值只需几乎处处指定）。绝对值保证密度非负。例如 \\(Y=aX+b\\) 且 \\(a\\ne0\\)，\\[f_Y(y)=\\frac1{|a|}f_X\\left(\\frac{y-b}{a}\\right).\\] 注意这个比例因子：若将连续幅值从伏换算为毫伏，数值扩大 1000 倍，密度高度缩小 1000 倍，面积保持。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "非单调变换与多条反像",
+              "body": "当 \\(Y=X^2\\) 时，\\(Y\\leq y\\) 对于 \\(y\\geq0\\) 等价于 \\(-\\sqrt y\\leq X\\leq\\sqrt y\\)。图中若原变量在 \\([-1,2]\\) 均匀分布，必须取该区间与两侧反像的交集，而不是只保留正根。对给定 \\(y>0\\)，每一支落在原有效区间内的反像都有密度贡献。若采用多支换元，需在每条可微单调且逆导数存在的支路分别计算，并相加。分布函数法可直接处理支路边界。"
+            }
+          ],
+          "example": "X 在 -1 到 2 上均匀分布，令 Y=X²。求 F_Y(y) 和普通密度，并检查归一化。",
+          "examples": [
+            {
+              "prompt": "X 在 -1 到 2 上均匀分布，令 Y=X²。求 F_Y(y) 和普通密度，并检查归一化。",
+              "solution": "对 \\(y<0\\)，概率为 0。对 \\(0\\leq y<1\\)，反像区间 \\([-\\sqrt y,\\sqrt y]\\) 全在原支撑，长度 \\(2\\sqrt y\\)，概率 \\(2\\sqrt y/3\\)。对 \\(1\\leq y<4\\)，交集是 \\([-1,\\sqrt y]\\)，概率 \\((1+\\sqrt y)/3\\)。对 \\(y\\geq4\\)，概率为 1。分段求导：\\[f_Y(y)=\\begin{cases}\\frac1{3\\sqrt y},&0<y<1,\\\\\\frac1{6\\sqrt y},&1<y<4,\\\\0,&y<0\\ \\text{或}\\ y>4.\\end{cases}\\] 边界点的密度值可任意指定；两个正区间的积分分别为 \\(2/3\\) 和 \\(1/3\\)，总和 1。虽然密度在 0 附近变大，\\(P(Y=0)=P(X=0)=0\\)。"
+            },
+            {
+              "prompt": "离散 X 取 -2、0、2，概率分别为 1/5、1/2、3/10。令 Y=X²，求其分布；再求 Z=-X 的 CDF 在 z=0 处的值。",
+              "solution": "\\(Y=0\\) 的概率为 \\(1/2\\)，\\(Y=4\\) 的概率为 \\(1/5+3/10=1/2\\)。\\(P(Z\\leq0)=P(X\\geq0)=1/2+3/10=4/5\\)。这里不能将后一概率写成 \\(1-F_X(0)\\)，因为那样会漏掉零点质量。"
+            }
+          ],
+          "mistake": "非单调函数可能有多条反像；密度换元需 Jacobian 绝对值，分布函数反向不等号需考虑端点原子。",
+          "diagram": "random-variable-square-preimage"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -2440,6 +2562,18 @@ window.ATLAS_FOCUS = {
     "probability-combination-grid": {
       "caption": "F 为故障模块，N 为正常模块。上三角 15 个色格代表 6 个模块中无序选 2 个；橙色 8 格对应恰好一个故障模块，蓝色 7 格对应零个或两个故障模块。对角线和下三角浅灰区域不计数。",
       "body": "<text x=\"61\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"20\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px\">F1</text><text x=\"90\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"20\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">F2</text><text x=\"119\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"20\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px\">N1</text><text x=\"148\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"20\" y=\"109\" text-anchor=\"middle\" style=\"font-size:18px\">N2</text><text x=\"177\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"20\" y=\"131\" text-anchor=\"middle\" style=\"font-size:18px\">N3</text><text x=\"206\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><text x=\"20\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px\">N4</text><rect x=\"48\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"27\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"49\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#edb878\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"71\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"93\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"115\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#b5c8df\" stroke=\"#d3dce6\"/><rect x=\"48\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"77\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"106\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"135\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"164\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"193\" y=\"137\" width=\"26\" height=\"19\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><rect x=\"230\" y=\"31\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#edb878\"/><text x=\"253\" y=\"45\" text-anchor=\"start\" style=\"font-size:18px\">1 故障</text><rect x=\"230\" y=\"65\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#b5c8df\"/><text x=\"253\" y=\"79\" text-anchor=\"start\" style=\"font-size:18px\">0/2</text><rect x=\"230\" y=\"99\" width=\"16\" height=\"16\" rx=\"3\" fill=\"#f0f3f6\" stroke=\"#d3dce6\"/><text x=\"253\" y=\"113\" text-anchor=\"start\" style=\"font-size:18px\">不计</text><text x=\"230\" y=\"149\" text-anchor=\"start\" style=\"font-size:18px\">F: 故障</text><text x=\"230\" y=\"170\" text-anchor=\"start\" style=\"font-size:18px\">N: 正常</text>"
+    },
+    "random-variable-mapping": {
+      "caption": "四种数字判决样本点映射为 1 的个数。01 和 10 都映射为 1，因而它们的概率需要合并；图中给出映射关系，不假定四种样本等可能。",
+      "body": "<g stroke=\"#748ba6\" fill=\"none\" stroke-width=\"1.7\"><path d=\"M92 29L236 30M92 65L236 88M92 105L236 88M92 144L236 146\"/></g><g stroke=\"#7491b2\" fill=\"#ecf1f8\"><rect x=\"14\" y=\"13\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"49\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"89\" width=\"78\" height=\"32\" rx=\"5\"/><rect x=\"14\" y=\"128\" width=\"78\" height=\"32\" rx=\"5\"/></g><g stroke=\"#4d8798\" fill=\"#dcebe9\"><rect x=\"236\" y=\"13\" width=\"79\" height=\"34\" rx=\"5\"/><rect x=\"236\" y=\"71\" width=\"79\" height=\"34\" rx=\"5\"/><rect x=\"236\" y=\"129\" width=\"79\" height=\"34\" rx=\"5\"/></g><text x=\"53\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px\">00</text><text x=\"53\" y=\"71\" text-anchor=\"middle\" style=\"font-size:18px\">01</text><text x=\"53\" y=\"111\" text-anchor=\"middle\" style=\"font-size:18px\">10</text><text x=\"53\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px\">11</text><text x=\"276\" y=\"36\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"276\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"276\" y=\"152\" text-anchor=\"middle\" style=\"font-size:18px\">2</text>"
+    },
+    "random-variable-mixed-cdf": {
+      "caption": "混合 CDF：在 x=0 从 0 跳至 1/4（空心点为左极限、实心点为函数值），之后以斜率 3/8 线性增加至 x=2 时等于 1；其余区间为水平线。横轴 x，纵轴 F_X(x)。",
+      "body": "<g stroke=\"#617c9a\" stroke-width=\"1.3\" fill=\"none\"><path d=\"M34 144H322M49 156V12\"/><path d=\"M49 28H322M49 115H98M98 144V115M254 144V28\" stroke=\"#adbdca\" stroke-dasharray=\"4 4\"/><path d=\"M98 140V148M254 140V148M45 115H53M45 28H53\"/></g><path d=\"M34 144H98M98 115L254 28H320\" fill=\"none\" stroke=\"#266fa8\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><circle cx=\"98\" cy=\"144\" r=\"4.3\" fill=\"#fff\" stroke=\"#266fa8\" stroke-width=\"2\"/><circle cx=\"98\" cy=\"115\" r=\"4.3\" fill=\"#266fa8\" stroke=\"#266fa8\"/><text x=\"68\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px\">F</text><text x=\"33\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"33\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">¼</text><text x=\"98\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"254\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"316\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px\">x</text>"
+    },
+    "random-variable-square-preimage": {
+      "caption": "以 y=1/4 为例，X²≤1/4 的反像为 −1/2≤X≤1/2（橙色）。X 的支撑为 [−1,2]（蓝色线），必须取反像与支撑的交集；若 y>1，负边界先被支撑截断。",
+      "body": "<g stroke=\"#73899f\" fill=\"none\" stroke-width=\"1.4\"><path d=\"M20 92H315\"/><path d=\"M47 86V98M87 86V98M127 86V98M167 86V98M207 86V98M287 86V98\"/></g><path d=\"M47 92H287\" stroke=\"#4c87b4\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M87 92H167\" stroke=\"#e59448\" stroke-width=\"13\" stroke-linecap=\"round\"/><g stroke=\"#cf8145\" stroke-dasharray=\"3 3\"><path d=\"M87 85V44M167 85V44\"/></g><text x=\"47\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">−1</text><text x=\"87\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">−½</text><text x=\"127\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"167\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px\">½</text><text x=\"207\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"287\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"127\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">X²≤¼</text><text x=\"167\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px\">X 支撑域</text><text x=\"315\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px\">x</text>"
     }
   }
 };
