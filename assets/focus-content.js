@@ -6758,6 +6758,180 @@ window.ATLAS_FOCUS = {
           "output": "child:  99\nparent: 10"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-implementations",
+      "chapterTitle": "数值表示与数字滤波实现",
+      "intro": "本章继承定点表示的基础，进一步解释量化误差的概率模型及适用条件，比较数学等价滤波器的实际结构与吞吐，并分析有限字长递归中的极限环。",
+      "lessons": [
+        {
+          "id": "dsp-implementations-quantized-coefficients",
+          "title": "系数量化、噪声与极点敏感性",
+          "english": "Coefficient quantization, noise and pole sensitivity",
+          "number": "05.02",
+          "definition": "**系数量化**（Coefficient quantization）将理想滤波器系数映射到有限精度格式中，改变系统函数的零极点与频率响应。运行时乘加及状态存储的**量化误差**（Quantization error）则随输入和内部状态变化。在适当条件下可近似为加性噪声，但二者不应混为一谈。",
+          "formula": "\\[e[n]=Q(v[n])-v[n]\\]\\[\\sigma_e^2=\\frac{\\Delta^2}{12}\\] 后式仅适用于误差在对称量化区间上均匀分布的模型。",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "均匀量化误差方差的来源",
+              "body": "沿用定点表示 05.01，设量化步长 Δ，未过载时采用就近舍入，误差位于 \\([-\\Delta/2,\\Delta/2]\\)（端点约定不影响连续概率模型）。若误差可建模为区间内均匀分布，其概率密度为 \\(f_e(t)=1/\\Delta\\)，故 \\(E[e]=0\\)。由二阶矩直接得到 \\[E[e^2]=\\frac1\\Delta\\int_{-\\Delta/2}^{\\Delta/2}t^2\\,dt\\]\\[=\\frac{\\Delta^2}{12}.\\] 因均值为零，二阶矩等于方差。若使用向负无穷取整，且误差在 \\([-\\Delta,0]\\) 上均匀，则均值为 −Δ/2、方差仍为 Δ²/12、均方值为 Δ²/3。向零截断的误差方向依赖输入的正负，不能直接使用后一种固定偏差模型。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "何时可把误差当作白噪声",
+              "body": "均匀边缘分布只描述单个误差样本，不能直接推出白噪声。若进一步把误差近似为零均值宽平稳过程、不同时间互不相关，则 \\(R_e[k]=(\\Delta^2/12)\\delta[k]\\)，按每样本弧度频率约定双边功率谱为常数 Δ²/12。若还与输入在所需时滞上不相关，才可在输出功率分析中忽略交叉项；独立是更强假设。高分辨率、未过载、信号充分跨越许多格点且没有强周期锁定时模型常更适合；常数、小振幅正弦、强相关输入、低精度、反馈和过载均可能破坏这些条件。例：固定输入 v[n]=0.1、Δ=1/16，就近量化为0.125，每拍误差恒为0.025，不是零均值白噪声。经适当设计的抖动（Dither）可改善误差模型，但引入自身噪声，不是无条件免费收益。若误差 e 通过稳定 LTI 传递函数 G 到输出，在合适白噪声模型下输出误差谱为 \\(S_{ee,\\mathrm{out}}=|G|^2\\sigma_e^2\\)。多个量化源只有在互不相关的假设下才直接相加各自输出功率。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "系数扰动与极点迁移",
+              "body": "运行时舍入噪声之外，固定系数的舍入会直接改变分子分母。例如因果一阶分母 \\(1-az^{-1}\\) 的极点为 a；若将 a=0.98 按 Δ=1/16 舍入成1（假设格式可表示1），理想稳定极点进入单位圆边界。对多项式分母 D(z)，简单根 p 受小系数扰动 δD 时，忽略高阶项有 \\[\\delta p\\approx-\\frac{\\delta D(p)}{\\partial_z D(p)}.\\] 相近或重复根使导数很小或为零，一阶近似可能非常敏感或失效。因此量化后重新求实际极点、检查频率响应及内部动态范围，而非仅验证理想系数。将高阶系统拆为二阶节可缓解直接高阶系数敏感，但仍需检查每节量化、增益、次序及溢出。"
+            }
+          ],
+          "example": "就近量化步长 Δ=1/16 V。若误差满足对称均匀模型，求方差和 RMS。",
+          "examples": [
+            {
+              "prompt": "就近量化步长 Δ=1/16 V。若误差满足对称均匀模型，求方差和 RMS。",
+              "solution": "\\(\\sigma_e^2=(1/16)^2/12=1/3072\\,\\mathrm{V}^2\\approx0.00032552\\,\\mathrm{V}^2\\)。RMS 为 \\(1/(16\\sqrt{12})\\approx0.01804\\,\\mathrm{V}\\)。未验证白噪声和独立性时，不能直接给误差过程分配白噪声谱。"
+            },
+            {
+              "prompt": "二阶分母 D(z)=z²−1.85z+0.855，其极点为0.9、0.95。用 Δ=1/16 就近舍入系数（格式足够大），比较量化后极点。",
+              "solution": "系数 −1.85 变为 −1.875，0.855 变为 0.875。\\(D_q(z)=z^2-1.875z+0.875\\)，因式分解 \\((z-1)(z-0.875)\\)。原极点均在圆内，量化后一个到单位圆。若该极点未被分子精确消去，因果系统不再满足 BIBO 稳定。"
+            }
+          ],
+          "mistake": "Δ²/12 是特定均匀误差模型的方差，不自动保证白噪声或输入独立；系数量化会改变系统函数本身。",
+          "diagram": "dsp-quantizer-error"
+        },
+        {
+          "id": "dsp-implementations-filter-structures",
+          "title": "直接型、转置型、串联与并联实现",
+          "english": "Direct, transposed, cascade and parallel realizations",
+          "number": "05.03",
+          "definition": "一个有理数字滤波器可以有多种数学等价的**实现结构**（Realization structure）。在理想线性精确算术与零初始状态下，它们给出相同输入输出；存储量、关键路径、内部幅值以及有限字长误差却可能不同。",
+          "formula": "\\[H(z)=\\frac{\\sum_{k=0}^{M}b_kz^{-k}}{1+\\sum_{k=1}^{N}a_kz^{-k}}\\]\\[y[n]=\\sum_{k=0}^M b_kx[n-k]\\]\\[-\\sum_{k=1}^N a_ky[n-k]\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "直接型 I 与直接型 II",
+              "body": "按上式实现的直接型 I（Direct form I）分别保存输入的 M 个延迟和输出的 N 个延迟，反馈系数使用 −a_k。直接型 II（Direct form II）先计算中间状态 w，再求输出：\\[w[n]=x[n]-\\sum_{k=1}^{N}a_kw[n-k]\\]\\[y[n]=\\sum_{k=0}^{M}b_kw[n-k].\\] 合并延迟链后通常需要 max(M,N) 个单位延迟（未利用额外特殊化简的常规结构）。二者在精确算术与零初始状态下等价，但直接型 II 的内部 w 可能远大于输出，若使用相同窄字长会改变效果。递归中应保持一致的多项式符号约定。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "转置二阶节的状态更新",
+              "body": "线性单输入单输出流图转置时，反转全部分支方向、交换输入输出，并按流图规则交换求和和分支节点，可保持系统函数。以转置直接型 II 二阶节（Transposed direct form II, TDF-II）为例，设两个寄存器在上一采样结束后分别存 s₁[n−1]、s₂[n−1]，则 \\[y[n]=b_0x[n]+s_1[n-1]\\]\\[s_1[n]=b_1x[n]-a_1y[n]+s_2[n-1]\\]\\[s_2[n]=b_2x[n]-a_2y[n].\\] 在每次更新中必须读取旧的第二寄存器，再写入新状态；不能错误地把新的 s₂ 当成旧值。使用 z 变换消去状态后即恢复上面的二阶分母和分子。转置改变了算术位置和误差注入点，不保证固定点结果与非转置逐位一致。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "二阶节串联与部分分式并联",
+              "body": "串联实现把系统函数分解为 \\(H(z)=K\\prod_i H_i(z)\\)，逐级将前一级输出作为下一级输入；通常每节是一阶或二阶有理函数。并联将系统函数按部分分式等方法展开为 \\(H(z)=\\sum_i H_i(z)\\)（可能另有直通项），各子系统共享输入并相加输出。串联节的顺序、节间增益、并联求和动态范围均需在有限字长下评估。即使各节理想稳定，实际量化后的系数和内部状态仍需检查。这里专注实现而非选取滤波器指标和设计方法，见滤波器设计章。"
+            }
+          ],
+          "example": "设 b₀=1、b₁=0.5，a₁=−0.5，其他系数为零。零初始状态、冲激输入时，用直接型 II 计算 n=0、1、2 的 w 和 y。",
+          "examples": [
+            {
+              "prompt": "设 b₀=1、b₁=0.5，a₁=−0.5，其他系数为零。零初始状态、冲激输入时，用直接型 II 计算 n=0、1、2 的 w 和 y。",
+              "solution": "递推 \\(w[n]=x[n]+0.5w[n-1]\\)、\\(y[n]=w[n]+0.5w[n-1]\\)。w 为1、0.5、0.25；y 为1、1、0.5。直接型 I 递推同样给出这些输出。"
+            },
+            {
+              "prompt": "两个串联节 H₁(z)=1+z⁻¹，H₂(z)=1−z⁻¹。求总体冲激响应。",
+              "solution": "\\(H(z)=(1+z^{-1})(1-z^{-1})=1-z^{-2}\\)，因此 h[0]=1,h[1]=0,h[2]=−1，其他为零。实际串联若插入有限字长量化器，不能假定仍与单个精确多项式实现逐位一致。"
+            }
+          ],
+          "mistake": "数学等价并不保证内部动态范围或有限字长行为等价；转置型必须遵循旧状态、新状态的更新顺序。",
+          "diagram": "dsp-structure-cascade"
+        },
+        {
+          "id": "dsp-implementations-hardware-datapath",
+          "title": "MAC、流水线、资源共享与实际吞吐",
+          "english": "MAC, pipelining, resource sharing and throughput",
+          "number": "05.04",
+          "definition": "**乘加累积**（Multiply-accumulate, MAC）把乘积加入累积寄存器，是数字滤波常见算术操作。硬件数据通路设计在面积、时钟、吞吐、延迟、数值精度间权衡。**启动间隔**（Initiation interval, II）表示流水线在稳态接收连续独立任务之间的时钟周期数。",
+          "formula": "\\[a\\leftarrow a+b\\cdot c\\]\\[f_{\\mathrm{out,max}}=\\frac{f_{\\rm clk}}{\\mathrm{II}}\\] 第二式适用于每次启动对应一个输出任务且无停顿的稳态数据通路。",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "位宽与运算次数",
+              "body": "K 抽头 FIR 每个输出通常是 K 个乘积和，可由 K 次 MAC 实现（累加器从零开始）。若各输入和系数采用有符号定点整数乘积，乘积小数位相加，累加时用统一尺度及足够保护位。先按较宽尺度完整累加再舍入一次通常减少舍入来源；但若中间累加溢出，最后才饱和不能恢复已丢失的信息。某些对称 FIR 可减少实际乘法次数，取决于系数结构和前加器等硬件约束。本节例子假定普通抽头，无特殊简化。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "延迟并非吞吐的倒数",
+              "body": "**流水线**（Pipeline）将较长组合路径分为多个寄存器隔开的计算阶段。当三个阶段各消耗一周期且无反馈依赖阻塞，首个任务从入口到出口延迟为三周期；稳态若每周期接收一个新任务，则 II=1，输出每周期一个。插入寄存器会改变边界间的时序和延迟；必须同步各条支路并维护 valid/ready 等协议。若存在反压或访存等待，实际平均吞吐可能低于理论最大值。反馈 IIR 递推对上一状态有依赖，不能无条件像独立 FIR 任务一样通过任意插入寄存器得到 II=1，否则可能改变系统函数。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "资源共享的算力上界",
+              "body": "如果每个输出需要 K 次乘加，每个处理单元稳态每时钟最多发出一次相关 MAC 操作，P 个单元的算力给出 \\[f_{\\mathrm{sample}}\\le\\frac{P f_{\\rm clk}}{K}.\\] 该上界只考虑算力，真实调度还需要满足数据/系数端口、存取带宽、累积反馈依赖、样本间状态复用、控制及开始结束的额外周期等条件。资源共享减少乘法器数量，但会让一个输出占用多个周期；全并行也必须关注加法树和中间寄存器位宽。检测样本率目标时，应分别量化最坏任务延迟、稳态 II 和实际测得吞吐，而不是只数乘法器。"
+            }
+          ],
+          "example": "8抽头 FIR，每输出8次 MAC，单个单元最多每周期发出一 MAC，时钟100 MHz。一个和两个 MAC 单元的吞吐算力上界分别是多少？",
+          "examples": [
+            {
+              "prompt": "8抽头 FIR，每输出8次 MAC，单个单元最多每周期发出一 MAC，时钟100 MHz。一个和两个 MAC 单元的吞吐算力上界分别是多少？",
+              "solution": "单个为 \\(100/8=12.5\\) Msamples/s；两个为 \\(2\\times100/8=25\\) Msamples/s。对应理想均衡调度每输出至少8或4个时钟周期的工作量；若访存或反馈累加不能无停顿完成，上界无法达到。"
+            },
+            {
+              "prompt": "三级流水线时钟周期10 ns，无停顿且 II=1。求首个任务的延迟及稳态吞吐。",
+              "solution": "首任务经过3个周期，延迟30 ns；稳态每10 ns输出一个，吞吐100 Mtasks/s。若每任务对应一个滤波样本，则100 Msamples/s；若任务是单次 MAC，则不可把这个数直接当作滤波器样本率。"
+            }
+          ],
+          "mistake": "II、单样本延迟和稳态吞吐不是同一个量；MAC 算力是上界，不能保证实际达到。",
+          "diagram": "dsp-pipeline-timing"
+        },
+        {
+          "id": "dsp-implementations-limit-cycles",
+          "title": "舍入、饱和与 IIR 极限环",
+          "english": "Rounding, saturation and IIR limit cycles",
+          "number": "05.05",
+          "definition": "有限字长的量化器、饱和与回绕都是非线性操作。**极限环**（Limit cycle）指递归系统即使没有持续外部输入，也可能因内部非线性产生不衰减的周期状态，周期为1时表现为非零静态残留。理想 IIR 系统的极点稳定性不能保证有限字长递推没有极限环。",
+          "formula": "\\[y[n]=Q(ay[n-1]+bx[n])\\]\\[x[n]=0\\;\\Rightarrow\\;y[n]=Q(ay[n-1]).\\]",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "舍入与截断如何改变递推",
+              "body": "以一步长 Δ 的有符号均匀量化器为例，未过载的就近舍入误差幅度至多 Δ/2。向零截断使正值向下、负值向上趋向零；向负无穷取整则始终向下，可能产生负偏。特别是负值的算术右移行为通常对应向负无穷取整，而不是向零截断，具体语言/硬件规则需明确。对乘加，先保留完整乘积与保护位，再按规定的舍入规则缩到目标精度，最后实现规定的溢出处理。整数回绕或饱和并不能被统一描述为小而独立的量化噪声。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "零输入条件下的非零固定点和振荡",
+              "body": "考虑一阶标量递归 \\(y[n]=Q(ay[n-1])\\)，初始状态为一个正 LSB，即 \\(y[0]=\\Delta\\)，就近舍入且不发生溢出。若 a=3/4，下一步是 \\(Q(0.75\\Delta)=\\Delta\\)，因此状态留在非零固定点。若 a=−3/4，同一初态变成 −Δ，再变成 Δ，形成周期2；理论线性反馈 \\(|a|<1\\) 均稳定。这里的问题来自每拍量化反馈状态，而不是系数量化后极点越界。若本例改为向零截断，状态立即到0；更一般地，对于精确系数 |a|<1 且每拍仅对该一阶状态向零截断，非零整数码绝对值严格减小，最终归零。此结论不能直接推广至多状态 IIR 或其他量化位置。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "溢出非线性与工程验证",
+              "body": "过大中间值超过可表示范围时，回绕可能把大正值变成负值，改变递归方向并诱发振荡；饱和限制幅度通常比回绕平缓，却仍是非线性，不能保证消除颗粒极限环。应结合输入范围和状态峰值选择内部位宽、缩放与饱和策略；在反馈量化处也需选择合理舍入方式。实际验证既应测试正常输入的频率响应误差，也应测试满幅、符号翻转、冲激后置零和不同内部初态，检查持续残留或异常周期。复杂 IIR 的有限字长行为应使用明确的整数位宽、舍入和状态更新顺序进行逐拍仿真，并与高精度参考比较。"
+            }
+          ],
+          "example": "有符号定点状态步长 Δ=1/16，精确反馈 a=−0.75，y[0]=Δ，零输入与就近舍入。列出前4次新状态。",
+          "examples": [
+            {
+              "prompt": "有符号定点状态步长 Δ=1/16，精确反馈 a=−0.75，y[0]=Δ，零输入与就近舍入。列出前4次新状态。",
+              "solution": "先乘得−3/64，量化为−1/16；下一拍 +1/16，随后−1/16、+1/16，反复交替。所有结果均未过载，周期为2。理想精确算术则按因子−0.75逐渐衰减。"
+            },
+            {
+              "prompt": "4位补码整数格式（F=0），计算7+3，比较饱和及二进制回绕。",
+              "solution": "数学和为10，范围−8至7。饱和到7；回绕取模16后重新解释有符号码10，即−6。两者不满足未过载就近舍入 Δ/2 的小误差界。"
+            }
+          ],
+          "mistake": "理想极点在圆内不等于固定点递推一定归零；饱和不能保证消除舍入极限环。",
+          "diagram": "dsp-limit-cycle"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：逐拍验证量化反馈与溢出",
+          "language": "python",
+          "intro": "只用 Python 3 标准库的 Fraction 精确算术，保存整数状态码，明确就近舍入（平局取偶）与向零截断，并比较回绕、饱和。",
+          "code": "from fractions import Fraction\n\n# 目标格式：4 个小数位；Python round 对 Fraction 精确计算并采用 ties-to-even\ndelta = Fraction(1, 16)\n\ndef step(code, a, rounding):\n    # 以整数码保存状态，乘积先精确计算，再量化回整数码\n    value = a * code\n    return round(value) if rounding == \"nearest\" else int(value)\n\nfor a, method in [(Fraction(3, 4), \"nearest\"),\n                  (Fraction(-3, 4), \"nearest\"),\n                  (Fraction(3, 4), \"truncate\")]:\n    code = 1  # 初始状态为一个 LSB\n    trace = [code]\n    for _ in range(5):  # 零输入，只剩反馈\n        code = step(code, a, method)\n        trace.append(code)\n    print(f\"a={a}, {method}: {trace}\")\n\n# 4 位有符号码，整数尺度：先求数学和，再明确溢出处理\nv = 7 + 3\nsat = min(7, max(-8, v))\nwrap = (v + 8) % 16 - 8\nprint(f\"overflow: saturate={sat}, wrap={wrap}\")\nprint(f\"uniform-noise variance={float(delta**2/12):.8f}\")",
+          "explanation": [
+            "初始整数码1表示一个 LSB；反馈乘积先精确计算，随后转换回整数码，示例中没有状态溢出。",
+            "正反馈系数3/4的就近舍入产生非零固定点；负反馈系数−3/4产生周期2；一阶正反馈向零截断则归零。",
+            "4位整数溢出例中明确采用饱和或二进制模回绕，而不是依赖 Python 无限精度整数的隐式溢出。最后的方差数值只是在均匀误差模型下的理论值。"
+          ],
+          "output": "a=3/4, nearest: [1, 1, 1, 1, 1, 1]\na=-3/4, nearest: [1, -1, 1, -1, 1, -1]\na=3/4, truncate: [1, 0, 0, 0, 0, 0]\noverflow: saturate=7, wrap=-6\nuniform-noise variance=0.00032552"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -7232,6 +7406,22 @@ window.ATLAS_FOCUS = {
     "os-fragmentation": {
       "caption": "上：独占两页的8192 B中6000 B为请求数据，2192 B为内部浪费。下：两块非相邻空闲区3000和3500 B，被占用块隔开，无法直接满足连续6000 B申请。",
       "body": "<text x=\"165\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">内部碎片</text><rect x=\"20\" y=\"33\" width=\"290\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"232.40234375\" y=\"33\" width=\"77.59765625\" height=\"38\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><text x=\"122\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">6000 B</text><text x=\"270\" y=\"57\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">2192</text><text x=\"165\" y=\"104\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">外部碎片</text><rect x=\"20\" y=\"115\" width=\"108.75\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><rect x=\"128.75\" y=\"115\" width=\"54.375\" height=\"38\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#e9b55e\" stroke-width=\"1.5\"/><rect x=\"183.125\" y=\"115\" width=\"126.875\" height=\"38\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#61c9d2\" stroke-width=\"1.5\"/><text x=\"74\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">3000</text><text x=\"155\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">占用</text><text x=\"246\" y=\"140\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">3500</text><text x=\"165\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">空闲共 6500 B</text>"
+    },
+    "dsp-quantizer-error": {
+      "caption": "就近舍入的理想均匀量化误差 e/Δ 随输入 v/Δ 变化呈锯齿，未过载时范围 ±1/2；输入跨格点不等于误差一定均匀，更不等于白噪声。横轴是输入 v/Δ。",
+      "body": "<path d=\"M40 84L310 84\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M40 17L40 153\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"25\" y=\"31\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">½</text><text x=\"24\" y=\"87\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"24\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−½</text><path d=\"M40 28L305 28\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M40 140L305 140\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><path d=\"M47 84L111 140\" stroke=\"#4ca9b1\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M111 28L239 140\" stroke=\"#4ca9b1\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M239 28L303 84\" stroke=\"#4ca9b1\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M111 28L111 140\" stroke=\"#e5af62\" stroke-width=\"1.8\" fill=\"none\" stroke-dasharray=\"3 4\"/><path d=\"M239 28L239 140\" stroke=\"#e5af62\" stroke-width=\"1.8\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"47\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"111\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.5</text><text x=\"175\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"239\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1.5</text><text x=\"303\" y=\"166\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"282\" y=\"22\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">e/Δ</text>"
+    },
+    "dsp-structure-cascade": {
+      "caption": "两个子系统串联时相乘，输入依次经过 H₁、H₂；并联时同一输入分别送入两节，输出求和。有限字长的节间误差需另行分析。",
+      "body": "<text x=\"165\" y=\"24\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">串联</text><text x=\"18\" y=\"64\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><path d=\"M29 60L55 60 M47.97933950487702 63.835404308833624L55 60L47.97933950487702 56.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"55\" y=\"40\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"101\" y=\"66\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">H₁</text><path d=\"M147 60L184 60 M176.97933950487703 63.835404308833624L184 60L176.97933950487703 56.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"184\" y=\"40\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"230\" y=\"66\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">H₂</text><path d=\"M276 60L301 60 M293.97933950487703 63.835404308833624L301 60L293.97933950487703 56.164595691166376\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"313\" y=\"65\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text><text x=\"165\" y=\"99\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">并联</text><text x=\"17\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">x</text><path d=\"M29 139L49 139\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M49 120L49 157\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M49 120L92 120 M84.97933950487702 123.83540430883363L92 120L84.97933950487702 116.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><path d=\"M49 157L92 157 M84.97933950487702 160.83540430883363L92 157L84.97933950487702 153.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><rect x=\"92\" y=\"105\" width=\"73\" height=\"30\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><rect x=\"92\" y=\"140\" width=\"73\" height=\"31\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"128.5\" y=\"126\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">H₁</text><text x=\"128.5\" y=\"162\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">H₂</text><path d=\"M165 120L210 120\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M165 156L210 156\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M210 120L210 138\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M210 156L210 138\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><circle cx=\"224\" cy=\"138\" r=\"13\" fill=\"#DDEAF6\" stroke=\"#718aa5\"/><text x=\"224\" y=\"144\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M237 138L300 138 M292.97933950487703 141.83540430883363L300 138L292.97933950487703 134.16459569116637\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"314\" y=\"145\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">y</text>"
+    },
+    "dsp-pipeline-timing": {
+      "caption": "三阶段独立任务的理想流水示意：A、B、C依次每周期启动，首任务三周期完成，随后每周期可完成一项。此处一个任务未必等于一个完整滤波样本。",
+      "body": "<text x=\"40\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">阶段</text><text x=\"96\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"146\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><text x=\"196\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><text x=\"246\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4</text><text x=\"296\" y=\"20\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"36\" y=\"52\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><rect x=\"74\" y=\"28\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"96\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A</text><rect x=\"124\" y=\"28\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"146\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B</text><rect x=\"174\" y=\"28\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#E8E1F7\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"196\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C</text><text x=\"36\" y=\"92\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2</text><rect x=\"124\" y=\"68\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"146\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A</text><rect x=\"174\" y=\"68\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"196\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B</text><rect x=\"224\" y=\"68\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#E8E1F7\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"246\" y=\"91\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C</text><text x=\"36\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><rect x=\"174\" y=\"108\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"196\" y=\"131\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">A</text><rect x=\"224\" y=\"108\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"246\" y=\"131\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">B</text><rect x=\"274\" y=\"108\" width=\"44\" height=\"32\" rx=\"5\" fill=\"#E8E1F7\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><text x=\"296\" y=\"131\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px;fill:#17334F\">C</text><text x=\"165\" y=\"168\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">时钟周期 →</text>"
+    },
+    "dsp-limit-cycle": {
+      "caption": "以整数码1为初态、每拍就近舍入且零输入：正反馈0.75保持码1，负反馈−0.75在±1间振荡。纵轴为状态整数码，横轴为采样索引。两者均无溢出。",
+      "body": "<text x=\"165\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">a = +0.75</text><path d=\"M43 54L300 54\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"23\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">+1</text><text x=\"23\" y=\"60\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><circle cx=\"50\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M50 54L50 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"98\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M98 54L98 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"146\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M146 54L146 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"194\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M194 54L194 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"242\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M242 54L242 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"290\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M290 54L290 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"165\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">a = −0.75</text><path d=\"M43 128L300 128\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"23\" y=\"108\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">+1</text><text x=\"23\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"23\" y=\"156\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><path d=\"M50 128L50 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"50\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M98 128L98 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"98\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M146 128L146 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"146\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M194 128L194 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"194\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M242 128L242 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"242\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M290 128L290 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"290\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><text x=\"50\" y=\"173\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"290\" y=\"173\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text>"
     }
   }
 };
