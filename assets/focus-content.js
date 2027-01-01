@@ -3847,6 +3847,165 @@ window.ATLAS_FOCUS = {
           "diagram": "matrix-det-area"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "linear-algebra-spaces",
+      "chapterTitle": "向量空间及线性结构",
+      "intro": "将矩阵计算推广到向量与函数的线性结构。从子空间、基与坐标变换建立独立方向的概念，以零空间和列空间解释线性方程的解结构。",
+      "lessons": [
+        {
+          "id": "linear-algebra-spaces-space",
+          "title": "向量空间与子空间",
+          "english": "Vector spaces and subspaces",
+          "number": "02.01",
+          "definition": "**向量空间**（Vector space）是在指定数域 \\(\\mathbb F\\) 上具有向量加法和标量乘法的集合，两种运算满足相应的线性结构公理，常见数域为实数 \\(\\mathbb R\\) 或复数 \\(\\mathbb C\\)。向量可以是数列、矩阵或函数，而不仅是几何箭头。",
+          "formula": "\\[u,v\\in V,\\ \\alpha,\\beta\\in\\mathbb F\\]\\[\\Longrightarrow\\alpha u+\\beta v\\in V.\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "加法、数乘和标量域",
+              "body": "向量加法满足交换律、结合律，有零向量和每个向量的加法逆元；数乘满足标量与向量加法的分配律、标量乘法的结合相容性以及 \\(1v=v\\)。这还要求运算结果始终属于空间。指定数域不可省略：\\(\\mathbb C\\) 在复数数域上由一个非零向量 1 即可生成，而在实数数域上需要 1 与虚数单位 \\(\\mathrm j\\) 两个方向。两个空间作为集合可能相同，但其允许的标量不同，线性无关与维数也可能不同。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "子空间判据与过原点的几何结构",
+              "body": "**子空间**（Subspace）是向量空间 V 的子集，继承 V 的加法和数乘，而且自身仍是同一数域上的向量空间。因为公理由母空间继承，只需确认子集包含零向量并对任意线性组合封闭。图中实平面里的直线 y=x 是子空间；平行直线 y=x+1 不含原点，因此不是子空间。后者虽与前者方向相同，却是平移得到的仿射集合，而非线性子空间。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "函数同样可以是向量",
+              "body": "所有次数不超过 2 的实系数多项式（包括零多项式）构成向量空间，按逐点相加和乘实标量运算。任意两个这样的函数线性组合仍不超过 2 次。但恰好为二次的多项式集合不是子空间，因为零函数不在其中，且对某些组合不封闭。工程中把信号表达为若干基函数之和，本质上是在函数空间中使用线性结构；函数的形状不是判定线性的唯一依据，关键是运算公理和封闭性。"
+            }
+          ],
+          "example": "在 \\(\\mathbb R^3\\) 中，集合 \\(U=\\{(x,y,z):x-y+z=0\\}\\) 是否为子空间？若右端改为 1 呢？",
+          "examples": [
+            {
+              "prompt": "在 \\(\\mathbb R^3\\) 中，集合 \\(U=\\{(x,y,z):x-y+z=0\\}\\) 是否为子空间？若右端改为 1 呢？",
+              "solution": "U 含零向量。若 u、v 都满足原齐次线性约束，则对应任意线性组合的约束值为 \\(\\alpha\\cdot0+\\beta\\cdot0=0\\)，仍在 U 中，故为子空间。右端改为 1 时不含零向量，故不是子空间。"
+            },
+            {
+              "prompt": "所有满足 f(0)=0 的实系数多项式（次数不超过 2）是否为子空间？所有满足 f(0)=1 的是否为子空间？",
+              "solution": "第一组含零函数，任意线性组合在 0 处仍为 0，故为子空间。第二组不含零函数，也不对任意数乘封闭，因此不是子空间。"
+            }
+          ],
+          "mistake": "子空间必须继承相同的标量域；一条看起来笔直但不经过零向量的仿射直线不是子空间。",
+          "diagram": "spaces-subspace-lines"
+        },
+        {
+          "id": "linear-algebra-spaces-span",
+          "title": "张成、线性无关与基",
+          "english": "Span, linear independence and basis",
+          "number": "02.02",
+          "definition": "给定向量组 \\(v_1,\\ldots,v_k\\)，它们所有有限线性组合构成的集合称为**张成空间**（Span）。若只有各系数全零才使线性组合为零，向量组称为**线性无关**（Linearly independent）。同时满足张成指定空间和线性无关的向量组称为该空间的一组**基**（Basis）。",
+          "formula": "\\[\\operatorname{span}(v_1,\\ldots,v_k)\\]\\[=\\left\\{\\sum_{i=1}^{k}c_i v_i:c_i\\in\\mathbb F\\right\\}\\]\\[\\sum_{i=1}^{k}c_i v_i=0\\Rightarrow c_1=\\cdots=c_k=0.\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "张成空间是允许方向的集合",
+              "body": "张成要求所有有限线性组合，包括负数或复数标量（取决于数域），所以从原点沿多个方向可以获得整个子空间。在标准二维实空间中，两条不共线的非零向量能够张成全平面；若第二个向量与第一个成比例，则二者只张成经过原点的一条线。对矩阵的列而言，列向量的张成空间就是所有可能输出 Ax 的集合。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "线性无关消除冗余方向",
+              "body": "若存在不全为零的系数使组合为零，则向量组线性相关（Linearly dependent）。其中某个非零系数对应的向量可移项写成其他向量的线性组合，因此可以删去而不改变张成空间。若把向量作为矩阵列，可借上一章的主元与秩判断：有 k 列的向量组线性无关，当且仅当秩为 k。零向量本身无法组成线性无关的非空向量组。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "一组基保证唯一表示",
+              "body": "设 \\(b_1,\\dots,b_d\\) 张成 V 且线性无关。张成保证任意向量都至少有一组系数；若同一向量具有两组不同的表示，两式相减得系数差的零线性组合，与线性无关矛盾，因此表示唯一。基不必正交、单位化或由几何坐标轴构成。例如二次以下多项式的标准基可取 \\((1,t,t^2)\\)，而 \\((1,t+1,t^2)\\) 同样是一组基：都能唯一表达任意次数不超过 2 的多项式。"
+            }
+          ],
+          "example": "在 \\(\\mathbb R^3\\) 中，\\(v_1=(1,1,0)^{\\mathsf T}\\)、\\(v_2=(0,1,1)^{\\mathsf T}\\)、\\(v_3=(1,2,1)^{\\mathsf T}\\)。判断是否无关，并确定其张成空间的基。",
+          "examples": [
+            {
+              "prompt": "在 \\(\\mathbb R^3\\) 中，\\(v_1=(1,1,0)^{\\mathsf T}\\)、\\(v_2=(0,1,1)^{\\mathsf T}\\)、\\(v_3=(1,2,1)^{\\mathsf T}\\)。判断是否无关，并确定其张成空间的基。",
+              "solution": "因为 \\(v_3=v_1+v_2\\)，三向量线性相关。第一、二个向量不成比例且无关，所以 \\((v_1,v_2)\\) 是三个向量所张成空间的一组基。任意组合形为 \\((a,a+b,b)^{\\mathsf T}\\)，因此张成的是满足第二分量等于第一与第三分量之和的平面。"
+            },
+            {
+              "prompt": "求多项式 \\(p(t)=3+2t+t^2\\) 在基 \\((1,t+1,t^2)\\) 下的系数。",
+              "solution": "设 \\(p=c_1+c_2(t+1)+c_3t^2\\)。比较各次系数，得 \\(c_3=1,c_2=2,c_1+c_2=3\\)，故系数为 (1,2,1)。"
+            }
+          ],
+          "mistake": "张成与无关各自都不足以构成指定空间的一组基；一组基同时需要覆盖全部方向且无冗余。"
+        },
+        {
+          "id": "linear-algebra-spaces-dimension",
+          "title": "维数与坐标变换",
+          "english": "Dimension and change of coordinates",
+          "number": "02.03",
+          "definition": "有限维向量空间中所有基含有相同个数的向量，该个数称为空间的**维数**（Dimension）。给定有序基后，任意向量唯一表示中的系数组成其**坐标向量**（Coordinate vector）。更换基会改变坐标表示，但不改变被表示的向量本身。",
+          "formula": "\\[x=B[x]_B=C[x]_C\\]\\[[x]_C=C^{-1}B[x]_B.\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "维数是独立方向的数目",
+              "body": "对有限维空间，任何线性无关组至多具有空间维数个元素；任何张成组至少具有该维数个元素。一个恰有 d 个向量的向量组，只要张成 d 维空间就必线性无关，反之亦然。零向量空间 \\(\\{0\\}\\) 的维数为 0，其基为空集合（不是零向量组成的集合）。空间的维数依赖数域，例如 \\(\\dim_{\\mathbb R}\\mathbb C=2\\)，但 \\(\\dim_{\\mathbb C}\\mathbb C=1\\)。此处不讨论无限维空间基的存在问题。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "用基矩阵实现坐标反解",
+              "body": "在 \\(\\mathbb F^d\\) 中，令 B 的列为旧有序基，C 的列为新有序基；二者都可逆。图中先由旧坐标乘 B 得标准坐标，再由标准坐标解方程 \\(C[x]_C=x\\)，得新坐标。组合为 \\(C^{-1}B\\)，右侧先作用。因此把旧基坐标换为新基坐标的矩阵可记为 \\(P_{C\\leftarrow B}=C^{-1}B\\)，反向则为 \\(P_{B\\leftarrow C}=B^{-1}C\\)。对于抽象有限维空间，可选一个参考基将向量映为坐标，再使用相同计算规则。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "同一线性映射在不同基下的矩阵",
+              "body": "若线性映射 \\(T:\\mathbb F^d\\to\\mathbb F^d\\) 在标准基中的矩阵是 A，那么在同一个新基 B 下，输入坐标先乘 B，接着由 A 做线性变换，结果再乘 \\(B^{-1}\\) 返回新基的坐标。因此 \\([T]_B=B^{-1}AB\\)。这一关系称为相似变换（Similarity transformation）；它改变矩阵的表示，但不改变线性映射本身。若定义域与陪域（输出所在的空间）分别使用不同基 B、C，则相应坐标矩阵为 \\(C^{-1}AB\\)（维数需匹配）。后续特征分解会利用这种表示变换。"
+            }
+          ],
+          "example": "在实平面中取旧基 \\(b_1=(1,1)^{\\mathsf T},b_2=(1,-1)^{\\mathsf T}\\)，新基 \\(c_1=(2,0)^{\\mathsf T},c_2=(0,1)^{\\mathsf T}\\)。求向量 \\(x=(4,2)^{\\mathsf T}\\) 在两组基下的坐标。",
+          "examples": [
+            {
+              "prompt": "在实平面中取旧基 \\(b_1=(1,1)^{\\mathsf T},b_2=(1,-1)^{\\mathsf T}\\)，新基 \\(c_1=(2,0)^{\\mathsf T},c_2=(0,1)^{\\mathsf T}\\)。求向量 \\(x=(4,2)^{\\mathsf T}\\) 在两组基下的坐标。",
+              "solution": "旧基坐标 \\(B^{-1}x=(3,1)^{\\mathsf T}\\)，因为 \\(3b_1+b_2=x\\)。新基坐标 \\(C^{-1}x=(2,2)^{\\mathsf T}\\)。直接算换基矩阵 \\[C^{-1}B=\\begin{bmatrix}1/2&1/2\\\\1&-1\\end{bmatrix}\\] 乘以旧坐标确得新坐标 (2,2)。"
+            },
+            {
+              "prompt": "复平面 \\(\\mathbb C\\) 中向量组 (1, j) 是否为实数域上的一组基？是否也是复数域上的一组基？",
+              "solution": "以实标量为系数，\\(a+b\\mathrm j=0\\) 迫使两个实系数都为 0，且任意复数可如此表示，所以它是实基。以复数为标量时，\\(\\mathrm j\\cdot1-1\\cdot\\mathrm j=0\\) 给出非平凡关系，故两者线性相关；单个向量 1 就足以生成复数域上的整个空间。"
+            }
+          ],
+          "mistake": "换基矩阵的方向不能答反；向量改变与同一向量的坐标表示改变是不同概念。",
+          "diagram": "spaces-coordinate-flow"
+        },
+        {
+          "id": "linear-algebra-spaces-nullspaces",
+          "title": "零空间、列空间与基本子空间",
+          "english": "Null space, column space and fundamental subspaces",
+          "number": "02.04",
+          "definition": "给定矩阵 \\(A\\in\\mathbb F^{m\\times n}\\)，**零空间**（Null space，或核 Kernel）由所有被映为零的输入组成；**列空间**（Column space，或像 Image）由所有可实现的输出组成。它们分别属于定义域 \\(\\mathbb F^n\\) 和陪域 \\(\\mathbb F^m\\)。",
+          "formula": "\\[\\mathcal N(A)=\\{x:Ax=0\\}\\]\\[\\mathcal R(A)=\\{Ax:x\\in\\mathbb F^n\\}\\]\\[\\dim\\mathcal N(A)+\\dim\\mathcal R(A)=n.\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "输入自由度与输出可达性",
+              "body": "零空间描述哪些输入方向被映射丢失。若 \\(x_0\\) 是 \\(Ax=b\\) 的一组特解，则所有解恰为 \\(x=x_0+z\\)，其中 \\(z\\in\\mathcal N(A)\\)；因为任意两解之差被 A 映到零。列空间描述哪些输出可以实现，所以方程相容当且仅当 \\(b\\in\\mathcal R(A)\\)，与上一章增广秩判据等价。**秩–零度定理**（Rank–nullity theorem）给出 \\(\\dim\\mathcal R(A)=r\\)、\\(\\dim\\mathcal N(A)=n-r\\)。可从阶梯形的 \\(r\\) 个主元变量与 \\(n-r\\) 个自由变量看出。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "四个基本子空间及所属维度",
+              "body": "在标准实内积或复 Hermitian 内积下考察四个基本子空间（Four fundamental subspaces）：定义域中的 \\(\\mathcal N(A)\\) 与 \\(\\mathcal R(A^{\\mathsf H})\\)，陪域中的 \\(\\mathcal R(A)\\) 与 \\(\\mathcal N(A^{\\mathsf H})\\)。它们的维数分别为 \\(n-r\\)、\\(r\\)、\\(r\\)、\\(m-r\\)。实矩阵的 \\(\\mathcal R(A^{\\mathsf T})\\) 就是通常所说的行空间（将行视作列）。复矩阵若沿用内积几何，应使用共轭行空间 \\(\\mathcal R(A^{\\mathsf H})\\)；不要用未经共轭的普通转置代替。图中按输入与输出两个母空间区分。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "正交补关系与原像结构",
+              "body": "记 \\(U^\\perp\\) 为与子空间 U 中每个向量都正交的集合。若 \\(x\\in\\mathcal N(A)\\)，则对任意 y 有 \\((A^{\\mathsf H}y)^{\\mathsf H}x=y^{\\mathsf H}Ax=0\\)，故零空间与共轭行空间正交；再结合维数相加为 n，二者互为正交补。同理，\\[\\mathcal N(A)=\\mathcal R(A^{\\mathsf H})^\\perp\\]\\[\\mathcal N(A^{\\mathsf H})=\\mathcal R(A)^\\perp.\\] 于是线性映射只把定义域中的有效方向保留到列空间，零空间方向全被消掉；陪域中属于左零空间的非零向量不能由 A 产生。正交投影及最小二乘进一步利用这种分解。"
+            }
+          ],
+          "example": "设 \\(A=\\begin{bmatrix}1&0&1&2\\\\0&1&1&-1\\\\1&1&2&1\\end{bmatrix}\\)。求秩、零空间与列空间的一组基，以及四个基本子空间的维数。",
+          "examples": [
+            {
+              "prompt": "设 \\(A=\\begin{bmatrix}1&0&1&2\\\\0&1&1&-1\\\\1&1&2&1\\end{bmatrix}\\)。求秩、零空间与列空间的一组基，以及四个基本子空间的维数。",
+              "solution": "第三行等于前两行之和，而前两行无关，故 \\(r=2\\)。列空间取原第一、二列 \\((1,0,1)^{\\mathsf T},(0,1,1)^{\\mathsf T}\\) 作为基。令 \\(x_3=s,x_4=t\\)，则前两式给 \\(x_1=-s-2t,x_2=-s+t\\)，所以零空间基为 \\((-1,-1,1,0)^{\\mathsf T},(-2,1,0,1)^{\\mathsf T}\\)。定义域为 4 维，零空间维数 2、共轭行空间维数 2；陪域为 3 维，列空间维数 2、左零空间维数 1。"
+            },
+            {
+              "prompt": "对复矩阵 \\(A=\\begin{bmatrix}1&\\mathrm j\\end{bmatrix}\\)，求零空间和共轭行空间，并验证二者正交。",
+              "solution": "由 \\(x_1+\\mathrm jx_2=0\\)，零空间由 \\(v=(-\\mathrm j,1)^{\\mathsf T}\\) 张成。共轭行空间由 \\(u=(1,-\\mathrm j)^{\\mathsf T}\\) 张成。用标准复内积计算 \\(u^{\\mathsf H}v=-\\mathrm j+\\mathrm j=0\\)。若错误地把未经共轭的行向量转成列，便不会得到这个正交关系。"
+            }
+          ],
+          "mistake": "零空间是输入集合，列空间是输出集合；两者即使维数碰巧相等，也不代表位于同一母空间。注意复情况下的共轭转置。",
+          "diagram": "spaces-four-subspaces"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -4113,6 +4272,18 @@ window.ATLAS_FOCUS = {
     "matrix-det-area": {
       "caption": "同一坐标比例下，单位正方形经 A 映射成为平行四边形。蓝色与橙色边分别是矩阵的第一、第二列；两边合成的顶点为 (3,3)。图示面积比为 3，交换两列只反转方向。",
       "body": "<g stroke=\"#718aa5\" stroke-width=\"1.2\" fill=\"none\"><path d=\"M15 143H126M31 156V35\"/><path d=\"M159 143H318M175 156V18\"/></g><rect x=\"31\" y=\"108\" width=\"35\" height=\"35\" fill=\"#dbeaf3\" stroke=\"#7899b8\" stroke-width=\"1.3\"/><path d=\"M31 143H66M31 143V108\" stroke=\"#3a80b0\" stroke-width=\"2.6\"/><path d=\"M31 143V108\" stroke=\"#dd9851\" stroke-width=\"2.6\"/><path d=\"M175 143L245 108L280 38L210 73Z\" fill=\"#dbeaf3\" stroke=\"#7899b8\" stroke-width=\"1.3\"/><path d=\"M175 143L245 108\" stroke=\"#3a80b0\" stroke-width=\"2.6\"/><path d=\"M175 143L210 73\" stroke=\"#dd9851\" stroke-width=\"2.6\"/><path d=\"M234 107L245 108L239 117\" stroke=\"#3a80b0\" stroke-width=\"2\" fill=\"none\"/><path d=\"M199 79L210 73L211 85\" stroke=\"#dd9851\" stroke-width=\"2\" fill=\"none\"/><text x=\"64\" y=\"101\" text-anchor=\"middle\" style=\"font-size:18px\">1</text><text x=\"33\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"95\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">S=1</text><text x=\"174\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"251\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px\">a₁</text><text x=\"197\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px\">a₂</text><text x=\"277\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px\">(3,3)</text><text x=\"282\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">S=3</text>"
+    },
+    "spaces-subspace-lines": {
+      "caption": "蓝色 y=x 经过原点，是二维实空间的线性子空间；橙色 y=x+1 方向相同，却不包含原点，因此不是线性子空间。示意图使用同一坐标比例。",
+      "body": "<path d=\"M25 118H308M115 158V10\" fill=\"none\" stroke=\"#718aa5\" stroke-width=\"1.5\"/><path d=\"M75 158L223 10\" fill=\"none\" stroke=\"#3b81b0\" stroke-width=\"2.8\"/><path d=\"M40 158L188 10\" fill=\"none\" stroke=\"#d58a45\" stroke-width=\"2.8\"/><circle cx=\"115\" cy=\"118\" r=\"4\" fill=\"#3b81b0\"/><circle cx=\"115\" cy=\"83\" r=\"4\" fill=\"#d58a45\"/><text x=\"98\" y=\"136\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"307\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px\">x</text><text x=\"100\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px\">y</text><text x=\"234\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px\">y=x</text><text x=\"84\" y=\"58\" text-anchor=\"middle\" style=\"font-size:18px\">y=x+1</text>"
+    },
+    "spaces-coordinate-flow": {
+      "caption": "同一向量 x 的旧基坐标乘 B 得标准坐标，标准坐标再乘 C⁻¹ 得新基坐标。合成换基矩阵为 C⁻¹B，执行顺序从右至左。反向变换为 B⁻¹C。",
+      "body": "<g fill=\"#e1edf7\" stroke=\"#7195b4\"><rect x=\"7\" y=\"62\" width=\"93\" height=\"48\" rx=\"6\"/><rect x=\"119\" y=\"62\" width=\"91\" height=\"48\" rx=\"6\"/><rect x=\"229\" y=\"62\" width=\"94\" height=\"48\" rx=\"6\"/></g><g stroke=\"#547ba2\" stroke-width=\"1.8\" fill=\"none\"><path d=\"M100 86H119M109 80L119 86L109 92M210 86H229M219 80L229 86L219 92\"/><path d=\"M54 112V141H276V112M269 121L276 112L283 121\"/></g><text x=\"53\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px\">[x]B</text><text x=\"164\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px\">x</text><text x=\"276\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px\">[x]C</text><text x=\"110\" y=\"52\" text-anchor=\"middle\" style=\"font-size:18px\">B</text><text x=\"220\" y=\"52\" text-anchor=\"middle\" style=\"font-size:18px\">C⁻¹</text><text x=\"165\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px\">C⁻¹B</text>"
+    },
+    "spaces-four-subspaces": {
+      "caption": "A 将 n 维输入空间映到 m 维输出空间。定义域由零空间（n−r 维）与共轭行空间（r 维）正交分解；陪域由列空间（r 维）与左零空间（m−r 维）正交分解。图中有效方向映至列空间，零空间方向映到零向量。框大小不代表维数比例。",
+      "body": "<g fill=\"#f3f6fa\" stroke=\"#7195b4\"><rect x=\"5\" y=\"28\" width=\"143\" height=\"143\" rx=\"8\"/><rect x=\"182\" y=\"28\" width=\"143\" height=\"143\" rx=\"8\"/></g><g fill=\"#d9eae8\" stroke=\"#729b91\"><rect x=\"12\" y=\"38\" width=\"129\" height=\"58\" rx=\"6\"/><rect x=\"189\" y=\"38\" width=\"129\" height=\"58\" rx=\"6\"/></g><g fill=\"#e1eaf4\" stroke=\"#90a5bb\"><rect x=\"12\" y=\"103\" width=\"129\" height=\"58\" rx=\"6\"/><rect x=\"189\" y=\"103\" width=\"129\" height=\"58\" rx=\"6\"/></g><path d=\"M141 67H189M178 61L189 67L178 73\" fill=\"none\" stroke=\"#547ba2\" stroke-width=\"2\"/><text x=\"76\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">输入 Fⁿ</text><text x=\"254\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px\">输出 Fᵐ</text><text x=\"76\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px\">共轭行空间</text><text x=\"76\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">r</text><text x=\"254\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px\">列空间</text><text x=\"254\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px\">r</text><text x=\"76\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px\">零空间</text><text x=\"76\" y=\"151\" text-anchor=\"middle\" style=\"font-size:18px\">n−r</text><text x=\"254\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px\">左零空间</text><text x=\"254\" y=\"151\" text-anchor=\"middle\" style=\"font-size:18px\">m−r</text><text x=\"165\" y=\"57\" text-anchor=\"middle\" style=\"font-size:18px\">A</text>"
     }
   }
 };
