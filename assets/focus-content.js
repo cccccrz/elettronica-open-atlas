@@ -8857,6 +8857,198 @@ window.ATLAS_FOCUS = {
           "output": "validation threshold=0.5, F1=1.000\ntest TP=2, FP=1, FN=0, TN=2\ntest F1=0.800"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-subspace",
+      "chapterTitle": "子空间与在线降维",
+      "intro": "采集器要边读边压缩，历史记录无法反复扫描。先分清接收端要的是有序坐标、一个投影平面，还是几乎不变的约束，再决定保存整张协方差、只跟踪方向，或让旧记录逐渐退出估计。",
+      "lessons": [
+        {
+          "id": "feature-engineering-subspace-minor",
+          "title": "主轴、主子空间与次子空间",
+          "english": "Principal axes, principal and minor subspaces",
+          "number": "03.01",
+          "definition": "三路采集值中，有两种强烈的波动，还有一条近似成立的线性约束。若只传两个数，关心的是承载波动的平面。若要找约束的系数，关心的却是平面的法线。两项任务用的是同一个协方差矩阵的两端。",
+          "formula": "沿用上一章的列向量记号。令 \\(\\mu\\) 为样本均值，\\(z=x-\\mu\\) 为 \\(p\\) 维中心化读数，\\(S\\) 为样本协方差，\\(v_j\\) 为正交单位特征向量，按 \\(\\lambda_1\\ge\\cdots\\ge\\lambda_p\\) 排列。**次成分**（minor component）指沿小特征值方向的得分，最小方差得分为 \\(v_p^\\top z\\)。取 \\(1\\le r<p\\)，最小的 \\(r\\) 个特征值所对应的方向张成**次子空间**（minor subspace）。若最小值为零，训练集中每条记录都满足 \\(v_p^\\top(x-\\mu)=0\\)。",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "一组主轴和一个平面各能回答什么",
+              "body": "这里按输出区分任务。**主成分分析**（principal component analysis，PCA）要求按方差排序的正交特征轴及其得分。沿用 Gang、Xiang 与 Bajwa 对任务的区分，**主子空间分析**（principal subspace analysis，PSA）只要求找出前 \\(k\\) 个方向张成的空间，任一组正交单位基都可交付。两种任务都看大特征值端。文献也常把只求主空间的算法统称为降维用的 PCA，读题时先看是否要求逐轴去相关。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "从得分回到投影算子",
+              "body": "设 \\(1\\le k<p\\)，用 \\(p\\times k\\) 矩阵 \\(W\\) 表示所选基，\\(W^\\top W=I_k\\)。垂足 \\(Wa\\) 应满足 \\(W^\\top(z-Wa)=0\\)，解得 \\(a=W^\\top z\\)。于是投影算子为 \\(P=WW^\\top\\)。任取正交矩阵 \\(R\\) 旋转这组基，得分变为 \\(R^\\top a\\)，而\\[(WR)(WR)^\\top=W R R^\\top W^\\top\\]\\[=WW^\\top=P.\\]在同一主空间内要恢复有序主轴，只需再对小矩阵 \\(W^\\top SW\\) 作对称特征分解。将其按降序排列的单位正交特征向量组成 \\(R\\)，新基 \\(WR\\) 就对角化了得分协方差。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "在谱的另一端找约束",
+              "body": "记 \\(B\\) 为 \\(r\\) 根正交单位列组成的矩阵。每个特征方向在其中的投影长度平方 \\(b_j=\\|B^\\top v_j\\|^2\\) 介于零和一之间，且 \\(\\sum_j b_j=r\\)。展开得到\\[\\operatorname{tr}(B^\\top SB)=\\sum_j\\lambda_j b_j.\\]把权重尽量分配给最小的特征值就得到最小和，取末尾 \\(r\\) 根轴可实现它。仅在取互补维数 \\(r=p-k\\) 且使用同一组完整正交特征基的互补两段时，才可直接写 \\(BB^\\top=I-P\\)。若只取一条最弱方向，通常看不到全部舍弃分量。还可取 \\(L\\ge\\lambda_1\\)，用 \\(LI-S\\) 的最大特征方向找原矩阵最弱方向，因为各特征值变为 \\(L-\\lambda_j\\)。若谱全相等，无法分出强弱。"
+            },
+            {
+              "number": "03.01.04",
+              "title": "切分点有重根时怎样比较两个解",
+              "body": "若 \\(\\lambda_k>\\lambda_{k+1}\\)，最优主投影唯一，内部重根仍允许换轴。若等号成立，跨越切分点的重根允许选出多个不同的最优投影。此时先比保留的总方差，再看是否满足题目指定的约束。若样本数 \\(n\\le p\\)，中心化矩阵的秩至多为 \\(n-1\\)，零方差可能仅由样本不足造成。可用留出的读数检验约束是否仍成立。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "三路无量纲数据的 \\(S=\\operatorname{diag}(9,4,1)\\)。保留前两维，改用图中右侧的基。求得分协方差和 \\(z=(2,1,3)^\\top\\) 的主投影、最弱得分。",
+              "solution": "令 \\(e_j\\) 为第 \\(j\\) 根坐标轴。取 \\((e_1+e_2)/\\sqrt2\\) 和 \\((-e_1+e_2)/\\sqrt2\\)。对角元均为 \\((9+4)/2\\)，交叉项为 \\((-9+4)/2\\)，所以\\[W^\\top SW=\\frac12\\begin{pmatrix}13&-5\\\\-5&13\\end{pmatrix}.\\]总方差仍为 \\(13\\)。右图给出了正确的主空间，两列得分却相关。主投影为 \\((2,1,0)^\\top\\)，取法线 \\(e_3\\) 得最弱得分 \\(3\\)，法线反向则得 \\(-3\\)。"
+            },
+            {
+              "prompt": "谱改为 \\(9,1,1\\)，仍为对角阵。各自独立求最优二维主空间和一维次空间，它们一定正交吗？",
+              "solution": "选前两根坐标轴可保留 \\(10\\) 的方差，单独选择第二轴又能取得最小方差 \\(1\\)。这两个解共享第二轴。若需要正交补，在选定前两轴后必须取第三轴。"
+            }
+          ],
+          "example": "三路无量纲数据的 \\(S=\\operatorname{diag}(9,4,1)\\)。保留前两维，改用图中右侧的基。求得分协方差和 \\(z=(2,1,3)^\\top\\) 的主投影、最弱得分。",
+          "mistake": "“次”指方差小。物理单位、测量噪声和特征尺度都会影响排序。一个幅度小却可重复的通道差可能正是需要保存的量。",
+          "diagram": "feature-engineering-subspace-minor-fig"
+        },
+        {
+          "id": "feature-engineering-subspace-updates",
+          "title": "逐条更新均值与协方差",
+          "english": "Incremental mean and covariance",
+          "number": "03.02",
+          "definition": "一条新记录会移动均值，旧记录的离差也都随之改变。**离差乘积和矩阵**（scatter matrix）保存了更新所需的二阶信息。只保留样本数、均值和这张矩阵，就能在一次扫描中得到等权数据的均值与协方差。实数运算下结果与保留全部记录再计算一致。",
+          "formula": "前 \\(n\\) 条的均值为 \\(\\mu_n\\)。记 \\(d_i=x_i-\\mu_n\\)，定义\\[M_n=\\sum_{i=1}^{n}d_i d_i^\\top.\\]新读数为 \\(x\\)，写 \\(N=n+1\\)，\\(\\delta=x-\\mu_n\\)。把总和 \\(n\\mu_n+x\\) 除以 \\(N\\)，得到\\[\\mu_N=\\mu_n+\\delta/N.\\]首条单独初始化为 \\(\\mu_1=x_1\\)、\\(M_1=0\\)。",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "移动中心时少算了哪一项",
+              "body": "旧记录的新离差为 \\(d_i-\\delta/N\\)。因 \\(\\sum_i d_i=0\\)，展开外积后交叉项抵消，旧记录额外贡献 \\(n\\delta\\delta^\\top/N^2\\)。新记录的离差是 \\(x-\\mu_N=n\\delta/N\\)，贡献系数为 \\(n^2/N^2\\)。相加得**韦尔福德更新**（Welford update）的向量形式\\[\\begin{aligned}M_N&=M_n+\\frac nN\\delta\\delta^\\top\\\\&=M_n+\\delta(x-\\mu_N)^\\top.\\end{aligned}\\]第一式只用旧均值求出的差，便于保持对称。第二式的一边必须用新均值。若两边都用新差，就漏掉了旧点移动的代价。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "什么时候除以样本数减一",
+              "body": "把眼前的 \\(n\\) 条视为完整有限总体，等概率抽一条的协方差为 \\(M_n/n\\)。假定各条独立同分布，未知总体均值用样本均值估计，总体协方差为 \\(\\Sigma\\)。以真均值为中心的散布期望为 \\(n\\Sigma\\)，减去估计中心带来的项 \\(n\\operatorname{Cov}(\\mu_n)=\\Sigma\\)，便有\\[\\mathbb E M_n=(n-1)\\Sigma.\\]故 \\(n\\ge2\\) 时用 \\(S_n=M_n/(n-1)\\) 作无偏估计。若真均值已知并直接围绕它求和，无需这一次自由度修正。空流没有均值，单条的经验总体协方差为零，样本协方差未定义。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "大偏置和微小波动",
+              "body": "若先累积 \\(xx^\\top\\) 再减 \\(n\\mu_n\\mu_n^\\top\\)，两个大数相减可能使小波动消失。例如两条标量 \\(10^9-1,10^9+1\\) 的平方和为 \\(2\\cdot10^{18}+2\\)，常见双精度在该量级分不出最后的 \\(2\\)。递推从差 \\(2\\) 得到散布 \\(2\\)。仍需检查溢出和舍入。若输入量化时已经丢失了差值，事后提高精度也无法复原。可先减固定参考值、使用双精度，并比较分块与逐条结果。"
+            },
+            {
+              "number": "03.02.04",
+              "title": "多台采集器怎样合并",
+              "body": "两个互不重复的非空块各传计数 \\(a,b\\)、均值和散布。令 \\(h=\\mu_B-\\mu_A\\)，\\(N=a+b\\)。共同中心为 \\(\\mu_A+(b/N)h\\)。两块内离差各自和为零，平移贡献的系数相加为 \\(a(b/N)^2+b(a/N)^2=ab/N\\)。所以\\[M=M_A+M_B+\\frac{ab}{N}hh^\\top.\\]空块直接略过。先合并散布再选分母，可用树形归并减少串行累加。稠密数据每条更新和存储仍需 \\(O(p^2)\\)，节省的是随样本数增长的存储。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两条无量纲记录 \\((1,2),(3,2)\\) 后又来一条 \\((5,5)\\)。算出新样本协方差，再与经验总体协方差比较。",
+              "solution": "原均值为 \\((2,2)^\\top\\)，原散布为 \\(\\operatorname{diag}(2,0)\\)。旧差 \\((3,3)^\\top\\) 使均值移动 \\((1,1)^\\top\\)。外积乘 \\(2/3\\) 后四项均为 \\(6\\)。故\\[\\mu_3=(3,3)^\\top,\\quad M_3=\\begin{pmatrix}8&6\\\\6&6\\end{pmatrix}.\\]样本协方差为 \\(M_3/2\\)，经验总体协方差为 \\(M_3/3\\)。若直接减去新均值，三行离差为 \\((-2,-1),(0,-1),(2,2)\\)，外积相加得到同一矩阵。"
+            },
+            {
+              "prompt": "甲块只含两个 \\(1\\)，乙块只含三个 \\(6\\)。各块方差都为零，合起来的样本方差是多少？",
+              "solution": "共同均值为 \\(4\\)，块间项为 \\(2\\cdot3\\cdot5^2/5=30\\)。除以 \\(4\\) 得 \\(7.5\\)。直接验算得 \\(2(1-4)^2+3(6-4)^2=30\\)。只平均块内方差会丢掉全部波动。"
+            }
+          ],
+          "example": "两条无量纲记录 \\((1,2),(3,2)\\) 后又来一条 \\((5,5)\\)。算出新样本协方差，再与经验总体协方差比较。",
+          "mistake": "更新前先保存旧差。把分母已经不同的协方差矩阵直接相加，即使块中心恰好相同，也通常得不到正确结果。"
+        },
+        {
+          "id": "feature-engineering-subspace-online-pca",
+          "title": "流式主成分迭代与收敛条件",
+          "english": "Streaming principal components and convergence",
+          "number": "03.03",
+          "definition": "当特征数很大，连完整协方差也存不下时，可以只更新一个单位方向。**奥亚迭代**（Oja’s algorithm）用当前样本的外积作用于旧方向，再恢复单位长度。下面先假设已知固定总体均值，\\(z_t\\) 为减去它的第 \\(t\\) 条列向量，\\(\\Sigma=\\mathbb E[z_tz_t^\\top]\\)。",
+          "formula": "设上一步单位向量为 \\(w\\)，取正步长 \\(\\eta_t\\)，计算\\[y_t=w^\\top z_t,\\quad v=w+\\eta_t y_t z_t,\\]\\[w_t=v/\\|v\\|_2.\\]因为 \\(w^\\top v=1+\\eta_t y_t^2\\ge1\\)，精确运算下分母不会为零。只做一次点积和向量加法，每条耗时和状态大小都是 \\(O(p)\\)。",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "为什么要乘得分再归一化",
+              "body": "最大化 \\(w^\\top\\Sigma w/2\\) 的无约束梯度是 \\(\\Sigma w\\)。若新样本独立于过去且分布固定，给定过去，\\(y_t z_t\\) 的条件期望就是它。把归一化因子对步长在零处展开，固定本条观测时有\\[w_t-w=\\eta_t y_t(z_t-y_t w)\\]\\[{}+O(\\eta_t^2).\\]一阶项与 \\(w\\) 垂直，沿球面转向。直接只用这一项更新会产生二阶长度误差。归一化是非线性操作，更新后向量的期望不能直接用平均矩阵那一步替代。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "先看固定矩阵，再看随机样本",
+              "body": "先把每步的外积换为固定的 \\(\\Sigma\\)。以 \\(\\rho_j\\) 表示其降序特征值，\\(c_j\\) 为当前向量在相应特征轴上的坐标。固定 \\(\\eta>0\\) 时，若 \\(c_1\\ne0\\)，每次归一化后相对坐标满足\\[\\frac{c_j^+}{c_1^+}=\\frac{1+\\eta\\rho_j}{1+\\eta\\rho_1}\\frac{c_j}{c_1}.\\]有正的**谱间隙**（eigengap）\\(\\rho_1-\\rho_2\\) 时，所有非首项相对衰减，间隙小则最慢的一项衰减慢。若首项起初为零，固定矩阵无法创造它。对随机样本，各步通常不共用特征轴，这个比值不再逐步缩小。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "哪些假设能支持收敛结论",
+              "body": "一种有理论保证的情形是独立同分布的有界中心化输入、固定正首间隙、与数据独立的球面均匀随机初值，并按谱间隙与噪声界选择步长。Jain 等的定理 4 在其样本量和参数条件下给出成功概率大于 \\(3/4\\) 的方向误差界，夹角正弦平方的上界随样本量增大趋零。常见递减步长 \\(\\eta_t=c/(t+t_0)\\) 取正参数，满足\\[\\sum_t\\eta_t=\\infty,\\qquad\\sum_t\\eta_t^2<\\infty.\\]前者保留持续修正能力，后者限制累积噪声。这两条本身不能推出上述界。输入放大十倍，更新中的二次项放大百倍，步长也要随尺度调整。常步长在有噪声时通常持续波动。"
+            },
+            {
+              "number": "03.03.04",
+              "title": "均值未知或同时跟踪多维",
+              "body": "用上一节的旧差构造\\[u_t=\\sqrt{\\frac{t-1}{t}}(x_t-\\mu_{t-1}),\\quad t\\ge2.\\]首条只定中心，此后用 \\(u_t\\) 替代 \\(z_t\\)。外积之和恰为 \\(M_t\\)，但乘法迭代依赖次序。若真均值为 \\(m\\)，给定过去，旧差外积的期望为 \\(\\Sigma+(m-\\mu_{t-1})(m-\\mu_{t-1})^\\top\\)，乘上比例后通常仍偏离 \\(\\Sigma\\)。已知均值情形的独立假设不能照搬。要跟踪 \\(k\\) 维，可令 \\(a=W^\\top u_t\\)，对 \\(W+\\eta_t u_t a^\\top\\) 作 **正交三角分解**（QR factorization），保留正交列。存储约 \\(O(pk)\\)，每步完整正交化约 \\(O(pk^2)\\)。若第 \\(k\\) 和第 \\(k+1\\) 个总体特征值相等，目标空间不唯一。检验时比较投影，若还要求逐轴排序，需在子空间内另估协方差并对角化。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取 \\(w=(1,0)^\\top\\)，\\(z_t=(2,1)^\\top\\)，\\(\\eta_t=1/4\\)。求更新方向。若目标轴为第一坐标轴，这一步是否更好？",
+              "solution": "得分为 \\(2\\)，未归一化向量为 \\((2,1/2)^\\top\\)，新单位方向为 \\((4,1)^\\top/\\sqrt{17}\\)。与目标轴的夹角正弦从零增加到 \\(1/\\sqrt{17}\\)。即使总体主轴已找准，一条斜向的样本也能使迭代偏离。"
+            },
+            {
+              "prompt": "每次从 \\((\\pm2,0)\\) 和 \\((0,\\pm1)\\) 这四种读数中独立等概率抽取一条。从第二轴开始能学到第一轴吗？若改用固定总体矩阵，从两坐标相等的方向开始，步长为一，三步后坐标比是多少？",
+              "solution": "均值为零，协方差为 \\(\\operatorname{diag}(2,1/2)\\)。第一轴上的样本给零得分，其余只沿第二轴放大，归一化后永远停在第二轴，正间隙也无济于事。改用固定总体矩阵后，第二与第一坐标比每步乘 \\(1.5/3=1/2\\)，三步后为 \\(1/8\\)。"
+            }
+          ],
+          "example": "取 \\(w=(1,0)^\\top\\)，\\(z_t=(2,1)^\\top\\)，\\(\\eta_t=1/4\\)。求更新方向。若目标轴为第一坐标轴，这一步是否更好？",
+          "mistake": "两次方向很接近可能只因步长太小。验证时用同一批参考数据、同一中心和同一尺度比较投影或重构损失。首两根相等时，逐根比夹角可能把等价解误判为失败。"
+        },
+        {
+          "id": "feature-engineering-subspace-forgetting",
+          "title": "遗忘因子与非平稳输入",
+          "english": "Forgetting and nonstationary inputs",
+          "number": "03.04",
+          "definition": "机器换挡以后，两路读数的共同波动可能逐渐变成差分波动。对均值或协方差随时间改变的**非平稳输入**（nonstationary input），全历史最优的方向可能已经过时。**遗忘因子**（forgetting factor）\\(\\beta\\) 表示每来一条记录，已有权重还保留多少。",
+          "formula": "令 \\(0<\\beta<1\\)，等间隔到样，新记录权重为一，年龄 \\(j\\) 以采样间隔计，未归一化权重为 \\(\\beta^j\\)。从空历史开始，以 \\(A_t\\) 记权重和，\\(B_t\\) 记权重平方和，初值均为零。\\[A_t=\\beta A_{t-1}+1,\\]\\[B_t=\\beta^2 B_{t-1}+1.\\]归一化后新记录的权重为 \\(1/A_t\\)，长时间后趋于 \\(1-\\beta\\)。",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "均值和散布必须一起遗忘",
+              "body": "记加权中心为 \\(m_t\\)，围绕它的加权离差外积和为 \\(H_t\\)。首条取 \\(m_1=x_1,H_1=0\\)。将旧块权重和与散布都乘 \\(\\beta\\)，旧中心不变。再按分块公式合入权重一的新点。令 \\(d=x_t-m_{t-1}\\)，得到\\[m_t=m_{t-1}+d/A_t,\\]\\[H_t=\\beta H_{t-1}+\\frac{\\beta A_{t-1}}{A_t}dd^\\top.\\]当前加权经验分布的协方差为 \\(H_t/A_t\\)。若只忘散布却用全历史均值，中心滞后造成的偏移会混入波动。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "怎样把采样频率换成记忆长度",
+              "body": "年龄为 \\(\\tau\\) 时相对权重降至 \\(e^{-1}\\)，定义**时间常数**（time constant）。降至一半所需的年龄为**半衰期**（half-life）。由指数方程直接得到\\[\\tau=-1/\\ln\\beta,\\qquad h=\\tau\\ln2.\\]两者乘采样间隔才是物理时间。\\(A_\\infty=1/(1-\\beta)\\) 是极限权重和，仅在 \\(\\beta\\) 接近一时近似 \\(\\tau\\)。若采样间隔不等，可按相邻时差 \\(\\Delta t\\) 与物理时间常数 \\(T\\) 用 \\(e^{-\\Delta t/T}\\) 替换每步的保留率。每条仍加一份权重，密集采样时段会贡献更多观测。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "多少条等权观测能给出相同的均值方差",
+              "body": "对独立同分布、方差为 \\(\\sigma^2>0\\) 的标量和确定性权重，归一化权重平方和为 \\(B_t/A_t^2\\)。加权均值方差为 \\(\\sigma^2 B_t/A_t^2\\)。和等权平均对比，得到**有效样本量**（effective sample size）\\[n_{\\rm eff}=A_t^2/B_t.\\]两组等比级数分别趋于 \\(1/(1-\\beta)\\) 与 \\(1/(1-\\beta^2)\\)，故\\[n_{\\rm eff}\\longrightarrow\\frac{1+\\beta}{1-\\beta}.\\]对独立同分布且协方差为 \\(\\Sigma\\) 的向量，减去加权中心产生的期望散布损失为 \\((B_t/A_t)\\Sigma\\)，故无偏分母为 \\(A_t-B_t/A_t\\)，须为正。时间相关会引入交叉协方差，漂移还会引入偏差。此时这个数只描述权重集中程度，不能当作独立信息量或方向精度保证。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "方向适应何时会落后",
+              "body": "考虑已知零均值的理想模型。切换前已进入权重稳态，协方差从 \\(\\operatorname{diag}(9,1)\\) 突变为 \\(\\operatorname{diag}(1,9)\\)。过了 \\(j\\) 步，旧段的总权重占 \\(\\beta^j\\)，故加权二阶矩的期望为\\[\\operatorname{diag}(1+8\\beta^j,9-8\\beta^j).\\]当旧段恰占一半时两根相等，之后第二轴占优。实际样本的切换时刻会受噪声影响。若能保存完整矩阵，可定期从加权协方差重新取主空间。若只维护方向，常步长迭代可保持响应，但归一化的随机乘积一般不等于加权矩阵的特征分解，不能把步长直接当成 \\(1-\\beta\\)。在切换处两根特征值可能相遇，主轴会变得难以判定。按时间顺序先用旧模型预测或重构新点，再更新。对比不同记忆长度在切换前的抖动与切换后的恢复时间。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "每秒采样十次，希望两秒前的记录只占最新记录一半的权重。求保留率、时间常数和长期有效样本量。",
+              "solution": "两秒有 \\(20\\) 个间隔。解 \\(\\beta^{20}=1/2\\)，得 \\(\\beta=2^{-1/20}\\approx0.96594\\)。时间常数为 \\(20/\\ln2\\approx28.85\\) 个间隔，即约 \\(2.89\\) 秒。独立同方差模型下，长期有效样本量约为 \\(57.71\\)，而极限权重和约为 \\(29.36\\)。"
+            },
+            {
+              "prompt": "取 \\(\\beta=1/2\\)，按时间先后读到 \\(0,2,4\\)。求加权均值、经验方差和无偏分母。若只保留最新一条会怎样？",
+              "solution": "三项权重为 \\(1/4,1/2,1\\)，故 \\(A=7/4,B=21/16\\)，均值为 \\(20/7\\)。加权平方和为 \\(18\\)，扣掉 \\(A(20/7)^2\\) 得散布 \\(26/7\\)，经验方差为 \\(104/49\\)。无偏分母为 \\(7/4-3/4=1\\)，有效样本量为 \\(7/3\\)。取边界 \\(\\beta=0\\) 时只剩当前点，散布为零，无偏分母也为零。"
+            }
+          ],
+          "example": "每秒采样十次，希望两秒前的记录只占最新记录一半的权重。求保留率、时间常数和长期有效样本量。",
+          "mistake": "保留率为一时应直接使用等权公式，此时 \\(A_t=B_t=t\\)。保留率接近一时优先用递推计算有限期权重和。若软件参数指新数据占比，先核对初始化与权重定义，避免把记忆长短选反。",
+          "diagram": "feature-engineering-subspace-forgetting-fig"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "用一次扫描估计方向，再用批量数据验算",
+          "language": "Python",
+          "intro": "在 Python 3.12.14、NumPy 2.3.5 下实测。以 UTF-8 保存为 stream.py，运行 python stream.py。模拟 4096 条双通道记录，不涉及实测设备。前半段逐条处理，后半段保留全表只为验算。",
+          "code": "import numpy as np\n\n\ndef stream(rows, initial):\n    # 输入是逐行到达的有限实向量。首条只定中心。\n    w = np.asarray(initial, dtype=float)\n    size = np.linalg.norm(w)\n    if w.ndim != 1 or not 0 < size < np.inf:\n        raise ValueError(\"初始方向应为有限非零向量\")\n    w = w / size\n    p = w.size\n    mu = np.zeros(p)\n    m = np.zeros((p, p))\n    n = 0\n    for n, row in enumerate(rows, 1):\n        x = np.asarray(row, dtype=float)\n        if x.shape != (p,) or not np.isfinite(x).all():\n            raise ValueError(\"检查通道数与有限性\")\n        delta = x - mu\n        mu += delta / n\n        if n == 1:\n            continue\n        # 用同一份散布增量核对统计量和方向更新。\n        u = np.sqrt((n - 1) / n) * delta\n        m += np.outer(u, u)  # 仅用作对照\n        eta = 0.3 / (n + 10)\n        v = w + eta * u * (u @ w)\n        length = np.linalg.norm(v)\n        if not 0 < length < np.inf or not np.isfinite(m).all():\n            raise ArithmeticError(\"请先调整输入尺度\")\n        w = v / length\n    if n < 2:\n        raise ValueError(\"样本协方差至少需要两条记录\")\n    return mu, m / (n - 1), w\n\n\n# 合成无量纲数据。沿两条对角线的总体方差分别为 9 和 1。\nrng = np.random.default_rng(42)\na, b = 2 * rng.integers(2, size=(2, 4096)) - 1\nx = np.column_stack((3*a+b, 3*a-b)) / np.sqrt(2)\nx += [30., -12.]\nmu, s, w = stream(iter(x), [1., 0.])\n\n# 以下才回看全表，用批量中心和样本协方差作基准。\nz = x - x.mean(axis=0)\nref = z.T @ z / (len(x) - 1)\nnp.testing.assert_allclose(mu, x.mean(axis=0), atol=1e-11, rtol=0)\nnp.testing.assert_allclose(s, ref, atol=1e-11, rtol=0)\nlam, axes = np.linalg.eigh(ref)\nq = axes[:, -1]\ngap = np.linalg.norm(np.outer(w, w) - np.outer(q, q), ord=2)\nres = z - np.outer(z @ w, w)\nloss = np.sum(res**2) / len(x)\nbest = (len(x) - 1) * lam[0] / len(x)\nprint(\"covariance OK\")\nprint(f\"projector {gap:.6f}\")\nprint(f\"loss {loss:.6f}  best {best:.6f}\")",
+          "explanation": [
+            "stream 用旧中心差更新均值、散布与单位方向。用于核对的完整矩阵随特征数平方增长，单独跟踪方向时可省去矩阵及相关检查。此处固定初值和步长只为复现算例。",
+            "两个独立随机符号分别乘三和一，再沿两条对角线合成，并叠加固定偏置。批量对照先去中心，按样本分母计算，逐元素绝对误差不得超过 1e-11。",
+            "projector 是两个一维正交投影之差的谱范数，等于两轴夹角正弦的绝对值，反号不影响结果。loss 用最终在线轴回看整批中心化数据，best 为批量最优的每条平均平方重构误差。后者把较小的样本特征值乘以样本数减一，再除以样本数。两者都没有衡量未来预测误差。"
+          ],
+          "output": "covariance OK\nprojector 0.005739\nloss 0.999340  best 0.999077"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -9499,6 +9691,14 @@ window.ATLAS_FOCUS = {
     "ml-risk-curves": {
       "caption": "概念示意：模型复杂度增大时训练误差可能持续下降，验证误差则可能先降后升；非实测曲线，也非普遍定律。",
       "body": "<path d=\"M48 142L315 142\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M48 142L48 14\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"25\" y=\"27\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">误差</text><text x=\"213\" y=\"169\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">复杂度 →</text><path d=\"M48 30 C118 87 213 122 313 129\" stroke=\"#4ca9b1\" stroke-width=\"3\" fill=\"none\"/><path d=\"M48 20 C112 65 151 88 188 84 S262 57 313 20\" stroke=\"#e2a85c\" stroke-width=\"3\" fill=\"none\"/><text x=\"220\" y=\"51\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">验证</text><text x=\"278\" y=\"115\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">训练</text>"
+    },
+    "feature-engineering-subspace-minor-fig": {
+      "caption": "俯视同一个主平面。椭圆沿两条主轴的半径之比为 3 比 2。左图蓝轴沿椭圆主轴，右图橙轴逆时针转过 45°。两组轴都覆盖整个平面。",
+      "body": "<title>同一方差椭圆上的两组正交单位基</title><g transform=\"translate(82 73)\"><ellipse rx=\"60\" ry=\"40\" fill=\"#e5effc\" stroke=\"#688db3\" stroke-width=\"2\"/><g transform=\"rotate(0)\" stroke=\"#145699\" fill=\"#145699\" stroke-width=\"2.5\"><path d=\"M-54 0H54M0 54V-54\"/><path d=\"M54 0L45 -4V4ZM0 -54L-4 -45H4Z\"/></g><text text-anchor=\"middle\" y=\"82\" style=\"font-size:19px;font-weight:600;fill:#183967\">按方差排序</text></g><g transform=\"translate(248 73)\"><ellipse rx=\"60\" ry=\"40\" fill=\"#e5effc\" stroke=\"#688db3\" stroke-width=\"2\"/><g transform=\"rotate(-45)\" stroke=\"#ad4b12\" fill=\"#ad4b12\" stroke-width=\"2.5\"><path d=\"M-54 0H54M0 54V-54\"/><path d=\"M54 0L45 -4V4ZM0 -54L-4 -45H4Z\"/></g><text text-anchor=\"middle\" y=\"82\" style=\"font-size:19px;font-weight:600;fill:#183967\">平面内换基</text></g>"
+    },
+    "feature-engineering-subspace-forgetting-fig": {
+      "caption": "横轴为过去的采样间隔数，纵轴为相对新点的权重。蓝线每四个间隔减半，橙线每两个间隔减半。圆点是整数年龄的实际权重，连线只引导视线。",
+      "body": "<title>两种半衰期下的历史权重</title><path d=\"M47 18V122H303\" fill=\"none\" stroke=\"#526982\" stroke-width=\"2\"/><path d=\"M47 70H303\" stroke=\"#869cb0\" stroke-dasharray=\"4 4\"/><text x=\"37\" y=\"24\" text-anchor=\"end\" style=\"font-size:18px\">1</text><text x=\"37\" y=\"76\" text-anchor=\"end\" style=\"font-size:18px\">0.5</text><text x=\"37\" y=\"128\" text-anchor=\"end\" style=\"font-size:18px\">0</text><text x=\"47\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">0</text><text x=\"111\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">2</text><text x=\"175\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">4</text><text x=\"239\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">6</text><text x=\"303\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px\">8</text><polyline points=\"47,18.0000 79,34.5468 111,48.4609 143,60.1612 175,70.0000 207,78.2734 239,85.2304 271,91.0806 303,96.0000\" fill=\"none\" stroke=\"#145699\" stroke-width=\"2.5\"/><circle cx=\"47\" cy=\"18.0000\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"79\" cy=\"34.5468\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"111\" cy=\"48.4609\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"143\" cy=\"60.1612\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"175\" cy=\"70.0000\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"207\" cy=\"78.2734\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"239\" cy=\"85.2304\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"271\" cy=\"91.0806\" r=\"3.6\" fill=\"#145699\"/><circle cx=\"303\" cy=\"96.0000\" r=\"3.6\" fill=\"#145699\"/><text x=\"95\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#145699\">半衰期 4 步</text><polyline points=\"47,18.0000 79,48.4609 111,70.0000 143,85.2304 175,96.0000 207,103.6152 239,109.0000 271,112.8076 303,115.5000\" fill=\"none\" stroke=\"#ac4914\" stroke-width=\"2.5\"/><circle cx=\"47\" cy=\"18.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"79\" cy=\"48.4609\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"111\" cy=\"70.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"143\" cy=\"85.2304\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"175\" cy=\"96.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"207\" cy=\"103.6152\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"239\" cy=\"109.0000\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"271\" cy=\"112.8076\" r=\"3.6\" fill=\"#ac4914\"/><circle cx=\"303\" cy=\"115.5000\" r=\"3.6\" fill=\"#ac4914\"/><text x=\"240\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:600;fill:#ac4914\">半衰期 2 步</text>"
     }
   }
 };
