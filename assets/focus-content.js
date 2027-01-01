@@ -373,6 +373,259 @@ window.ATLAS_FOCUS = {
           "diagram": "probability-sample-space-grid"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-sync",
+      "chapterTitle": "并发与同步原语",
+      "intro": "并发控制首先保证共享状态的正确性，然后协调参与者的执行时序，并防止资源依赖让任务永远无法推进。本章将互斥、许可、条件等待、阶段汇合及资源分配判定串联起来。",
+      "lessons": [
+        {
+          "id": "os-concurrency-sync-conditions",
+          "title": "条件变量与 Barrier",
+          "english": "Condition variables and barriers",
+          "number": "04.03",
+          "definition": "共享数据有时需要的不只是互斥，还需要等待某个事实成立，例如队列中有数据。**条件变量**（Condition variable）为线程提供等待和通知机制，必须配合互斥量与受其保护的**谓词**（Predicate）；条件变量本身不记录“已经通知几次”。**屏障**（Barrier）则让参与者在同一阶段结束后汇合，全部到达才允许继续下一阶段。",
+          "formula": "令 \\(q\\) 为队列元素数，\\(K\\ge1\\) 为容量，谓词分别是 \\(q>0\\)（可取）及 \\(q<K\\)（可放）。\\[0\\le q\\le K\\]对固定 \\(N\\) 个参与者的可复用屏障，设本代到达数 \\(a_g\\) 与代号 \\(g\\)：\\[a_g=N\\ \\Longrightarrow\\ g\\leftarrow g+1\\]\\[a_{g+1}\\leftarrow0\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "条件变量与谓词循环",
+              "body": "以有界队列和同一把互斥量为例，消费者持锁检查 \\(q>0\\)，若不满足，在 while 循环中调用 wait：等待操作以同步原语保证的原子方式释放该互斥量并进入等待；返回前重新取得互斥量。返回后再次检查谓词，满足才取元素。生产者持锁修改队列，使谓词可能成立后发出 signal 或 broadcast，再释放锁。POSIX pthread_cond_wait 的互斥量必须由调用线程持有；Python Condition.wait 使用对应关联锁。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "为什么通知不代表可以继续",
+              "body": "队列初始为空，消费者 A 等待。生产者放入一项并通知 A，但在 A 重新获锁之前，消费者 B 已先取走这项数据。此时 A 被唤醒，不代表 \\(q>0\\)，必须再次等待。不相关通知、多个消费者竞争和虚假唤醒（Spurious wakeup）都会使通知与谓词真假不完全一致。若生产者早于消费者运行，消费者稍后读到持久化队列状态便可直接继续，不需要此前那次通知。通知不会像计数信号量那样积累许可，谓词才是事实来源。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "有界队列的双向等待",
+              "body": "为队列分别使用 not_empty 和 not_full 两个条件变量，共用一把保护队列的锁。消费者等待非空，取出后通知可能可写的生产者；生产者等待未满，放入后通知可能可读的消费者。等待谓词的读取、状态更新和检查须在同一保护协议下。若用同一条件变量唤醒不同类型等待者，必须明确通知策略；只通知一次可能唤醒错误类型。broadcast 可让所有等待者复查，但增加竞争。"
+            },
+            {
+              "number": "04.03.04",
+              "title": "可复用屏障的代数与时间线",
+              "body": "假设三线程并行完成一轮计算，A、B、C 在时刻 \\(2,4,6\\) 到达屏障。A 与 B 等待至 6，C 最后到达时触发本轮释放。屏障不是线程终止等待（join）；参加者会继续运行，下一轮还能再汇合。教学实现可在锁内保存代号和到达计数：每个线程保存入口代号，登记到达；最后一个到达者清零计数、推进代号并广播，其他线程在 while 中等待代号改变，避免新一轮到达与上一轮释放混淆。此模型要求固定参与人数、每代每线程恰到一次且无取消或异常；真实 API 的超时、异常与复位策略各自定义。"
+            },
+            {
+              "number": "04.03.05",
+              "title": "参与者不变与缺席处理",
+              "body": "屏障约定每轮有 \\(N\\) 名参与者；即使某线程该轮没分到计算任务，只要仍属于该组，就必须完成本轮屏障操作。若线程提前退出，固定屏障无法自动知道新的参与人数，其余线程可能一直等待。需要显式协议改变组规模，例如所有线程在安全阶段重建屏障，或使用允许到达并注销参与者的 API；不能仅靠其余线程跳过等待。可复用不等于任意时刻安全重置；Python Barrier 的 reset/abort 等具有破坏/异常行为，应按文档协调。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "容量为1的队列初始空。消费者 A 使用 if 检查后 wait；生产者放1项并通知 A；消费者 B 先获得锁并取走该元素。A 重新获得锁后能否直接取元素？如何修正？",
+              "solution": "不能；B 已将队列清空。A 若用 if，返回后不再检查谓词，可能读空。将检查改为 while q==0: wait，并让队列修改与谓词检查均受同一锁保护。生产者通知只表示状态可能发生变化。"
+            },
+            {
+              "prompt": "固定3线程可复用屏障。第1轮 A、B、C 分别在时刻 \\(1,3,5\\) 到达，第2轮分别在 \\(7,8,11\\) 到达；忽略屏障开销，求两轮释放时间和各线程等待时间。若第2轮 C 不参加而屏障大小未改，会怎样？",
+              "solution": "第一轮释放于5，等待时间 \\((4,2,0)\\)。第二轮释放于11，等待时间 \\((4,3,0)\\)。若 C 未参加且没有超时、取消或重建协议，第二轮 A、B 的等待无法完成，不能仅因两人到齐就继续。"
+            }
+          ],
+          "example": "容量为1的队列初始空。消费者 A 使用 if 检查后 wait；生产者放1项并通知 A；消费者 B 先获得锁并取走该元素。A 重新获得锁后能否直接取元素？如何修正？",
+          "mistake": "条件变量不是信号量、收到通知不代表谓词成立；在等待前自行解锁会使检查和等待之间产生丢失通知窗口。屏障不是 join，参与人数固定时每轮都要求所有参与者到达。",
+          "diagram": "os-sync-barrier"
+        },
+        {
+          "id": "os-concurrency-sync-deadlock",
+          "title": "死锁条件、避免与 Banker 算法",
+          "english": "Deadlock and Banker’s algorithm",
+          "number": "04.04",
+          "definition": "**死锁**（Deadlock）是一个参与者集合中的每个成员都在等待只有该集合中的其他等待者才能引发的资源释放或事件，因而无法继续。两个线程分别占有锁 A 与锁 B，又互相等待对方的锁就是典型例子。**银行家算法**（Banker’s algorithm）在资源分配时检查最坏剩余需求下是否仍存在安全完成顺序，而不是等死锁出现才恢复。",
+          "formula": "对 \\(n\\) 个进程、\\(m\\) 类资源，\\(\\mathbf M_i\\) 是声明的最大需求，\\(\\mathbf A_i\\) 是已分配，\\(\\mathbf N_i\\) 为尚可能需要的资源：\\[\\mathbf N_i=\\mathbf M_i-\\mathbf A_i\\]\\[\\mathbf V=\\mathbf T-\\sum_{i=1}^{n}\\mathbf A_i\\]\\(\\mathbf T\\) 是总资源，\\(\\mathbf V\\) 是当前 Available。以下向量不等式均逐分量比较。",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "四个必要条件与解决策略",
+              "body": "经典可复用资源模型的死锁需要同时具备四个条件：互斥（Mutual exclusion）、持有并等待（Hold and wait）、不可抢占（No preemption，指资源不能被强行收回，而非 CPU 抢占）、循环等待（Circular wait）。预防策略破坏其中至少一项，例如规定全局锁顺序；避免策略在分配前检查风险；检测与恢复则允许发生死锁并在检测后采取经设计的释放、回滚或终止策略。超时本身不是死锁的严格证据。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "资源分配图与安全状态",
+              "body": "资源分配图中，进程到资源的边表示请求；资源实例到进程的边表示已分配。若每类资源只有一个实例，在该模型中环意味着死锁；若有多个实例，仅有环不足以断言死锁，因为其他持有者可能归还所需实例。**安全状态**（Safe state）表示存在一个让所有进程依次满足最大剩余需求并完成释放资源的顺序。**非安全状态**（Unsafe state）是不保证最坏需求下可完成，不等于此刻已死锁；进程实际可能不请求全部最大声明。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "安全性检查与 Work 向量",
+              "body": "先令 \\(\\mathbf W=\\mathbf V\\)，各 Finish 标记为 false。反复选择一个尚未假想完成且 \\(\\mathbf N_i\\le\\mathbf W\\) 的进程，将其标为完成。该进程可从 Work 借得剩余资源，完成后归还全部已有及临时取得的资源；两者相抵，净更新为 \\(\\mathbf W\\leftarrow\\mathbf W+\\mathbf A_i\\)。注意等于也能完成。若全部标记完成，找到安全序列；若仍有未完成者却无可选进程，当前状态不安全。Work 只是模拟的可用向量，实际资源未改变。"
+            },
+            {
+              "number": "04.04.04",
+              "title": "逐步验证一个安全序列",
+              "body": "资源共有 \\(\\mathbf T=(3,3)\\)。三个进程已分配为 \\(\\mathbf A_0=(1,0)\\)、\\(\\mathbf A_1=(1,1)\\)、\\(\\mathbf A_2=(0,1)\\)；最大需求分别为 \\((3,1),(1,2),(2,2)\\)。所以 Need 为 \\((2,1),(0,1),(2,1)\\)，Available 为 \\((1,1)\\)。此时只有进程1能满足全部剩余需求。取顺序 1→0→2，Work 从 \\((1,1)\\) 变为 \\((2,2)\\)，再到 \\((3,2)\\)，最后 \\((3,3)\\)。全部归还等于原总资源，验证了一个安全序列。"
+            },
+            {
+              "number": "04.04.05",
+              "title": "请求审批不是只看 Available",
+              "body": "设进程 \\(i\\) 的当前请求为非负整数向量 \\(\\mathbf R_i\\)，先检查 \\(\\mathbf R_i\\le\\mathbf N_i\\)，超出声明最大需求是非法请求；再检查 \\(\\mathbf R_i\\le\\mathbf V\\)，不足则暂缓。都满足时，在副本中假想分配：\\[\\mathbf V\\leftarrow\\mathbf V-\\mathbf R_i\\]\\[\\mathbf A_i\\leftarrow\\mathbf A_i+\\mathbf R_i\\]\\[\\mathbf N_i\\leftarrow\\mathbf N_i-\\mathbf R_i\\]对更新后的副本执行安全性检查，安全才可正式批准，不安全则保持原分配并让请求等待。资源分配和安全检查应作为一致的更新操作，不能被另一批准过程破坏。若输入状态本身不安全，就不能称为银行家算法的有效安全不变量。"
+            },
+            {
+              "number": "04.04.06",
+              "title": "模型边界和工程意义",
+              "body": "算法适用于数量可计数的可复用资源；进程最大需求预先声明、实际请求不超过声明，进程可在资源满足后完成并释放全部资源，总资源在本次检查期间不随意改变。安全序列是可行完成顺序证明，不意味着必须按其调度，也不保证任意公平性、时延或截止时间。资源类型或最大需求未知的普通锁程序，通常更适合使用锁排序、良好超时恢复及审查等方法。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "使用 04.04.04 的同一初始状态，进程0请求 \\((1,1)\\)。先检查 Need 与 Available，若进行假想分配，求新的 Work 和三个 Need，判断是否批准。",
+              "solution": "\\((1,1)\\le(2,1)\\) 且 \\((1,1)\\le(1,1)\\)，通过前两个检查。假想分配后 \\(\\mathbf V=(0,0)\\)，\\(\\mathbf A_0=(2,1)\\)，\\(\\mathbf N_0=(1,0)\\)，另外 Need 仍为 \\((0,1),(2,1)\\)。Work 从 \\((0,0)\\) 开始，无一个 Need 可满足，状态不安全。因此暂缓，不进行实际分配；初始状态仍安全。"
+            },
+            {
+              "prompt": "独立地从 04.04.04 初始状态开始，进程2请求 \\((1,0)\\)。是否批准？若可，写出一个新的 Work 序列。",
+              "solution": "请求不超过进程2的 Need \\((2,1)\\) 与 Available \\((1,1)\\)。试分配后 Available 为 \\((0,1)\\)，\\(\\mathbf A_2=(1,1)\\)，\\(\\mathbf N_2=(1,1)\\)。进程1可先完成并归还 \\((1,1)\\)，Work 成为 \\((1,2)\\)；进程2可完成，Work 成为 \\((2,3)\\)；最后进程0归还 \\((1,0)\\)，得到 \\((3,3)\\)。存在序列 1→2→0，批准。"
+            }
+          ],
+          "example": "使用 04.04.04 的同一初始状态，进程0请求 \\((1,1)\\)。先检查 Need 与 Available，若进行假想分配，求新的 Work 和三个 Need，判断是否批准。",
+          "mistake": "Need 是最大剩余需求，不是当前 Request。安全性检查中 Work 与真实 Available 不相同，且归还的是 Allocation，不是 Need 或 Max 直接加到 Work。请求不超过 Available 并非批准的充分条件；不安全并不等于已经死锁。",
+          "diagram": "os-sync-banker"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "stat-signal-random-lti",
+      "chapterTitle": "随机信号经线性系统",
+      "intro": "前两章已经描述随机信号的二阶统计与功率谱。本章把这些统计量通过线性系统传递：先理解均值和自相关的输出，再在频域分析功率谱、输入输出互谱及成形和白化滤波。",
+      "lessons": [
+        {
+          "id": "stat-signal-random-lti-wss-lti-mean",
+          "title": "广义平稳输入的输出均值、自相关与稳定条件",
+          "english": "WSS input and LTI output statistics",
+          "number": "03.01",
+          "definition": "电路或数字滤波器的每次随机输入波形可能不同，但同一确定性线性时不变系统作用于这些波形的方式相同。对于双边离散时间（DT）广义平稳输入 \\(X[n]\\)，令**零状态输出**（Zero-state output）为与固定冲激响应 \\(h[m]\\) 的卷积。若输入均值和二阶矩有限，且 \\(h\\) 绝对可和，卷积在均方意义下存在，输出也是广义平稳（WSS）。复值信号相关定义采用 \\(R_X[k]=E[X[n+k]X^*[n]]\\)。",
+          "formula": "\\[Y[n]=\\sum_m h[m]X[n-m]\\]\\[\\mu_Y=\\mu_X\\sum_m h[m]\\]\\[R_Y[k]=\\sum_m\\sum_\\ell h[m]h^*[\\ell]\\]\\[\\phantom{R_Y[k]=}\\times R_X[k-m+\\ell]\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "从单条卷积走向统计均值",
+              "body": "每个时间样本的贡献由 \\(h[m]\\) 加权。取集合期望，并利用输入的恒定均值 \\(\\mu_X\\)，得到 \\(E[Y[n]]=\\sum_m h[m]E[X[n-m]]=\\mu_X\\sum_m h[m]\\)。其中 \\(\\sum_m h[m]=H(e^{j0})\\)，即零频（DC）增益。对于有限长滤波器直接交换求和与期望；对无限长模型，绝对可和和输入有限二阶矩保证上述均方运算。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "输出自相关为何只剩时差",
+              "body": "将卷积代入 \\(E[Y[n+k]Y^*[n]]\\)，展开后每个乘积的输入时差为 \\((n+k-m)-(n-\\ell)=k-m+\\ell\\)，从而得到上方双重求和。令反向共轭响应 \\(\\tilde h[k]=h^*[-k]\\)，可紧凑写成 \\[R_Y= R_X*h*\\tilde h.\\] 如果改用中心化输入，完全相同的公式可对自协方差 \\(C_X\\) 使用。注意原始自相关 \\(R_Y[0]\\) 包含输出均值平方模，因此 **输出方差**（Output variance）为 \\(R_Y[0]-|\\mu_Y|^2\\)。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "连续时间与启动瞬态",
+              "body": "普通连续时间（CT）WSS 输入的推导以积分代替求和；对确定性普通函数 \\(h(t)\\) 绝对可积，有限二阶矩输入满足 \\(\\mu_Y=\\mu_X\\int h(u)\\,du\\)，且 \\[R_Y(\\tau)=\\iint h(u)h^*(v)\\]\\[\\phantom{R_Y(\\tau)=}\\times R_X(\\tau-u+v)\\,du\\,dv.\\] 以上针对全时间卷积得到的平稳响应。不应把开机时刻之前输入置零所得的暂态响应，直接当作从无穷过去运行的平稳系统。理想连续白噪声需广义过程模型，不能代入普通有限点方差前提。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "实值输入 \\(X[n]=2+W[n]\\)，其中 \\(W\\) 为零均值、方差 4 的离散白噪声。滤波器三拍系数为 \\(h[0]=1/2,h[1]=1/4,h[2]=-1/4\\)。求 \\(\\mu_Y\\)、输出方差、\\(R_Y[0]\\) 和 \\(C_Y[1]\\)。",
+              "solution": "\\(\\mu_Y=2(1/2+1/4-1/4)=1\\)。中心化输入不同拍不相关，故 \\[C_Y[0]=4(1/4+1/16+1/16)\\]\\[=3/2.\\] \\(R_Y[0]=C_Y[0]+\\mu_Y^2=5/2\\)。一拍协方差只保留重叠噪声项 \\[C_Y[1]=4(1/8-1/16)\\]\\[=1/4.\\] 这四个值是不同统计量。"
+            }
+          ],
+          "example": "实值输入 \\(X[n]=2+W[n]\\)，其中 \\(W\\) 为零均值、方差 4 的离散白噪声。滤波器三拍系数为 \\(h[0]=1/2,h[1]=1/4,h[2]=-1/4\\)。求 \\(\\mu_Y\\)、输出方差、\\(R_Y[0]\\) 和 \\(C_Y[1]\\)。",
+          "mistake": "LTI 并不保证任意输入的输出一定平稳。绝对可和/可积是这里选用的充分稳定条件，不代表在所有特定随机输入模型中都是必要条件；无限输入不等于一个有限启动实验。",
+          "diagram": "random-lti-pipeline"
+        },
+        {
+          "id": "stat-signal-random-lti-output-psd",
+          "title": "输出功率谱与频率响应的关系",
+          "english": "Output power spectral density",
+          "number": "03.02",
+          "definition": "**输出功率谱密度**（Output power spectral density）表示经过系统后的平均功率在频率上的分配。前节得到 \\(R_Y=R_X*h*\\tilde h\\)。对确定性稳定 LTI 和 WSS 输入，在普通谱密度存在的情况下，对这一关系做傅里叶变换就得到输入 PSD 与频响平方模的乘积。这里讨论单输入、无额外输出噪声的情形。",
+          "formula": "\\[S_Y(\\Omega)=|H(e^{j\\Omega})|^2S_X(\\Omega)\\]\\[R_Y[0]=\\frac{1}{2\\pi}\\int_{-\\pi}^{\\pi}S_Y(\\Omega)\\,d\\Omega\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "为什么平方模而不是频响本身",
+              "body": "对离散时间采用 \\(H(e^{j\\Omega})=\\sum_m h[m]e^{-j\\Omega m}\\)。反向共轭响应的变换恰为 \\(H^*(e^{j\\Omega})\\)，所以自相关中的两个响应相乘为 \\(HH^*=|H|^2\\)。这也保证如果原输入 PSD 非负、系统频响有限，输出 PSD 不会变成负数。只看振幅增益而忘记平方，是经常出现的错误。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "总功率与连续时间频率约定",
+              "body": "离散角频率谱在一个周期中积分，归一因子为 \\(1/(2\\pi)\\)。普通连续时间情形采用 \\(H(j\\omega)=\\int h(t)e^{-j\\omega t}dt\\)，并有 \\[S_Y(\\omega)=|H(j\\omega)|^2S_X(\\omega)\\]\\[R_Y(0)=\\frac1{2\\pi}\\int_{-\\infty}^{\\infty}S_Y(\\omega)d\\omega.\\] 若改用 Hz（指数 \\(e^{-j2\\pi ft}\\)），密度对 \\(f\\) 积分不再除以 \\(2\\pi\\)。在平稳输入含谱线时，关系可按谱测度的加权形式理解；不存在普通有限密度的 DC 谱值时，不能直接把它代入数值函数。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "不等同于单次记录或多输入响应",
+              "body": "这里只给理论统计 PSD，并不保证单次记录的周期图精确相等于理论曲线。如果输出在确定性 LTI 响应之外还有另一项随机噪声，需额外考虑其功率谱；如果噪声与输入存在互相关，还需要交叉谱项，不能只套单输入乘积公式。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "输入为零均值 WSS，\\(S_X(\\Omega)=2+\\cos\\Omega\\)。取间隔两拍的平均滤波器 \\(h[0]=h[2]=1/2\\)，其他为零。求输出谱、被消除的频率及平均功率。",
+              "solution": "\\(H=(1+e^{-j2\\Omega})/2\\)，故 \\(|H|^2=(1+\\cos 2\\Omega)/2\\)。于是 \\[S_Y(\\Omega)=(2+\\cos\\Omega)\\]\\[\\phantom{S_Y(\\Omega)=}\\times(1+\\cos 2\\Omega)/2.\\] 在一个频率周期内，滤波器在 \\(\\Omega=\\pm\\pi/2\\) 处为零。对完整周期积分，余弦和不同阶余弦乘积的积分均为零，只剩常数项 1，故 \\(R_Y[0]=1\\)。"
+            }
+          ],
+          "example": "输入为零均值 WSS，\\(S_X(\\Omega)=2+\\cos\\Omega\\)。取间隔两拍的平均滤波器 \\(h[0]=h[2]=1/2\\)，其他为零。求输出谱、被消除的频率及平均功率。",
+          "mistake": "PSD 关系要求确定性 LTI 和适当的平稳输出模型。频响增益 2 对应功率增益 4；谱在某一频率为零不代表输出全无功率。",
+          "diagram": "random-lti-psd"
+        },
+        {
+          "id": "stat-signal-random-lti-cross-spectrum",
+          "title": "输入输出互谱与相干函数",
+          "english": "Cross-power spectral density and coherence",
+          "number": "03.03",
+          "definition": "**互功率谱密度**（Cross-power spectral density）是两路联合 WSS 随机信号的互相关变换，揭示二者在频域的线性关系（含相位）。约定 \\(R_{YX}[k]=E[Y[n+k]X^*[n]]\\)，下标的顺序在含复共轭或时延时尤其重要。",
+          "formula": "\\[S_{YX}(\\Omega)=H(e^{j\\Omega})S_X(\\Omega)\\]\\[S_{XY}(\\Omega)=S_{YX}^*(\\Omega)\\]\\[\\gamma_{YX}^2(\\Omega)=\\frac{|S_{YX}(\\Omega)|^2}{S_Y(\\Omega)S_X(\\Omega)}\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "一个响应与两个响应的区别",
+              "body": "只有输出端需要将卷积代入 \\(R_{YX}\\)，所以 \\(R_{YX}[k]=\\sum_m h[m]R_X[k-m]\\)，变换后只出现一个 \\(H\\)，而非 \\(|H|^2\\)。反过来写 \\(R_{XY}\\) 会得到共轭谱；与确定性 LTI 的输出自谱乘平方模不同，互谱保留系统的相位。连续时间普通 WSS 模型同样以 \\(\\tau\\)、积分与 \\(H(j\\omega)\\) 替换离散变量。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "相关归一化到频域",
+              "body": "**平方相干函数**（Magnitude-squared coherence）在两路普通 PSD 均为正的频率处定义为上式，值在 0 到 1 之间；谱矩阵半正定给出 \\(|S_{YX}|^2\\le S_YS_X\\)。对于理想无附加噪声的非零线性频率分量，\\(S_Y=|H|^2S_X\\)，故相干为 1；分母为零处未定义，不应显示为 0 或 1。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "输出噪声与估计频响",
+              "body": "若 \\(Y=h*X+V\\)，且噪声 \\(V\\) 与输入在所有延迟的互相关为零，则 \\(S_{YX}=HS_X\\)，同时 \\(S_Y=|H|^2S_X+S_V\\)。因此在 \\(S_X>0\\) 时可用 \\(H=S_{YX}/S_X\\) 恢复系统理论频响。相干值下降会提示额外不相关成分，但相干小不是“必然没有因果关系”的证明。有限数据的谱估计有误差，也要区分理论结论与实际测量。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "输入 \\(X\\) 是零均值白噪声，方差 2；输出 \\(Y[n]=X[n-2]+V[n]\\)，其中零均值白噪声 \\(V\\) 方差 1 且与 \\(X\\) 所有延迟不相关。求 \\(S_{YX}, S_Y\\) 和平方相干。",
+              "solution": "延迟两拍频响为 \\(H=e^{-j2\\Omega}\\)，\\(S_X=2\\)，所以 \\(S_{YX}=2e^{-j2\\Omega}\\)。\\(S_Y=2|H|^2+1=3\\)。平方相干 \\(|2e^{-j2\\Omega}|^2/(3\\cdot2)=2/3\\)，频率无关。互谱相位可读出延迟，输出 PSD 却自身不显出该延迟。"
+            }
+          ],
+          "example": "输入 \\(X\\) 是零均值白噪声，方差 2；输出 \\(Y[n]=X[n-2]+V[n]\\)，其中零均值白噪声 \\(V\\) 方差 1 且与 \\(X\\) 所有延迟不相关。求 \\(S_{YX}, S_Y\\) 和平方相干。",
+          "mistake": "互谱下标顺序应与互相关定义一致，不能直接从谱高判断时延；平方相干为 1 不独立证明因果关系，分母为零处无定义。",
+          "diagram": ""
+        },
+        {
+          "id": "stat-signal-random-lti-spectral-factor",
+          "title": "谱因子分解、成形与白化滤波器",
+          "english": "Spectral factorization, shaping and whitening",
+          "number": "03.04",
+          "definition": "对于非负功率谱，如果能表示成稳定滤波器的频响平方模乘以白噪声方差，就可以用白噪声驱动该滤波器构造具有目标二阶统计量的过程。这种分解称为**谱因子分解**（Spectral factorization）。一个功率谱一般只规定幅频，不唯一规定相位或过程的高阶分布。此处从离散有理谱的简单有限滤波器例子入门。",
+          "formula": "\\[S_X(\\Omega)=\\sigma_W^2|G(e^{j\\Omega})|^2\\]\\[S_W(\\Omega)=\\sigma_W^2\\]\\[|Q(e^{j\\Omega})|^2S_X(\\Omega)=\\sigma_W^2\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "成形与白化互为目标",
+              "body": "**成形滤波器**（Shaping filter）令白噪声通过确定性 LTI 得到目标谱。例如若 \\(G(z)\\) 因果稳定，令 \\(X=G*W\\)，便得到目标 PSD。**白化滤波器**（Whitening filter）则把目标谱的起伏消除，得到平坦谱。若能选到因果稳定且逆系统也因果稳定的谱因子，取 \\(Q(z)=1/G(z)\\) 可以把已成形过程恢复为白噪声，至少在二阶统计意义下得到白色输出。这里的最小相位要求离散有理因果系统的稳定因果逆；单有原系统稳定还不够。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "教材中常见的对称零点",
+              "body": "若 \\(S_X\\) 的有理扩展写成 \\(G(z)G^*(1/z^*)\\) 乘常数，单位圆上与平方模一致，因此零点可成共轭倒数配对。在不存在单位圆零点、满足有理正谱及可实现等条件时，可选择适当的稳定最小相位谱因子及归一尺度。把零点移到单位圆外可保持幅频（适当调整增益），但其逆往往不再因果稳定。不能把任意非负函数都断言存在这种有限阶稳定有理实现。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "零点、量纲与连续时间区别",
+              "body": "若普通谱在某频率为零，想用有限且稳定的频响在该处产生严格正的白谱是不可能的；实际系统也不应为了白化无限放大低信噪比频带。对连续时间采用 \\(G(j\\omega)\\) 与乘积关系，并根据左半平面稳定性、适当性以及实际带宽判断因果实现。理想连续白噪声是一种广义随机过程；不能把它的平坦无限带宽谱解释为具有有限瞬时方差的普通信号。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "目标离散谱为 \\(S_X(\\Omega)=5+4\\cos\\Omega\\)，驱动白噪声方差为 1。给出两个稳定的成形滤波器，说明哪一个具有因果稳定的白化逆。",
+              "solution": "\\(G_1(z)=2+z^{-1}\\) 与 \\(G_2(z)=1+2z^{-1}\\) 都是有限冲激响应，单位圆上平方模均为 \\(5+4\\cos\\Omega\\)。其零点分别为 \\(-1/2\\) 与 \\(-2\\)。第一个逆为 \\[Q(z)=\\frac{1/2}{1+(1/2)z^{-1}}.\\] 因果冲激响应 \\(q[n]=(1/2)(-1/2)^n u[n]\\) 绝对可和，所以可稳定白化。第二个因果逆的极点在 \\(-2\\)，单位圆外，不能作为因果稳定白化器；两者的谱却相同。"
+            }
+          ],
+          "example": "目标离散谱为 \\(S_X(\\Omega)=5+4\\cos\\Omega\\)，驱动白噪声方差为 1。给出两个稳定的成形滤波器，说明哪一个具有因果稳定的白化逆。",
+          "mistake": "白化只约束二阶统计，不保证非高斯输出的所有样本独立。谱因子非唯一，时延也改变相位但不会改变 PSD。",
+          "diagram": "random-lti-factor"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -391,6 +644,26 @@ window.ATLAS_FOCUS = {
     "probability-sample-space-grid": {
       "caption": "双路电源自检的 3×3 样本空间 Ω（P：正常，W：告警，F：故障）。红框 A：至少一路故障（5 点）；蓝框 B：主路非正常（6 点）；绿虚线 C：两路均正常（1 点）。紫色为 A∩B（4 点），黄色为 A∖B（1 点），浅蓝为 B∖A（2 点），浅灰为 (A∪B)ᶜ（2 点）。C 是最后一分区的真子集。",
       "body": "<title>双路稳压电源上电自检：样本空间与事件划分</title><rect x=\"1\" y=\"1\" width=\"328\" height=\"174\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#dce5ef\"/><text x=\"185\" y=\"15\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#1e293b\" >主路 V₁</text><text x=\"16\" y=\"96\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#334155\" transform=\"rotate(-90 16 96)\">辅路 V₂</text><text x=\"43\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >Ω</text><text x=\"102\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"43\" y=\"62\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"186\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"43\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"270\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><text x=\"43\" y=\"148\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><g stroke=\"#94a3b8\" stroke-width=\"1\"><rect x=\"60\" y=\"36\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"36\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"36\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"79\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"79\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"79\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"122\" width=\"84\" height=\"43\" fill=\"#fef3c7\"/><rect x=\"144\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"228\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/></g><rect x=\"60\" y=\"36\" width=\"252\" height=\"129\" fill=\"none\" stroke=\"#334155\" stroke-width=\"1.5\"/><rect x=\"147\" y=\"39\" width=\"162\" height=\"123\" rx=\"3\" fill=\"none\" stroke=\"#1d4ed8\" stroke-width=\"2.8\"/><path d=\"M 232 44 H 303 V 157 H 66 V 128 H 232 Z\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"2.8\" stroke-linejoin=\"round\"/><rect x=\"65\" y=\"41\" width=\"74\" height=\"33\" rx=\"3\" fill=\"none\" stroke=\"#15803d\" stroke-width=\"2.6\" stroke-dasharray=\"5 3\"/><text x=\"102\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,P)</text><text x=\"186\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,P)</text><text x=\"270\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,P)</text><text x=\"102\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,W)</text><text x=\"186\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,W)</text><text x=\"270\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,W)</text><text x=\"102\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,F)</text><text x=\"186\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(W,F)</text><text x=\"270\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,F)</text>"
+    },
+    "os-sync-barrier": {
+      "caption": "三线程一轮可复用屏障，绿=本轮计算、黄=等待、蓝=下一轮；横轴等比例时间，最后参与者在时刻6到达。",
+      "body": "<path class=\"axis\" d=\"M60 142H300\"/><path class=\"axis\" d=\"M60 142v4\"/><text x=\"60\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">0</text><path class=\"axis\" d=\"M90 142v4\"/><text x=\"90\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">1</text><path class=\"axis\" d=\"M120 142v4\"/><text x=\"120\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">2</text><path class=\"axis\" d=\"M150 142v4\"/><text x=\"150\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">3</text><path class=\"axis\" d=\"M180 142v4\"/><text x=\"180\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">4</text><path class=\"axis\" d=\"M210 142v4\"/><text x=\"210\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">5</text><path class=\"axis\" d=\"M240 142v4\"/><text x=\"240\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">6</text><path class=\"axis\" d=\"M270 142v4\"/><text x=\"270\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">7</text><path class=\"axis\" d=\"M300 142v4\"/><text x=\"300\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">8</text><text x=\"15\" y=\"40\" text-anchor=\"middle\" font-size=\"13\">A</text><rect x=\"60\" y=\"25\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"120\" y=\"25\" width=\"120\" height=\"22\" rx=\"3\" fill=\"#edc485\"/><text x=\"180.0\" y=\"40\" text-anchor=\"middle\" font-size=\"11\">等待</text><rect x=\"240\" y=\"25\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"40\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><text x=\"15\" y=\"74\" text-anchor=\"middle\" font-size=\"13\">B</text><rect x=\"60\" y=\"59\" width=\"120\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"180\" y=\"59\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#edc485\"/><text x=\"210.0\" y=\"74\" text-anchor=\"middle\" font-size=\"11\">等待</text><rect x=\"240\" y=\"59\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"74\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><text x=\"15\" y=\"108\" text-anchor=\"middle\" font-size=\"13\">C</text><rect x=\"60\" y=\"93\" width=\"180\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"240\" y=\"93\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"108\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><path d=\"M240 16V142\" stroke=\"#607d9c\" stroke-dasharray=\"4 3\"/><text x=\"240\" y=\"13\" text-anchor=\"middle\" font-size=\"10\">全部到达</text>"
+    },
+    "os-sync-banker": {
+      "caption": "安全性检查的假想 Work：初始可用资源，加回每个可完成进程已占有的资源；最终归还为总资源。",
+      "body": "<defs><marker id=\"sync-banker-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"11\" y=\"14\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">初始 (1,1)</text><rect x=\"121\" y=\"14\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"167.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">进程1 + (1,1)</text><rect x=\"234\" y=\"14\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"276.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">(2,2)</text><path class=\"axis\" d=\"M103 28L121 28\" marker-end=\"url(#sync-banker-arr)\"/><path class=\"axis\" d=\"M213 28L234 28\" marker-end=\"url(#sync-banker-arr)\"/><path class=\"axis\" d=\"M276 42L276 66\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"234\" y=\"66\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"276.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">进程0 + (1,0)</text><path class=\"axis\" d=\"M234 80L213 80\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"121\" y=\"66\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"167.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">(3,2)</text><path class=\"axis\" d=\"M121 80L103 80\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"11\" y=\"66\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">进程2 + (0,1)</text><path class=\"axis\" d=\"M57 94L57 118\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"11\" y=\"118\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"136.0\" text-anchor=\"middle\" font-size=\"11\">总资源 (3,3)</text><text x=\"165\" y=\"165\" text-anchor=\"middle\" font-size=\"11\">只更新假想 Work，不动实际分配</text>"
+    },
+    "random-lti-pipeline": {
+      "caption": "固定 LTI 系统对每条随机输入执行同样的零状态卷积。输出的均值与二阶统计量随滤波器改变。",
+      "body": "<rect x=\"16\" y=\"54\" width=\"76\" height=\"45\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"128\" y=\"54\" width=\"64\" height=\"45\" rx=\"5\" fill=\"#e1f3eb\" stroke=\"#94a3b8\"/><rect x=\"232\" y=\"54\" width=\"72\" height=\"45\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><path d=\"M92 76L128 76\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M128 76l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M192 76L232 76\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M232 76l-6 -4v8z\" fill=\"#64748b\"/><text x=\"54\" y=\"73\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">输入</text><text x=\"54\" y=\"89\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">X[n]</text><text x=\"160\" y=\"73\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">LTI</text><text x=\"160\" y=\"89\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">h[n]</text><text x=\"268\" y=\"73\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">输出</text><text x=\"268\" y=\"89\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">Y[n]</text><text x=\"160\" y=\"30\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">确定性系统处理随机输入</text><text x=\"160\" y=\"127\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">均值与相关随滤波器变化</text>"
+    },
+    "random-lti-psd": {
+      "caption": "算例：绿色是输入谱，蓝色是输出谱；蓝线在正负 π/2 处为零，角频率横轴与谱高等比例。",
+      "body": "<path d=\"M33 119L307 119\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M33 119L33 19\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M33 119.0L307 119.0\" stroke=\"#dbe3eb\" fill=\"none\"/><text x=\"26\" y=\"123.0\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0</text><path d=\"M33 85.66666666666667L307 85.66666666666667\" stroke=\"#dbe3eb\" fill=\"none\"/><text x=\"26\" y=\"89.66666666666667\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">1</text><path d=\"M33 52.33333333333334L307 52.33333333333334\" stroke=\"#dbe3eb\" fill=\"none\"/><text x=\"26\" y=\"56.33333333333334\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">2</text><path d=\"M33 19.0L307 19.0\" stroke=\"#dbe3eb\" fill=\"none\"/><text x=\"26\" y=\"23.0\" text-anchor=\"end\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">3</text><text x=\"33.0\" y=\"135\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">−π</text><text x=\"101.5\" y=\"135\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">−π/2</text><text x=\"170.0\" y=\"135\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">0</text><text x=\"238.5\" y=\"135\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">π/2</text><text x=\"307.0\" y=\"135\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">π</text><polyline points=\"33.00,85.67 34.71,85.64 36.42,85.56 38.14,85.44 39.85,85.26 41.56,85.03 43.27,84.75 44.99,84.42 46.70,84.04 48.41,83.61 50.12,83.13 51.84,82.60 53.55,82.03 55.26,81.42 56.97,80.75 58.69,80.05 60.40,79.30 62.11,78.51 63.83,77.68 65.54,76.81 67.25,75.90 68.96,74.96 70.68,73.98 72.39,72.97 74.10,71.93 75.81,70.85 77.53,69.75 79.24,68.62 80.95,67.47 82.66,66.29 84.38,65.09 86.09,63.87 87.80,62.63 89.51,61.38 91.22,60.11 92.94,58.84 94.65,57.55 96.36,56.25 98.08,54.95 99.79,53.64 101.50,52.33 103.21,51.02 104.92,49.72 106.64,48.42 108.35,47.12 110.06,45.83 111.77,44.55 113.49,43.29 115.20,42.03 116.91,40.80 118.62,39.58 120.34,38.38 122.05,37.20 123.76,36.05 125.48,34.92 127.19,33.81 128.90,32.74 130.61,31.70 132.32,30.69 134.04,29.71 135.75,28.76 137.46,27.86 139.18,26.99 140.89,26.16 142.60,25.37 144.31,24.62 146.02,23.91 147.74,23.25 149.45,22.63 151.16,22.06 152.88,21.54 154.59,21.06 156.30,20.63 158.01,20.25 159.73,19.92 161.44,19.64 163.15,19.41 164.86,19.23 166.57,19.10 168.29,19.03 170.00,19.00 171.71,19.03 173.42,19.10 175.14,19.23 176.85,19.41 178.56,19.64 180.28,19.92 181.99,20.25 183.70,20.63 185.41,21.06 187.12,21.54 188.84,22.06 190.55,22.63 192.26,23.25 193.97,23.91 195.69,24.62 197.40,25.37 199.11,26.16 200.82,26.99 202.54,27.86 204.25,28.76 205.96,29.71 207.67,30.69 209.39,31.70 211.10,32.74 212.81,33.81 214.53,34.92 216.24,36.05 217.95,37.20 219.66,38.38 221.38,39.58 223.09,40.80 224.80,42.03 226.51,43.29 228.22,44.55 229.94,45.83 231.65,47.12 233.36,48.42 235.07,49.72 236.79,51.02 238.50,52.33 240.21,53.64 241.93,54.95 243.64,56.25 245.35,57.55 247.06,58.84 248.78,60.11 250.49,61.38 252.20,62.63 253.91,63.87 255.62,65.09 257.34,66.29 259.05,67.47 260.76,68.62 262.47,69.75 264.19,70.85 265.90,71.93 267.61,72.97 269.33,73.98 271.04,74.96 272.75,75.90 274.46,76.81 276.18,77.68 277.89,78.51 279.60,79.30 281.31,80.05 283.02,80.75 284.74,81.42 286.45,82.03 288.16,82.60 289.87,83.13 291.59,83.61 293.30,84.04 295.01,84.42 296.73,84.75 298.44,85.03 300.15,85.26 301.86,85.44 303.57,85.56 305.29,85.64 307.00,85.67\" fill=\"none\" stroke=\"#0f766e\" stroke-width=\"2.2\"/><polyline points=\"33.00,85.67 34.71,85.69 36.42,85.77 38.14,85.90 39.85,86.08 41.56,86.32 43.27,86.61 44.99,86.96 46.70,87.37 48.41,87.85 50.12,88.38 51.84,88.98 53.55,89.65 55.26,90.39 56.97,91.20 58.69,92.07 60.40,93.02 62.11,94.03 63.83,95.11 65.54,96.25 67.25,97.45 68.96,98.71 70.68,100.01 72.39,101.36 74.10,102.74 75.81,104.14 77.53,105.55 79.24,106.97 80.95,108.38 82.66,109.76 84.38,111.10 86.09,112.40 87.80,113.62 89.51,114.75 91.22,115.79 92.94,116.71 94.65,117.50 96.36,118.13 98.08,118.61 99.79,118.90 101.50,119.00 103.21,118.90 104.92,118.57 106.64,118.02 108.35,117.24 110.06,116.22 111.77,114.94 113.49,113.42 115.20,111.65 116.91,109.63 118.62,107.37 120.34,104.87 122.05,102.14 123.76,99.19 125.48,96.04 127.19,92.71 128.90,89.20 130.61,85.54 132.32,81.75 134.04,77.86 135.75,73.88 137.46,69.85 139.18,65.80 140.89,61.74 142.60,57.72 144.31,53.75 146.02,49.87 147.74,46.11 149.45,42.50 151.16,39.05 152.88,35.81 154.59,32.79 156.30,30.02 158.01,27.53 159.73,25.32 161.44,23.42 163.15,21.85 164.86,20.61 166.57,19.72 168.29,19.18 170.00,19.00 171.71,19.18 173.42,19.72 175.14,20.61 176.85,21.85 178.56,23.42 180.28,25.32 181.99,27.53 183.70,30.02 185.41,32.79 187.12,35.81 188.84,39.05 190.55,42.50 192.26,46.11 193.97,49.87 195.69,53.75 197.40,57.72 199.11,61.74 200.82,65.80 202.54,69.85 204.25,73.88 205.96,77.86 207.67,81.75 209.39,85.54 211.10,89.20 212.81,92.71 214.53,96.04 216.24,99.19 217.95,102.14 219.66,104.87 221.38,107.37 223.09,109.63 224.80,111.65 226.51,113.42 228.22,114.94 229.94,116.22 231.65,117.24 233.36,118.02 235.07,118.57 236.79,118.90 238.50,119.00 240.21,118.90 241.93,118.61 243.64,118.13 245.35,117.50 247.06,116.71 248.78,115.79 250.49,114.75 252.20,113.62 253.91,112.40 255.62,111.10 257.34,109.76 259.05,108.38 260.76,106.97 262.47,105.55 264.19,104.14 265.90,102.74 267.61,101.36 269.33,100.01 271.04,98.71 272.75,97.45 274.46,96.25 276.18,95.11 277.89,94.03 279.60,93.02 281.31,92.07 283.02,91.20 284.74,90.39 286.45,89.65 288.16,88.98 289.87,88.38 291.59,87.85 293.30,87.37 295.01,86.96 296.73,86.61 298.44,86.32 300.15,86.08 301.86,85.90 303.57,85.77 305.29,85.69 307.00,85.67\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"2.2\"/><text x=\"160\" y=\"150\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">角频率 Ω</text><text x=\"85\" y=\"163\" text-anchor=\"middle\" font-size=\"10\" fill=\"#0f766e\" font-family=\"math, Cambria Math, serif\">输入谱（绿）</text><text x=\"230\" y=\"163\" text-anchor=\"middle\" font-size=\"10\" fill=\"#2563eb\" font-family=\"math, Cambria Math, serif\">输出谱（蓝）</text>"
+    },
+    "random-lti-factor": {
+      "caption": "成形改变白噪声谱；若谱因子存在稳定因果逆，白化可恢复平坦谱。图中右侧白化器的输出为白噪声。",
+      "body": "<rect x=\"8\" y=\"50\" width=\"59\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"94\" y=\"50\" width=\"61\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><rect x=\"182\" y=\"50\" width=\"56\" height=\"48\" rx=\"5\" fill=\"#dce8f8\" stroke=\"#94a3b8\"/><rect x=\"263\" y=\"50\" width=\"51\" height=\"48\" rx=\"5\" fill=\"#d7efe5\" stroke=\"#94a3b8\"/><path d=\"M67 74L94 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M94 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M155 74L182 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M182 74l-6 -4v8z\" fill=\"#64748b\"/><path d=\"M238 74L263 74\" stroke=\"#64748b\" fill=\"none\"/><path d=\"M263 74l-6 -4v8z\" fill=\"#64748b\"/><text x=\"37\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白噪声</text><text x=\"37\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">W[n]</text><text x=\"124\" y=\"68\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形</text><text x=\"124\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">G(z)</text><text x=\"210\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">有色</text><text x=\"210\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">X[n]</text><text x=\"288\" y=\"69\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化</text><text x=\"288\" y=\"84\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">Q(z)</text><text x=\"160\" y=\"29\" text-anchor=\"middle\" font-size=\"11\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">成形与白化</text><text x=\"160\" y=\"128\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\" font-family=\"math, Cambria Math, serif\">白化后得到平坦功率谱</text>"
     }
   }
 };
