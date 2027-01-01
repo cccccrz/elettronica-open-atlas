@@ -11686,6 +11686,435 @@ window.ATLAS_FOCUS = {
           "diagram": "network-response-cascade"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "control-theory-modeling",
+      "chapterTitle": "动态系统建模与控制目标",
+      "chapterNo": "01",
+      "intro": "先把物理系统的输入、内部状态和输出分清，再围绕工作点写初始的线性近似，最后沿控制框图推导闭环各通道。通过一阶热模型把三个步骤连成一条线。",
+      "lessons": [
+        {
+          "id": "control-theory-modeling-model",
+          "title": "输入、输出、扰动、初值与状态",
+          "english": "Inputs, outputs, disturbances, initial conditions and states",
+          "number": "01.01",
+          "definition": "**动态系统**（Dynamic system）具有随时间变化的内部状态。**状态**（State）是在已确定的模型和参数下，给定其当前值及之后输入即可确定未来演化的一组变量。**控制输入**（Control input）是可以选择的作用量；**扰动**（Disturbance）是影响对象却不能直接按控制目标自由设定的外部作用；**输出**（Output）是被观察或希望调节的量。状态不一定都能测量，输出也不一定等于状态。",
+          "formula": "\\[\\dot x=f(x,u,d,t)\\]\\[y=h(x,u,d,t),\\quad x(t_0)=x_0\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "从热量收支得到状态方程",
+              "body": "考虑室内小型热容模型，环境温度恒定。令温差 \\(x=T-T_a\\)，加热功率 \\(u\\) 和额外热输入 \\(d\\) 单位均为瓦，热容 \\(C_T>0\\) 单位为焦耳每开尔文，导热系数 \\(g>0\\) 单位为瓦每开尔文。暂取线性散热且测量温差 \\(y=x\\)。储热变化率等于输入功率减去散热：\\[C_T\\dot x=u+d-gx.\\] 在此模型下只需一个状态，即当前温差。绝对温度输出是 \\(T_a+x\\)；若环境本身随时间明显变化，使用温差为状态时还须计入 \\(-C_T\\dot T_a\\)。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "初值响应与受迫响应",
+              "body": "固定 \\(u,d\\) 时平衡温差为 \\(x_e=(u+d)/g\\)，时间常数 \\(\\tau=C_T/g\\)。从一阶微分方程得 \\[x(t)=x_e+(x(0)-x_e)e^{-t/\\tau}.\\] 初始温差决定过渡过程，不影响该稳定模型的最终平衡。零初值、零扰动时，由拉普拉斯变换得到从加热功率到温差的传递函数 \\(G(s)=1/(C_Ts+g)\\)。初值不为零时另有初值响应，不能遗漏。这里 \\(s\\) 为拉普拉斯复变量。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "控制目标与系统模型的范围",
+              "body": "升温不是唯一目标：希望接近期望温度、扰动出现后能恢复、温度和功率不超出原则上允许的范围。建立模型须注明单位、状态初值、可操纵量、可测量量和假设。真实热系统可能有时延、多热容、饱和和随温度变化的散热，此处单状态模型只是抽象，用来分析收支和控制逻辑。非线性负载或开关对象进入控制分析之前，也通常需要在适当工作点建立模型，不能把任意非线性对象直接当线性时不变系统。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "热容 \\(100\\,\\mathrm{J/K}\\)，散热系数 \\(2\\,\\mathrm{W/K}\\)，恒定输入 \\(20\\,\\mathrm W\\)，扰动为零，初始温差 \\(5\\,\\mathrm K\\)。求平衡和时间常数及 \\(50\\,\\mathrm s\\) 时温差。",
+              "solution": "\\(x_e=20/2=10\\,\\mathrm K\\)，\\(\\tau=100/2=50\\,\\mathrm s\\)。代入解析式：\\[x(50)=10-5e^{-1}\\approx8.16\\,\\mathrm K.\\] 尚未达到平衡，输入与散热之差仍为正。"
+            },
+            {
+              "prompt": "上述模型中输入不变，增加恒定外部热扰动 \\(4\\,\\mathrm W\\)。新平衡温差是多少？时间常数是否改变？",
+              "solution": "\\(x_e=(20+4)/2=12\\,\\mathrm K\\)。因为 \\(C_T\\) 和 \\(g\\) 未变，\\(\\tau=50\\,\\mathrm s\\) 不变；扰动只移动平衡值。若真实散热系数随温度变化，则不能据此断言时间常数不变。"
+            }
+          ],
+          "example": "热容 \\(100\\,\\mathrm{J/K}\\)，散热系数 \\(2\\,\\mathrm{W/K}\\)，恒定输入 \\(20\\,\\mathrm W\\)，扰动为零，初始温差 \\(5\\,\\mathrm K\\)。求平衡和时间常数及 \\(50\\,\\mathrm s\\) 时温差。",
+          "mistake": "控制输入和扰动虽都影响状态，却不是同一角色；输出是选择的测量量，未必包含全部内部状态。",
+          "diagram": "ctl-model-thermal"
+        },
+        {
+          "id": "control-theory-modeling-model-linear",
+          "title": "工作点和小信号线性化",
+          "english": "Operating point and small-signal linearization",
+          "number": "01.02",
+          "definition": "**工作点**（Operating point）指系统进行局部分析时选定的参考状态及其对应输入、扰动与输出。对时不变模型，若状态在这些固定作用下保持不变，则为**平衡点**（Equilibrium point）。**小信号线性化**（Small-signal linearization）是围绕给定平衡点对可微模型做一阶 Taylor 展开，以增量而非绝对量表示变化。",
+          "formula": "\\[f(\\bar x,\\bar u,\\bar d)=0\\]\\[\\delta\\dot x=A\\delta x+B\\delta u+E\\delta d\\]\\[\\delta y=C\\delta x+D\\delta u+F\\delta d\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "工作点与增量变量",
+              "body": "在可微时不变模型中，写 \\(x=\\bar x+\\delta x\\)、\\(u=\\bar u+\\delta u\\)、\\(d=\\bar d+\\delta d\\)，输出同样拆成基准值和增量。固定平衡点首先满足 \\(f(\\bar x,\\bar u,\\bar d)=0\\)。在该点计算 Jacobian：\\[A=\\left.\\frac{\\partial f}{\\partial x}\\right|_{\\mathrm{eq}},\\quad B=\\left.\\frac{\\partial f}{\\partial u}\\right|_{\\mathrm{eq}}.\\] \\(E\\) 对应扰动偏导，\\(C,D,F\\) 来自输出函数各偏导。上式是忽略高阶余项之后得到的近似模型，不是原系统在全部范围内的精确表示。沿非恒定参考轨迹线性化时系数通常随时间改变。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "非线性散热的切线斜率",
+              "body": "考虑温差非负的局部热模型，散热功率 \\(q(x)=gx+\\beta x^2\\)，其中 \\(g=2\\,\\mathrm{W/K}\\)、\\(\\beta=0.1\\,\\mathrm{W/K^2}\\)、\\(C_T=100\\,\\mathrm{J/K}\\)。方程为 \\(C_T\\dot x=u+d-q(x)\\)。在 \\(\\bar x=10\\,\\mathrm K\\)、\\(\\bar d=0\\) 时，平衡输入为 \\(\\bar u=30\\,\\mathrm W\\)。展开得到 \\[q(\\bar x+\\delta x)=30+4\\delta x+0.1(\\delta x)^2\\]（以所列 SI 单位代入）。切线的斜率是 \\(g+2\\beta\\bar x=4\\,\\mathrm{W/K}\\)。忽略二次项后，\\[100\\delta\\dot x=\\delta u+\\delta d-4\\delta x.\\] 新局部时间常数 \\(25\\,\\mathrm s\\)；局部增量传递函数为 \\(1/(100s+4)\\)，不是原线性散热模型的 \\(1/(100s+2)\\)。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "局部近似的量级和边界",
+              "body": "非线性余项随增量平方增长；例如 \\(\\delta x=1\\,\\mathrm K\\) 时，精确散热增量为 \\(4.1\\,\\mathrm W\\)，切线给出 \\(4\\,\\mathrm W\\)，而 \\(\\delta x=5\\,\\mathrm K\\) 时分别为 \\(22.5\\,\\mathrm W\\) 和 \\(20\\,\\mathrm W\\)。故小信号不等于任意幅度的输入。若局部线性模型渐近稳定且原模型足够光滑，严格负实部的线性化特征值支持局部渐近稳定；不能由此推出全局稳定，也不能用零实部特征值轻率下结论。开关对象通常先按适用条件平均建模，再求工作点和小信号，而非直接对不连续的开关瞬时方程做全域线性化。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "上述非线性模型将热功率从 \\(30\\,\\mathrm W\\) 增加到 \\(34\\,\\mathrm W\\)。求局部线性模型预测的新平衡温差。",
+              "solution": "\\(\\delta u=4\\,\\mathrm W\\)，\\(\\delta d=0\\)，令 \\(\\delta\\dot x=0\\)，得 \\(\\delta x=4/4=1\\,\\mathrm K\\)，故 \\(x\\approx11\\,\\mathrm K\\)。精确平衡解满足 \\(0.1x^2+2x=34\\)，取非负根得 \\(x=-10+\\sqrt{440}\\approx10.976\\,\\mathrm K\\)。差约 \\(0.024\\,\\mathrm K\\)，仅说明本例局部增量较小时近似良好。"
+            },
+            {
+              "prompt": "仍取同一工作点。若温差增量为 \\(-2\\,\\mathrm K\\)，计算真实散热功率变化、线性预测与误差。",
+              "solution": "精确增量为 \\(4(-2)+0.1(-2)^2=-7.6\\,\\mathrm W\\)，线性预测是 \\(-8\\,\\mathrm W\\)。精确值减预测值为 \\(0.4\\,\\mathrm W\\)，与二次余项相同。这里只计算散热，不意味着系统已达到该温度或新平衡。"
+            }
+          ],
+          "example": "上述非线性模型将热功率从 \\(30\\,\\mathrm W\\) 增加到 \\(34\\,\\mathrm W\\)。求局部线性模型预测的新平衡温差。",
+          "mistake": "必须先求出平衡点再分离基准值和增量。不要把小信号输出增量误当绝对温度，也不要用局部模型证明全局性质。",
+          "diagram": "ctl-model-tangent"
+        },
+        {
+          "id": "control-theory-modeling-block",
+          "title": "控制框图与闭环传递函数",
+          "english": "Control block diagrams and closed-loop transfer function",
+          "number": "01.03",
+          "definition": "**反馈控制**（Feedback control）把测得的输出与参考目标比较，再据偏差调节对象输入。**负反馈**（Negative feedback）在比较点从目标中减去反馈量。框图的加法结点表示带符号相加，分支点表示同一信号传入多条路径。这里的模型是线性时不变、零初值、信号维度相容的单输入单输出系统。",
+          "formula": "\\[L(s)=G(s)K(s)H(s)\\]\\[\\frac{Y}{R}=\\frac{GK}{1+L}\\]\\[\\frac{Y}{D_i}=\\frac{G}{1+L},\\quad\\frac{Y}{N}=-\\frac{GK}{1+L}\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "沿信号路径列写方程",
+              "body": "设对象为 \\(G(s)\\)、控制器为 \\(K(s)\\)、传感器为 \\(H(s)\\)。实际输出 \\(Y\\) 经过传感器后与测量噪声 \\(N\\) 相加，比较器得到 \\(E=R-HY-N\\)，控制量 \\(U=KE\\)，输入扰动 \\(D_i\\) 加在对象入口，故 \\(Y=G(U+D_i)\\)。代入后直接整理：\\[(1+GKH)Y=GKR+GD_i-GKN.\\] 因而参考、输入扰动、测量噪声分别沿不同通道传递，测量噪声在负反馈比较器前具有负号。若扰动是加在实际对象输出端，则其通道为 \\(1/(1+L)\\)；若噪声在传感器之前加，噪声路径还需包含 \\(H\\)。区分位置才能写对传递函数。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "闭环与开环的分母",
+              "body": "**环路增益**（Loop gain）为 \\(L=GKH\\)，是沿环路各传递块的乘积，负反馈符号单独处理。闭环参考通道的分母含 \\(1+L\\)，正反馈时比较点符号相反，得到 \\(1-L\\)。一般需先确认反馈网络互连良定，才能进行代数消元。负反馈有助于调节和抑制部分扰动，但某些动态对象和控制器仍可不稳定，不能仅凭环路符号认定稳定。约去极零点后外部传函也可能隐藏内部不稳定模态，实际稳定性需要后续检查。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "一阶温控的比例闭环",
+              "body": "沿用第一节零初值增量模型，\\(G=1/(100s+2)\\)，选理想单位传感器 \\(H=1\\)，比例控制 \\(K=6\\,\\mathrm{W/K}\\)。单位传感器让参考、测量噪声和输出使用相同温差单位，参考和扰动通道为 \\[\\frac{Y}{R}=\\frac{6}{100s+8}\\]\\[\\frac{Y}{D_i}=\\frac{1}{100s+8}.\\] 它是稳定一阶模型，闭环时间常数 \\(12.5\\,\\mathrm s\\)，比开环 \\(50\\,\\mathrm s\\) 短；参考通道的直流增益是 \\(6/8=0.75\\)，并非完美追踪。上述判断只针对这组模型和参数且忽略执行器限制。输入扰动的直流增益从 \\(1/2\\) 降至 \\(1/8\\)，但测量噪声以负参考通道增益进入实际温差。比例控制的稳态误差/动态指标留给后续时域分析。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "比例闭环中，参考温差阶跃 \\(4\\,\\mathrm K\\)，同时有恒定入口扰动 \\(8\\,\\mathrm W\\)，没有测量噪声。求最终温差增量。",
+              "solution": "闭环一阶稳定，求直流增益即可。参考贡献 \\((6/8)4=3\\,\\mathrm K\\)，扰动贡献 \\((1/8)8=1\\,\\mathrm K\\)，故输出增量合计 \\(4\\,\\mathrm K\\)。两通道可相加是因为本模型为线性系统。恰好等于参考只是这组扰动与参数的巧合。"
+            },
+            {
+              "prompt": "若另有恒定测量噪声 \\(2\\,\\mathrm K\\)，参考和扰动保持上一例，实际输出与传感器读数分别是多少？",
+              "solution": "噪声贡献 \\(-(6/8)2=-1.5\\,\\mathrm K\\)，实际输出 \\(4-1.5=2.5\\,\\mathrm K\\)。单位传感器读数 \\(2.5+2=4.5\\,\\mathrm K\\)，比目标高；控制器根据有偏测量做出负调节。真实输出与传感器读数不能混用。"
+            }
+          ],
+          "example": "比例闭环中，参考温差阶跃 \\(4\\,\\mathrm K\\)，同时有恒定入口扰动 \\(8\\,\\mathrm W\\)，没有测量噪声。求最终温差增量。",
+          "mistake": "负反馈比较器处的减号不能丢失；入口扰动、输出扰动、测量噪声的传递通道不同，闭环不自动保证稳定。",
+          "diagram": "ctl-model-feedback"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "温差模型的解析计算",
+          "language": "python",
+          "intro": "可直接用 Python 3 运行。所有数值是为说明教材模型而自拟，不读取或控制真实设备。",
+          "code": "from math import exp, sqrt\n\n# 热容、散热系数与二次散热项：合成模型，SI 单位\ncapacity, conductance, beta = 100.0, 2.0, 0.1\nx0, u0 = 5.0, 20.0\n\n# 固定输入下的精确一阶解（无扰动）\ntau = capacity / conductance\nxe = u0 / conductance\nprint(f\"开环: tau={tau:.1f} s, x(50)={xe+(x0-xe)*exp(-50/tau):.3f} K\")\n\n# 非线性散热 q=2*x+0.1*x*x，选择10 K平衡点\nbase = 10.0\nu_eq = conductance*base + beta*base**2\nslope = conductance + 2*beta*base\ndelta_u = 4.0\nx_linear = base + delta_u/slope\n# 精确非负平衡根；不是时域仿真\nx_exact = (-conductance + sqrt(conductance**2+4*beta*(u_eq+delta_u)))/(2*beta)\nprint(f\"局部预测={x_linear:.3f} K, 精确平衡={x_exact:.3f} K\")\n\n# 理想比例闭环（单位测量增益，输入扰动，测量噪声）\nkp, ref, d, noise = 6.0, 4.0, 8.0, 2.0\nclosed_tau = capacity/(conductance+kp)\nx_final = (kp*(ref-noise)+d)/(conductance+kp)\nprint(f\"闭环: tau={closed_tau:.1f} s, 实际={x_final:.1f} K, 测量={x_final+noise:.1f} K\")",
+          "explanation": [
+            "第一段根据热量守恒得到一阶解析解；第二段比较线性化预测与非线性平衡的正根；第三段根据闭环方程计算时间常数和传感器偏差。",
+            "模型中散热系数、热容与控制器增益均固定，并未考虑真实设备的时延、饱和或测量动态。"
+          ],
+          "output": "开环: tau=50.0 s, x(50)=8.161 K\n局部预测=11.000 K, 精确平衡=10.976 K\n闭环: tau=12.5 s, 实际=2.5 K, 测量=4.5 K"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "mixed-signal-sampling-quantization",
+      "chapterTitle": "采样与量化基础",
+      "intro": "由已有ADC分辨率与量化区间出发，讨论真实模拟采样环节、理想量化噪声近似的适用边界，再将抗混叠与重建滤波放回连续时间接口中。",
+      "lessons": [
+        {
+          "id": "mixed-signal-sampling-quantization-sample-hold",
+          "title": "采样保持器、孔径与建立误差",
+          "english": "Sample-and-hold, aperture and settling errors",
+          "number": "01.02",
+          "definition": "**采样保持器**（Sample-and-hold, S/H）在采样阶段跟随输入，在保持阶段将某一时刻取得的电压暂时维持，以便后续模数转换。理想开关瞬时取得准确值；真实电路还受采样电容充电速度、开关建立时间、保持电压变化和采样时刻误差限制。",
+          "formula": "\\[v_C(t)=V+(v_C(0)-V)e^{-t/\\tau}.\\]\\[\\tau=R_{\\mathrm{eq}}C_s.\\]\\[|e_v|\\approx|x\\prime(t_s)\\,\\delta t|.\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "跟踪、保持与建立时间",
+              "body": "典型初级模型由信号源、开关及采样电容\\(C_s\\)构成。跟踪时电容经等效电阻\\(R_{\\mathrm{eq}}\\)向输入充电；保持时断开开关、由后级高输入阻抗电路读出电压。若跟踪开始时电容电压为\\(v_C(0)\\)，输入在这段时间内固定为\\(V\\)，电路可按一阶RC模型求解。由\\(C_s\\,dv_C/dt=(V-v_C)/R_{\\mathrm{eq}}\\)得到本节指数表达式，误差幅度随时间按\\(e^{-t/\\tau}\\)衰减。图中显示一个低压教学RC的归一化建立过程，不表示真实开关瞬时充电。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "建立精度与分辨率的关系",
+              "body": "将允许残差定为半个量化步长\\(\\Delta/2\\)。对满量程跨度\\(V_{\\mathrm{range}}\\)、\\(N\\)位均匀量化器，已知\\(\\Delta=V_{\\mathrm{range}}/2^N\\)。若保守估计电容初电压与当前输入之间相差整个满量程，则需满足\\[V_{\\mathrm{range}}e^{-t_{\\mathrm{acq}}/\\tau}\\le\\Delta/2.\\]\\[t_{\\mathrm{acq}}\\ge(N+1)\\tau\\ln 2.\\]这里是对理想恒定阶跃和单时间常数模型的建立时间要求，不是所有实际ADC的数据手册公式。输入若仍随时间变化，还需检查动态跟踪；保持阶段的泄漏会导致电压缓慢漂移，开关电荷注入也可能造成偏移，不能仅依靠延长跟踪就消除。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "孔径延时与孔径抖动",
+              "body": "**孔径延时**（Aperture delay）是采样命令参考边沿到有效采样时刻的固定时间偏移。固定偏移对变化信号产生时间／相位偏差，可纳入时序模型；**孔径抖动**（Aperture jitter）是实际采样时刻的随机或周期性变化。若名义采样时刻为\\(t_s\\)，偏差为\\(\\delta t\\)，局部一阶泰勒展开给出\\(e_v=x(t_s+\\delta t)-x(t_s)\\approx x\\prime(t_s)\\delta t\\)。对幅值为\\(A\\)、物理频率为\\(f\\)的正弦，若抖动均值为零、均方根为\\(\\sigma_t\\)，与信号相位独立，并且\\(2\\pi f\\sigma_t\\ll1\\)且大误差可忽略，则相位平均电压误差功率约为\\(A^2(2\\pi f)^2\\sigma_t^2/2\\)。于是仅受抖动限制时\\[\\mathrm{SNR}_j\\approx-20\\log_{10}(2\\pi f\\sigma_t).\\]单位为dB。不含其他噪声，不能直接把它与量化SNR的分贝值相加；对互不相关的噪声应在功率域相加。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "教学模型采用\\(R_{\\mathrm{eq}}=2\\,\\mathrm{k\\Omega}\\)、\\(C_s=10\\,\\mathrm{pF}\\)，10位ADC，最坏满量程阶跃。若要求建立误差不大于半LSB，需要多久？",
+              "solution": "时间常数\\(\\tau=20\\,\\mathrm{ns}\\)。代入\\(t_{\\mathrm{acq}}\\ge11\\times20\\ln2\\,\\mathrm{ns}\\approx152.5\\,\\mathrm{ns}\\)。若只提供\\(100\\,\\mathrm{ns}\\)，残差为满量程的\\(e^{-5}\\approx0.006738\\)，超过半LSB对应的满量程比例\\(1/2048\\approx0.0004883\\)，故不满足这个最坏建立要求。"
+            },
+            {
+              "prompt": "采样一个\\(100\\,\\mathrm{kHz}\\)正弦，独立零均值总采样抖动均方根为\\(2\\,\\mathrm{ns}\\)，估算仅抖动限制的SNR。",
+              "solution": "\\(2\\pi f\\sigma_t=2\\pi\\times10^5\\times2\\times10^{-9}\\approx0.001257\\)，远小于\\(1\\)。\\(\\mathrm{SNR}_j\\approx-20\\log_{10}(0.001257)\\approx58.0\\,\\mathrm{dB}\\)。这不是ADC的完整实测SNR，只是抖动这一项的限制。"
+            }
+          ],
+          "example": "教学模型采用\\(R_{\\mathrm{eq}}=2\\,\\mathrm{k\\Omega}\\)、\\(C_s=10\\,\\mathrm{pF}\\)，10位ADC，最坏满量程阶跃。若要求建立误差不大于半LSB，需要多久？",
+          "mistake": "保持不是无限准确：建立误差、保持漂移、确定孔径延时与随机抖动属于不同问题。",
+          "diagram": "ms-sample-settling"
+        },
+        {
+          "id": "mixed-signal-sampling-quantization-quantization-noise",
+          "title": "理想量化误差与适用的均匀噪声模型",
+          "english": "Ideal quantization error and the uniform noise model",
+          "number": "01.03",
+          "definition": "**量化噪声模型**（Quantization noise model）把确定性量化误差近似为随机加性误差，以便分析均方功率与频谱。均匀误差分布、时间白性、与信号独立是不同层次的假设；不能把有限步长直接等同于同时满足这些假设。",
+          "formula": "\\[e_q[n]=Q(x[n])-x[n].\\]\\[e_q\\sim\\mathcal U(-\\Delta/2,\\Delta/2).\\]\\[E[e_q]=0,\\qquad\\sigma_q^2=\\Delta^2/12.\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "误差由输入和台阶确定",
+              "body": "沿用01.01节的等宽区间、中心重建电平和未过载的约定。每个区间内，量化器输出固定，误差\\(e_q=Q(x)-x\\)随输入增加线性下降，从约\\(+\\Delta/2\\)变到约\\(-\\Delta/2\\)；跨过阈值后输出跳至下一电平，误差也跳升。图上半展示量化台阶，下半展示连续扫过这些电平所得锯齿误差。对输入为常数且未经抖动的序列，误差也为常数。此时误差即使落在半LSB以内，却可能有非零均值、直流谱线，并非白噪声。弱正弦或相干采样的周期信号也可能产生与信号有关的离散谱线。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "均匀近似的矩与白性条件",
+              "body": "若输入无过载、动态范围跨越多个量化区间，且密度在步长尺度上变化不大，则把误差边缘分布近似为均匀分布常有用。举例，连续输入在整个整数量化区间集合上恰为均匀分布时，每个区间的误差也均匀，故边缘分布恰为均匀。通过积分\\[E[e_q]=\\int_{-\\Delta/2}^{\\Delta/2}\\frac e\\Delta\\,de=0.\\]\\[E[e_q^2]=\\frac1\\Delta\\int_{-\\Delta/2}^{\\Delta/2}e^2\\,de=\\frac{\\Delta^2}{12}.\\]零均值时均方等于方差。**白量化噪声**（White quantization noise）还要求不同时刻误差不相关且方差恒定，于是\\(R_e[k]=\\sigma_q^2\\delta[k]\\)。输入样本独立且同分布时，无记忆确定量化器产生的误差样本也独立同分布，但同一时刻的误差仍由输入决定，通常不独立于该输入。合适的加性随机抖动（Dither）可改善误差与信号的关系，具体分布、是否减去抖动及噪声代价须另行设计；不能声称任意抖动都保证独立。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "满量程正弦SQNR与带内噪声",
+              "body": "若输入为未削顶、峰峰值接近满量程跨度的零均值正弦，则峰值近似\\(A=V_{\\mathrm{range}}/2\\)，信号均方功率为\\(A^2/2\\)。采用前述均匀模型时，量化误差均方为\\(\\Delta^2/12\\)，因此\\[\\mathrm{SQNR}=\\frac{A^2/2}{\\Delta^2/12}\\approx\\frac32\\,2^{2N}.\\]\\[\\mathrm{SQNR}_{\\mathrm{dB}}\\approx6.02N+1.76.\\]这仅计算理想量化误差；更小的幅值、非均匀误差、过载或硬件噪声及非线性不满足这一满量程结果。如果误差是白的，采用物理频率的双边PSD，则\\(S_e(f)=\\Delta^2/(12F_s)\\)（\\(-F_s/2\\le f<F_s/2\\)）。只保留双边信号带宽\\(|f|\\le B<F_s/2\\)的理想滤波器，带内噪声功率为\\[P_{e,\\mathrm{in}}=\\frac{\\Delta^2}{12}\\frac{2B}{F_s}.\\]在白性、带宽和步长不变的前提下，采样率翻倍并正确低通抽取会使带内噪声功率减半、SQNR提高约\\(3.01\\,\\mathrm{dB}\\)。不滤除带外噪声、噪声非白或抽取产生混叠时不能直接这样估算。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "理想8位ADC，满量程跨度\\(2.56\\,\\mathrm V\\)，采用均匀误差模型。求步长、均方根误差和满量程正弦SQNR。",
+              "solution": "\\(\\Delta=2.56/256=10\\,\\mathrm{mV}\\)，\\(\\sigma_q=\\Delta/\\sqrt{12}\\approx2.887\\,\\mathrm{mV}\\)。若采用接近满量程的正弦，\\(\\mathrm{SQNR}_{\\mathrm{dB}}\\approx6.02\\times8+1.76\\approx49.92\\,\\mathrm{dB}\\)。实际信号必须避免过载。"
+            },
+            {
+              "prompt": "量化步长\\(\\Delta=1\\,\\mathrm V\\)，用区间中心重建。输入反复保持\\(0.2\\,\\mathrm V\\)，其所在区间为\\([0,1)\\,\\mathrm V\\)。此时误差是否等效为零均值白噪声？",
+              "solution": "输出总是\\(0.5\\,\\mathrm V\\)，误差总是\\(0.3\\,\\mathrm V\\)。时间平均误差为\\(0.3\\,\\mathrm V\\)，均方为\\(0.09\\,\\mathrm{V^2}\\)，去均值后的方差为零。这个确定性常量误差不满足所假设的零均值均匀噪声；不能把\\(1/12\\,\\mathrm{V^2}\\)套作这个输入的实际误差方差。"
+            }
+          ],
+          "example": "理想8位ADC，满量程跨度\\(2.56\\,\\mathrm V\\)，采用均匀误差模型。求步长、均方根误差和满量程正弦SQNR。",
+          "mistake": "误差小于半LSB不推出零均值、白性或独立；均匀模型和满量程正弦SQNR均需适用条件。",
+          "diagram": "ms-quantization-error"
+        },
+        {
+          "id": "mixed-signal-sampling-quantization-anti-alias-front-end",
+          "title": "抗混叠滤波与重建接口",
+          "english": "Analog anti-alias and reconstruction interface",
+          "number": "01.04",
+          "definition": "**模拟抗混叠滤波器**（Analog anti-aliasing filter）位于ADC之前，限制即将采样的连续时间信号频谱。数字处理之后若需要还原模拟输出，DAC常先产生保持波形，再由**重建滤波器**（Reconstruction filter）削弱频谱镜像。两端的模拟滤波器与采样后数字滤波器解决的误差并不相同。",
+          "formula": "\\[f_{\\mathrm{image}}=kF_s\\pm f,\\quad k\\in\\mathbb Z.\\]\\[H_{\\mathrm{hold}}(f)=e^{-j\\pi fT_s}\\operatorname{sinc}(fT_s).\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "先说信号带宽和允许混叠",
+              "body": "设ADC采样率为\\(F_s\\)，希望最终保留基带\\(|f|\\le B<F_s/2\\)。正频率的输入干扰只要处于\\([F_s-B,F_s+B]\\)就会折叠到目标基带；更高整数倍附近也有相同问题。例如\\(F_s=20\\,\\mathrm{kHz},B=2\\,\\mathrm{kHz}\\)，\\(18\\,\\mathrm{kHz}\\)干扰与\\(2\\,\\mathrm{kHz}\\)余弦采样后无法区分。若仅关注该窄基带且采样后有合适低通，可以允许从\\(B\\)到\\(F_s-B\\)的模拟滤波过渡区；若必须保留全部 Nyquist 频带，则需考虑更严格的带边与阻带定义。任何会折返到保留频带的信号、噪声或强干扰，应在ADC前控制。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "由通带和阻带要求估算模拟滤波",
+              "body": "实际滤波器拥有有限阶数。一个教学设计是连续时间Butterworth低通，在截止物理频率\\(f_c\\)处幅度为\\(1/\\sqrt2\\)，阶数\\(p\\)的幅频为\\[|H_a(f)|=\\frac1{\\sqrt{1+(f/f_c)^{2p}}}.\\]假定已给定截止频率，可用目标通带边缘和最早折回的干扰频率分别检验衰减\\(A_{\\mathrm{dB}}(f)=10\\log_{10}(1+(f/f_c)^{2p})\\)。实际还需结合输入动态范围、最强干扰、ADC可接受混叠和驱动器建立需求制定规格。即使数字滤波器可以滤除采样后的带外信号，也无法区分已经折返至同频率的成分；串联模拟滤波器对通带幅相与相邻采样建立同样有影响。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "DAC保持与模拟重建",
+              "body": "零阶保持（Zero-order hold, ZOH）把每个数字样本的模拟值保持一个采样周期\\(T_s=1/F_s\\)。若模型以周期为宽、面积归一的矩形脉冲响应表达，则其傅里叶变换为本节公式，定义\\(\\operatorname{sinc}(u)=\\sin(\\pi u)/(\\pi u)\\)且\\(\\operatorname{sinc}(0)=1\\)。这是相对直流增益的保持响应；将数字值以具体的物理幅度保持时还须按脉冲序列的幅度尺度换算。除了频谱镜像，保持还造成基带内的sinc幅度下垂和半个采样周期的线性相位延时。重建模拟低通用于去除镜像，但并不自动补偿全部带内下垂，实际可按幅相指标进行补偿。图给出正频率目标带边、最早折回点和第一个镜像位置，强调ADC前和DAC后的模拟滤波均不可用数字滤波随意替代。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取\\(F_s=20\\,\\mathrm{kHz}, B=2\\,\\mathrm{kHz}\\)。假设仅对目标基带设计，选\\(f_c=4\\,\\mathrm{kHz}\\)的Butterworth模拟低通，要求\\(18\\,\\mathrm{kHz}\\)至少衰减\\(40\\,\\mathrm{dB}\\)且\\(2\\,\\mathrm{kHz}\\)损失不超过\\(0.1\\,\\mathrm{dB}\\)。选择最低阶数。",
+              "solution": "阻带要求化为\\(1+4.5^{2p}\\ge10^4\\)。于是\\(p\\ge\\ln(9999)/(2\\ln 4.5)\\approx3.062\\)，最小整数为\\(4\\)。此时在\\(18\\,\\mathrm{kHz}\\)衰减约\\(52.26\\,\\mathrm{dB}\\)，在\\(2\\,\\mathrm{kHz}\\)损失\\(10\\log_{10}(1+0.5^8)\\approx0.017\\,\\mathrm{dB}\\)，两项均满足。此算例只核验理想幅频要求，不等于完成实际模拟电路设计。"
+            },
+            {
+              "prompt": "同样采样率下，理想零阶保持DAC输出的\\(2\\,\\mathrm{kHz}\\)正弦，其相对直流增益幅值和附加相位是多少？",
+              "solution": "\\(fT_s=0.1\\)，幅度\\(\\sin(0.1\\pi)/(0.1\\pi)\\approx0.9836\\)，约\\(-0.143\\,\\mathrm{dB}\\)。线性相位为\\(-\\pi fT_s=-0.1\\pi=-18^\\circ\\)。频谱镜像中心在整数倍\\(F_s\\)，还需合适模拟重建滤波器抑制镜像。"
+            }
+          ],
+          "example": "取\\(F_s=20\\,\\mathrm{kHz}, B=2\\,\\mathrm{kHz}\\)。假设仅对目标基带设计，选\\(f_c=4\\,\\mathrm{kHz}\\)的Butterworth模拟低通，要求\\(18\\,\\mathrm{kHz}\\)至少衰减\\(40\\,\\mathrm{dB}\\)且\\(2\\,\\mathrm{kHz}\\)损失不超过\\(0.1\\,\\mathrm{dB}\\)。选择最低阶数。",
+          "mistake": "ADC前模拟滤波用于阻止不可逆折返；DAC后模拟滤波用于抑制镜像，且保持本身并不等于理想重建。",
+          "diagram": "ms-interface"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：两个输入的量化误差统计",
+          "language": "python",
+          "intro": "Python 3 标准库的精确有理数计算。比较同一个无记忆均匀量化器作用于常量输入和均匀中点网格时的实际误差。",
+          "code": "from fractions import Fraction as F\n\ndef q(x):\n    # 单位步长、区间中心重建；本例只使用 [0,4) 的输入\n    if not 0 <= x < 4:\n        raise ValueError(\"outside range\")\n    return F(x // 1) + F(1, 2)\n\ndef statistics(xs):\n    e = [q(x)-x for x in xs]\n    m = sum(e)/len(e)\n    var = sum((v-m)**2 for v in e)/len(e)\n    return m, var\n\n# 常值输入：确定的误差; 等间隔中点网格近似均匀扫过4个区间\ndc = [F(1,5)] * 400\ngrid = [F(2*i+1, 200) for i in range(400)]\nfor name, data in [(\"constant\", dc), (\"uniform grid\", grid)]:\n    mean, var = statistics(data)\n    print(f\"{name}: mean={float(mean):.6f}, variance={float(var):.6f}\")",
+          "explanation": [
+            "常值输入输出同一个码，误差不变，去均值后方差为零。",
+            "等间隔网格覆盖四个等宽量化区间，有限样本方差接近理论均匀误差方差；它是确定性有限网格，不代表白噪声或独立随机样本。",
+            "仅计算无过载的输入，边界外主动报错，避免把削顶当作普通量化误差。"
+          ],
+          "output": "constant: mean=0.300000, variance=0.000000\nuniform grid: mean=0.000000, variance=0.083325"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "control-theory-time-domain",
+      "chapterTitle": "时域性能与稳定性",
+      "intro": "本章承接动态系统建模，讨论闭环输出的快慢、振荡、稳定性与跟踪误差，并用 Routh 表把三阶及更高阶的稳定检查化为代数运算。已有的二阶动态网络与环路建模不重复推导；频域裕度和补偿另章介绍。",
+      "lessons": [
+        {
+          "id": "control-theory-time-domain-step",
+          "title": "阶跃响应、超调与调节时间",
+          "english": "Step response, overshoot and settling time",
+          "number": "02.01",
+          "definition": "**阶跃响应**（Step response）是系统在规定初态下对突然改变并保持的输入所产生的输出；这里用零初态、单位参考阶跃。**超调量**（Overshoot）和**调节时间**（Settling time）分别衡量输出超过最终值的程度，以及它进入并始终保持在给定误差带所需的时间。",
+          "formula": "\\[T(s)=\\frac{Y(s)}{R(s)},\\quad R(s)=\\frac1s\\]\\[Y(s)=\\frac{T(s)}s\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "从波形读取性能",
+              "body": "前一章已从反馈框图得到参考到输出的闭环传递函数 \\(T(s)\\)。此处不重新推导框图。对于稳定系统、初值为零且终值 \\(y_\\infty>0\\)，常见的**上升时间**（Rise time）是在最终变化量的10%至90%之间首次经过的时间差，必须注明口径。若有超调，峰值 \\(y_p\\) 对终值的相对超出量为 \\(M_p=(y_p-y_\\infty)/y_\\infty\\)；无超调时取0。对误差带 \\(\\pm2\\%\\)，调节时间 \\(t_s\\) 是第一次从此以后 \\(|y(t)-y_\\infty|\\le0.02|y_\\infty|\\) 恒成立的时刻，不是第一次进入带内。对于负终值或非零初始值，应先说明按最终变化量和方向归一化的定义。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "标准二阶参考模型",
+              "body": "二阶网络的自然响应已在电路理论中介绍。这里把其形式用于无有限零点、单位直流增益的标准闭环模型：\\[T(s)=\\frac{\\omega_n^2}{s^2+2\\zeta\\omega_ns+\\omega_n^2}.\\]其中 \\(\\omega_n>0\\) 为自然角频率，\\(\\zeta\\) 为无量纲阻尼比；在 \\(0<\\zeta<1\\) 的欠阻尼条件下，\\(\\omega_d=\\omega_n\\sqrt{1-\\zeta^2}\\)。将 \\(T(s)/s\\) 展开并反变换，得到 \\[\\begin{aligned}y(t)&=1-e^{-\\zeta\\omega_n t}\\Bigl[\\cos(\\omega_dt)\\\\&\\quad+\\frac{\\zeta}{\\sqrt{1-\\zeta^2}}\\sin(\\omega_dt)\\Bigr].\\end{aligned}\\]对时间求导，首个峰值在 \\(t_p=\\pi/\\omega_d\\)，代入即得 \\(M_p=e^{-\\pi\\zeta/\\sqrt{1-\\zeta^2}}\\)。图中实际采样此解析式，而非手画波形。临界阻尼或过阻尼标准模型没有这类振荡超调，上述峰值公式不适用。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "误差包络与近似的范围",
+              "body": "由正弦、余弦合成知 \\(|1-y(t)|\\le e^{-\\zeta\\omega_n t}/\\sqrt{1-\\zeta^2}\\)。因此2%带的一个保证时间是\\[t_{\\rm bound}=\\frac{\\ln\\!\\bigl(1/(0.02\\sqrt{1-\\zeta^2})\\bigr)}{\\zeta\\omega_n}.\\]常见估算 \\(t_s\\approx4/(\\zeta\\omega_n)\\) 来自指数衰减的近似，不是对所有阻尼比的严格等式。实际调节时间可由解析式或可靠数值轨迹求最后一次越带；存在明显零点、其他慢极点、饱和或时变现象时，不应直接套用标准二阶指标。"
+            }
+          ],
+          "example": "取 \\(\\zeta=0.5,\\ \\omega_n=2\\,\\mathrm{rad/s}\\)，求首峰时间、超调百分比及2%包络保证时间。",
+          "examples": [
+            {
+              "prompt": "取 \\(\\zeta=0.5,\\ \\omega_n=2\\,\\mathrm{rad/s}\\)，求首峰时间、超调百分比及2%包络保证时间。",
+              "solution": "\\(\\omega_d=\\sqrt3\\,\\mathrm{rad/s}\\)，故 \\(t_p=\\pi/\\sqrt3\\approx1.814\\,\\mathrm s\\)，\\(100M_p\\approx16.30\\%\\)。\\(\\zeta\\omega_n=1\\,\\mathrm{s^{-1}}\\)，保证时间 \\(t_{\\rm bound}\\approx4.056\\,\\mathrm s\\)，近似式给4秒；前者是包络保证值，不冒称真实最后越带时刻。"
+            }
+          ],
+          "mistake": "进入误差带一次不代表已经调节完毕；二阶近似只在明确模型和口径下使用。",
+          "diagram": "cttd-step"
+        },
+        {
+          "id": "control-theory-time-domain-stability",
+          "title": "闭环极点与稳定性条件",
+          "english": "Closed-loop poles and stability conditions",
+          "number": "02.02",
+          "definition": "**内部渐近稳定性**（Internal asymptotic stability）要求零输入下任意有限初态的内部状态随时间趋于零；对有限维连续时间线性时不变模型，等价于闭环状态矩阵的全部特征值实部严格为负。**有界输入有界输出稳定性**（BIBO stability）仅关心零初态下有界输入能否产生有界输出，二者的适用对象不同。",
+          "formula": "\\[\\dot x=A_{\\rm cl}x+Br\\]\\[\\lambda_i(A_{\\rm cl})\\in\\{s:\\operatorname{Re}s<0\\}\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "自然模态与左右半平面",
+              "body": "对于单根 \\(p=\\sigma+j\\omega\\)，对应自然模态包含 \\(e^{pt}=e^{\\sigma t}e^{j\\omega t}\\)。实部 \\(\\sigma\\) 决定包络增长或衰减，虚部 \\(\\omega\\) 决定振荡角频率。若 \\(\\sigma<0\\)，该模态衰减；若 \\(\\sigma>0\\)，通常增长。虚轴简单根可有不衰减振荡或常量，不能称为渐近稳定；重根伴随非平凡 Jordan 块可能产生随时间增大的多项式因子。这个结果来自矩阵指数，稳定边界不应误画成左半平面的一部分。图中点仅示意模态类别，不是某个单一系统的实际极点。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "外部通道与内部隐藏模态",
+              "body": "对因果、有限维、连续时间、适当有理传递函数，BIBO 稳定等价于约分后每个真正极点严格位于左半平面。内部稳定须检查完整闭环实现的特征值；最小实现中，传递函数极点与状态矩阵特征值一致。若有不可控或不可观的模态，参考到输出传递函数可能看不到不稳定状态。例如 \\(\\dot x_1=-x_1+r\\)、\\(\\dot x_2=x_2\\)、\\(y=x_1\\)，零初态外部传递函数为 \\(1/(s+1)\\)，但 \\(x_2(0)\\ne0\\) 时隐藏状态发散。不能靠不稳定极零相消宣布整个闭环安全稳定。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "把稳定与跟踪品质分开",
+              "body": "闭环极点均在左半平面是内部稳定的线性判据，并不能单独保证快速、低超调、误差小。极点接近虚轴时衰减慢；如果有复杂零点或模态权重，单凭离虚轴距离不能推断准确阶跃形状。对于离散时间模型，内部渐近稳定要求所有闭环特征值满足 \\(|z_i|<1\\)，而非实部为负。转换或采样控制的稳定性判断应先确认时间域和模型。"
+            }
+          ],
+          "example": "比较 \\(T_1(s)=1/(s+2)\\) 与 \\(T_2(s)=1/(s^2+4)\\)；按因果最小实现分别判断内部渐近稳定及BIBO稳定。",
+          "examples": [
+            {
+              "prompt": "比较 \\(T_1(s)=1/(s+2)\\) 与 \\(T_2(s)=1/(s^2+4)\\)；按因果最小实现分别判断内部渐近稳定及BIBO稳定。",
+              "solution": "前者唯一极点 \\(-2\\)，内部渐近稳定且BIBO稳定；后者极点 \\(\\pm j2\\)，零输入振荡不衰减，非渐近稳定。对频率 \\(2\\,\\mathrm{rad/s}\\) 的有界持续正弦输入会产生共振增长，故也非BIBO稳定。"
+            }
+          ],
+          "mistake": "虚轴简单根不是渐近稳定；看见约分后的稳定传递函数不等于验证了隐藏状态。",
+          "diagram": "cttd-poles"
+        },
+        {
+          "id": "control-theory-time-domain-error",
+          "title": "稳态误差及系统型别",
+          "english": "Steady-state error and system type",
+          "number": "02.03",
+          "definition": "**稳态误差**（Steady-state error）是当时间趋于无穷时，参考与反馈比较点误差 \\(e(t)\\) 的有限极限（若存在）。**系统型别**（System type）是在标准单位负反馈结构下，环路传递函数在原点的净极点阶数；它与稳定闭环对多项式参考信号的跟踪能力相关。",
+          "formula": "\\[E(s)=\\frac{R(s)}{1+L(s)}\\]\\[e_{\\rm ss}=\\lim_{s\\to0}sE(s)\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "终值定理先检查条件",
+              "body": "设单位负反馈的环路传递函数 \\(L(s)\\) 为参考比较之后到输出的前向乘积，零初态且没有其他扰动，则 \\(E(s)=R(s)-Y(s)\\)。将 \\(Y=L E\\) 代入得到上式。在使用拉普拉斯终值定理前，须保证所考察 \\(sE(s)\\) 的所有极点严格在左半平面；在有限维有理情形该条件保证有限终值。对于有发散或不衰减项的误差信号，直接取 \\(s\\to0\\) 得到的代数值不是真实极限。非单位反馈时比较点误差通常不等于物理输出跟踪误差；应重新写误差定义。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "误差常数和输入的阶数",
+              "body": "定义 \\(K_p=\\lim_{s\\to0}L(s)\\)、\\(K_v=\\lim_{s\\to0}sL(s)\\)、\\(K_a=\\lim_{s\\to0}s^2L(s)\\)。对于单位阶跃 \\(r(t)=1\\)、单位斜坡 \\(r(t)=t\\)、单位加速度型抛物线 \\(r(t)=t^2/2\\)（时间单位固定），对应拉普拉斯变换为 \\(1/s,1/s^2,1/s^3\\)。在闭环稳定并满足终值条件时，有限误差依次为 \\(1/(1+K_p),1/K_v,1/K_a\\)。当零误差常数导致形式分母为零时，常规正增益标准型别下表示无法实现有限跟踪误差而非某个有限数；须检查实际误差是否发散。原点的净积分极点越多，低频跟踪越强，但不能因此宣称闭环一定稳定。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "从具体环路看型别",
+              "body": "取 \\(L_0(s)=3/(s+1)\\)，型别0，得到稳定闭环 \\(T_0(s)=3/(s+4)\\)，单位阶跃终值 \\(3/4\\)；误差为 \\(1/4\\)。图中展示此真实解析轨迹与参考的终值差。再取 \\(L_1(s)=2/[s(s+2)]\\)，型别1，闭环特征多项式 \\(s^2+2s+2\\)，极点 \\(-1\\pm j\\)，稳定。此时单位阶跃误差零；单位斜坡误差 \\(1/K_v\\)，其中 \\(K_v=1\\)。不要把输入幅度、参考斜率、输出单位和误差常数混在一起；任意斜率的线性跟踪误差应相应乘该斜率。"
+            }
+          ],
+          "example": "对于单位负反馈 \\(L(s)=6/[s(s+3)]\\)，求型别、单位阶跃及单位斜坡的稳态误差。",
+          "examples": [
+            {
+              "prompt": "对于单位负反馈 \\(L(s)=6/[s(s+3)]\\)，求型别、单位阶跃及单位斜坡的稳态误差。",
+              "solution": "闭环特征多项式 \\(s^2+3s+6\\) 的根实部 \\(-1.5\\)，故参考误差终值可合法求取。环路在原点有一个未相消极点，是型别1。\\(K_p\\to+\\infty\\) 故阶跃误差0；\\(K_v=6/3=2\\)，斜坡误差 \\(1/2\\)。"
+            }
+          ],
+          "mistake": "型别是环路的原点净极点数，不是闭环分母阶数；先判断稳定才能用终值定理。",
+          "diagram": "cttd-error"
+        },
+        {
+          "id": "control-theory-time-domain-routh",
+          "title": "Routh–Hurwitz 稳定性判据",
+          "english": "Routh–Hurwitz stability criterion",
+          "number": "02.04",
+          "definition": "**Routh–Hurwitz 稳定性判据**（Routh–Hurwitz stability criterion）通过实系数特征多项式的系数构造 Routh 表，判断其根是否全部在左半平面，以及在适当处理特殊行后统计右半平面根的个数，不必逐个求根。",
+          "formula": "\\[P(s)=a_ns^n+a_{n-1}s^{n-1}+\\cdots+a_0\\]\\[b_1=\\frac{a_{n-1}a_{n-2}-a_na_{n-3}}{a_{n-1}}\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "从系数到 Routh 表",
+              "body": "假设多项式实系数，最高次系数 \\(a_n>0\\)，缺项补零。首行按 \\(a_n,a_{n-2},a_{n-4},\\ldots\\) 排列，第二行按 \\(a_{n-1},a_{n-3},\\ldots\\) 排列。以后若相邻两行分别为 \\((u_1,u_2,\\ldots)\\)、\\((v_1,v_2,\\ldots)\\)，且 \\(v_1\\ne0\\)，则新行第 \\(j\\) 元素为 \\((v_1u_{j+1}-u_1v_{j+1})/v_1\\)。直至常数行。正常无特殊行时，第一列符号变化次数等于右半平面根数（含重数）；第一列严格同号且无虚轴根才是严格 Hurwitz。所有系数为正是严格稳定的必要条件，不是高阶的充分条件。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "三阶条件与原创数例",
+              "body": "对于 \\(P(s)=s^3+a s^2+b s+c\\)，Routh 第一列为 \\(1,a,(ab-c)/a,c\\)。严格稳定等价于 \\(a>0,b>0,c>0,ab>c\\)。例如 \\(P(s)=s^3+4s^2+5s+K\\)，当 \\(0<K<20\\) 时严格稳定。图示取 \\(K=8\\)，第一列 \\(1,4,3,8\\) 全正；若 \\(K=24\\)，第一列 \\(1,4,-1,24\\) 有两次符号变化，故有两个右半平面根。也可检验边界 \\(K=20\\) 时 \\(P=(s+4)(s^2+5)\\)，存在虚轴根。\\(K=0\\) 时有原点根，亦非严格稳定。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "零首元素与整行零的特殊规则",
+              "body": "若某行首元素零而其余非零，不能直接除零，应以正小量 \\(\\epsilon\\) 替代并在 \\(\\epsilon\\to0^+\\) 下分析表的符号。若出现整行零，则上一行系数构成辅助多项式，按该行对应幂次组成，再将其导数系数填入零行继续；整行零指示关于原点对称的根，不自动等同于只有虚轴根，应检查辅助多项式的根及重数。含虚轴根或原点根的边界不可判为严格渐近稳定。对于完整闭环特征多项式，本判据也不能用约分后的单通道表达式替代。"
+            }
+          ],
+          "example": "判断 \\(P(s)=s^3+3s^2+2s+9\\) 的严格稳定性，给出右半平面根数。",
+          "examples": [
+            {
+              "prompt": "判断 \\(P(s)=s^3+3s^2+2s+9\\) 的严格稳定性，给出右半平面根数。",
+              "solution": "第一列为 \\(1,3,(6-9)/3,9\\)，即 \\(1,3,-1,9\\)。符号由正到负、再由负到正共两次，故存在两个右半平面根，不严格稳定。尽管系数均为正，仍然不稳定。"
+            }
+          ],
+          "mistake": "Routh 第一列为正不是“所有原多项式系数为正”；遇零行需特殊处理，虚轴根不是严格稳定。",
+          "diagram": "cttd-routh"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：闭环性能与三阶 Routh 表",
+          "language": "python",
+          "intro": "用 Python 3 标准库计算标准二阶模型的性能，以及两个普通三阶多项式的 Routh 第一列；不适用于特殊零行。",
+          "code": "from math import sqrt, pi, exp, log\n\n# 标准欠阻尼二阶模型的峰值与误差包络保证时间。\nzeta, wn = 0.5, 2.0\nwd = wn * sqrt(1 - zeta*zeta)\npeak_time = pi / wd\novershoot = 100 * exp(-pi*zeta/sqrt(1-zeta*zeta))\nbound = log(1/(0.02*sqrt(1-zeta*zeta))) / (zeta*wn)\nprint(f\"tp={peak_time:.3f} s, overshoot={overshoot:.2f}%, bound={bound:.3f} s\")\n# 仅普通三阶情形，无零首元素或整行零。\nfor k in (8, 24):\n    first = [1, 4, (4*5-k)/4, k]\n    changes = sum(a*b < 0 for a,b in zip(first,first[1:]))\n    print(f\"K={k}: first={first}, right-plane roots={changes}\")",
+          "explanation": [
+            "从标准欠阻尼模型计算第一峰值、超调及2%误差包络保证时间。",
+            "按三阶系数递推；相邻第一列元素异号即计一次符号改变。"
+          ],
+          "output": "tp=1.814 s, overshoot=16.30%, bound=4.056 s\nK=8: first=[1, 4, 3.0, 8], right-plane roots=0\nK=24: first=[1, 4, -1.0, 24], right-plane roots=2"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -12540,6 +12969,46 @@ window.ATLAS_FOCUS = {
     "network-response-cascade": {
       "caption": "两级相同的电阻分压直接级联，输入10 V、末端无额外负载：中点4 V、输出2 V；并非独立相乘得到2.5 V。",
       "body": "<path d=\"M25 60L45 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"45\" y=\"50\" width=\"48\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M93 60L150 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"150\" y=\"50\" width=\"48\" height=\"20\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M198 60L266 60\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M120 60L120 88\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"110\" y=\"88\" width=\"20\" height=\"33\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M120 121L120 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M266 60L266 88\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><rect x=\"256\" y=\"88\" width=\"20\" height=\"33\" rx=\"2\" stroke=\"#627d97\" stroke-width=\"1.7\" fill=\"none\"/><path d=\"M266 121L266 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M25 140L266 140\" stroke=\"#718aa5\" stroke-width=\"1.8\" fill=\"none\"/><circle cx=\"120\" cy=\"60\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"266\" cy=\"60\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"120\" cy=\"140\" r=\"3\" fill=\"#d7e5f4\"/><circle cx=\"266\" cy=\"140\" r=\"3\" fill=\"#d7e5f4\"/><text x=\"69\" y=\"45\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"174\" y=\"45\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"143\" y=\"111\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"288\" y=\"111\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R</text><text x=\"28\" y=\"85\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">10 V</text><text x=\"120\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4 V</text><text x=\"266\" y=\"33\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">2 V</text><text x=\"153\" y=\"164\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">R = 1 kΩ</text>"
+    },
+    "ctl-model-thermal": {
+      "caption": "能量收支：加热与扰动进入储热块，散热离开；温差是储热状态，测量输出可另行定义。",
+      "body": "<rect x=\"103\" y=\"59\" width=\"124\" height=\"62\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"165\" y=\"84\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">储热状态</text><text x=\"165\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">温差</text><path d=\"M20 78L103 78\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M103 78L97.03 81.66M103 78L97.03 74.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"54\" y=\"52\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">加热</text><path d=\"M165 22L165 59\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M165 59L161.34 53.03M165 59L168.66 53.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"223\" y=\"32\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">扰动</text><path d=\"M227 88L316 88\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 88L310.03 91.66M316 88L310.03 84.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"278\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">测量</text><path d=\"M165 121L165 158\" fill=\"none\" stroke=\"#C17B39\" stroke-width=\"2\"/><path d=\"M165 158L161.34 152.03M165 158L168.66 152.03\" fill=\"none\" stroke=\"#C17B39\" stroke-width=\"2\"/><text x=\"218\" y=\"151\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">散热</text>"
+    },
+    "ctl-model-tangent": {
+      "caption": "以工作点为原点的散热增量局部示意：曲线与斜率为4的切线在原点相切；偏差的增量平方项在远离原点时更明显。横轴温差增量，纵轴散热功率增量。",
+      "body": "<path d=\"M32 95L307 95\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M165 160L165 20\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"65.00,138.52 70.00,136.86 75.00,135.15 80.00,133.38 85.00,131.56 90.00,129.68 95.00,127.75 100.00,125.76 105.00,123.72 110.00,121.63 115.00,119.48 120.00,117.28 125.00,115.02 130.00,112.71 135.00,110.34 140.00,107.92 145.00,105.44 150.00,102.92 155.00,100.33 160.00,97.69 165.00,95.00 170.00,92.25 175.00,89.45 180.00,86.60 185.00,83.68 190.00,80.72 195.00,77.70 200.00,74.63 205.00,71.50 210.00,68.32 215.00,65.08 220.00,61.79 225.00,58.44 230.00,55.04 235.00,51.59 240.00,48.08 245.00,44.52 250.00,40.90 255.00,37.23 260.00,33.50 265.00,29.72\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"3\"/><path d=\"M65 149.4L265 40.6\" stroke=\"#527DA6\" stroke-dasharray=\"6 4\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"165\" cy=\"95\" r=\"4\" fill=\"#17334F\"/><text x=\"65\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−8</text><text x=\"165\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"265\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">8</text><text x=\"48\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#087e76\">真实曲线</text><text x=\"235\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#345973\">切线</text>"
+    },
+    "ctl-model-feedback": {
+      "caption": "参考R先与负反馈测量比较，再经控制器K；入口扰动D加在对象G前，输出Y进入单位或一般传感器H；测量噪声N加在H之后，返回负号输入。图示各块连接关系，所有符号对应正文。",
+      "body": "<text x=\"13\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">R</text><path d=\"M25 60L55 60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M55 60L49.03 63.66M55 60L49.03 56.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"65\" cy=\"60\" r=\"10\" stroke=\"#527DA6\" fill=\"#F4F7FA\"/><text x=\"65\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M75 60L100 60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M100 60L94.03 63.66M100 60L94.03 56.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"100\" y=\"43\" width=\"43\" height=\"34\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"121\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">K</text><path d=\"M143 60L167 60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M167 60L161.03 63.66M167 60L161.03 56.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"177\" cy=\"60\" r=\"10\" stroke=\"#527DA6\" fill=\"#F4F7FA\"/><text x=\"177\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M177 18L177 50\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M177 50L173.34 44.03M177 50L180.66 44.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"197\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">D</text><path d=\"M187 60L216 60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M216 60L210.03 63.66M216 60L210.03 56.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"216\" y=\"43\" width=\"44\" height=\"34\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"238\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">G</text><path d=\"M260 60L302 60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M302 60L296.03 63.66M302 60L296.03 56.34\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"316\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Y</text><path d=\"M280 60L280 127\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M280 127L244 127\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M244 127L249.97 123.34M244 127L249.97 130.66\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"196\" y=\"110\" width=\"48\" height=\"34\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"220\" y=\"133\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">H</text><path d=\"M196 127L166 127\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M166 127L171.97 123.34M166 127L171.97 130.66\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"156\" cy=\"127\" r=\"10\" stroke=\"#527DA6\" fill=\"#F4F7FA\"/><text x=\"156\" y=\"133\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M156 161L156 137\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M156 137L159.66 142.97M156 137L152.34 142.97\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"180\" y=\"167\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">N</text><path d=\"M146 127L65 127\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M65 127L70.97 123.34M65 127L70.97 130.66\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M65 127L65 70\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M65 70L68.66 75.97M65 70L61.34 75.97\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"48\" y=\"96\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−</text>"
+    },
+    "ms-sample-settling": {
+      "caption": "归一化残差为指数衰减。图选3位ADC半LSB门槛为满量程的1/16，于约2.77个时间常数达到；10位算例的门槛更严格。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">归一化建立误差</text><line x1=\"37\" y1=\"34\" x2=\"37\" y2=\"128\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"37\" y1=\"128\" x2=\"303\" y2=\"128\" stroke=\"#627d97\" stroke-width=\"1.6\"/><polyline points=\"37.000,37.000 39.550,41.438 42.100,45.660 44.650,49.676 47.200,53.496 49.750,57.129 52.300,60.586 54.850,63.873 57.400,67.001 59.950,69.976 62.500,72.806 65.050,75.498 67.600,78.058 70.150,80.494 72.700,82.811 75.250,85.015 77.800,87.111 80.350,89.105 82.900,91.002 85.450,92.807 88.000,94.523 90.550,96.156 93.100,97.709 95.650,99.186 98.200,100.591 100.750,101.928 103.300,103.200 105.850,104.409 108.400,105.560 110.950,106.654 113.500,107.695 116.050,108.685 118.600,109.627 121.150,110.523 123.700,111.376 126.250,112.187 128.800,112.958 131.350,113.691 133.900,114.389 136.450,115.053 139.000,115.684 141.550,116.285 144.100,116.856 146.650,117.400 149.200,117.917 151.750,118.409 154.300,118.876 156.850,119.321 159.400,119.745 161.950,120.147 164.500,120.530 167.050,120.895 169.600,121.241 172.150,121.571 174.700,121.884 177.250,122.183 179.800,122.466 182.350,122.736 184.900,122.993 187.450,123.237 190.000,123.469 192.550,123.690 195.100,123.901 197.650,124.100 200.200,124.291 202.750,124.472 205.300,124.644 207.850,124.807 210.400,124.963 212.950,125.111 215.500,125.252 218.050,125.386 220.600,125.514 223.150,125.635 225.700,125.750 228.250,125.860 230.800,125.964 233.350,126.064 235.900,126.158 238.450,126.248 241.000,126.333 243.550,126.415 246.100,126.492 248.650,126.565 251.200,126.635 253.750,126.702 256.300,126.765 258.850,126.825 261.400,126.883 263.950,126.937 266.500,126.989 269.050,127.038 271.600,127.085 274.150,127.130 276.700,127.172 279.250,127.213 281.800,127.251 284.350,127.288 286.900,127.322 289.450,127.355 292.000,127.387\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"2.6\"/><line x1=\"37\" y1=\"122.3125\" x2=\"303\" y2=\"122.3125\" stroke=\"#b86a27\" stroke-width=\"1.8\" stroke-dasharray=\"5 4\"/><line x1=\"178.40202483422883\" y1=\"35\" x2=\"178.40202483422883\" y2=\"128\" stroke=\"#b86a27\" stroke-width=\"1.6\" stroke-dasharray=\"4 4\"/><text x=\"30\" y=\"43\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"30\" y=\"134\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"177\" y=\"64\" text-anchor=\"middle\" style=\"font-size:18px;fill:#8e4d14\">门槛：1/16</text><text x=\"178.40202483422883\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2.77</text><text x=\"300\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t/τ</text>"
+    },
+    "ms-quantization-error": {
+      "caption": "等宽区间内输出电平恒定、误差由正半步长向负半步长下降；跨阈值后跳升。虚线表示电平转换，不是实测瞬态。横轴是输入电压，未过载。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">量化台阶</text><line x1=\"34\" y1=\"75\" x2=\"309\" y2=\"75\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"34\" y1=\"24\" x2=\"34\" y2=\"75\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"37\" y1=\"70\" x2=\"102\" y2=\"70\" stroke=\"#087e76\" stroke-width=\"2.4\"/><line x1=\"102\" y1=\"70\" x2=\"102\" y2=\"58\" stroke=\"#087e76\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"102\" y1=\"58\" x2=\"167\" y2=\"58\" stroke=\"#087e76\" stroke-width=\"2.4\"/><line x1=\"167\" y1=\"58\" x2=\"167\" y2=\"46\" stroke=\"#087e76\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"167\" y1=\"46\" x2=\"232\" y2=\"46\" stroke=\"#087e76\" stroke-width=\"2.4\"/><line x1=\"232\" y1=\"46\" x2=\"232\" y2=\"34\" stroke=\"#087e76\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"232\" y1=\"34\" x2=\"297\" y2=\"34\" stroke=\"#087e76\" stroke-width=\"2.4\"/><text x=\"48\" y=\"99\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">误差 e/Δ</text><line x1=\"37\" y1=\"130\" x2=\"307\" y2=\"130\" stroke=\"#627d97\" stroke-width=\"1.3\" stroke-dasharray=\"4 4\"/><line x1=\"37\" y1=\"112\" x2=\"102\" y2=\"148\" stroke=\"#ad621d\" stroke-width=\"2.3\"/><line x1=\"102\" y1=\"148\" x2=\"102\" y2=\"112\" stroke=\"#ad621d\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"102\" y1=\"112\" x2=\"167\" y2=\"148\" stroke=\"#ad621d\" stroke-width=\"2.3\"/><line x1=\"167\" y1=\"148\" x2=\"167\" y2=\"112\" stroke=\"#ad621d\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"167\" y1=\"112\" x2=\"232\" y2=\"148\" stroke=\"#ad621d\" stroke-width=\"2.3\"/><line x1=\"232\" y1=\"148\" x2=\"232\" y2=\"112\" stroke=\"#ad621d\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><line x1=\"232\" y1=\"112\" x2=\"297\" y2=\"148\" stroke=\"#ad621d\" stroke-width=\"2.3\"/><text x=\"31\" y=\"117\" text-anchor=\"end\" style=\"font-size:18px;fill:#8e4d14\">½</text><text x=\"31\" y=\"151\" text-anchor=\"end\" style=\"font-size:18px;fill:#8e4d14\">−½</text><text x=\"296\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入</text>"
+    },
+    "ms-interface": {
+      "caption": "20 kHz采样率、2 kHz目标基带示例，仅画正频率区间。ADC时18–22 kHz附近的干扰会折回基带；DAC保持输出在20 kHz附近可有镜像，图中方框只标频带位置而非真实谱形。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">目标带宽与镜像</text><line x1=\"31.0\" y1=\"100\" x2=\"307.0\" y2=\"100\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"31.0\" y=\"58\" width=\"23.0\" height=\"42\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.8\"/><rect x=\"238.0\" y=\"58\" width=\"46.0\" height=\"42\" fill=\"#F4DFBE\" stroke=\"#ad621d\" stroke-width=\"1.8\"/><text x=\"42.5\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">基带</text><text x=\"261.0\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">镜像</text><line x1=\"238.0\" y1=\"26\" x2=\"238.0\" y2=\"100\" stroke=\"#ad621d\" stroke-width=\"1.6\" stroke-dasharray=\"4 4\"/><line x1=\"31.0\" y1=\"100\" x2=\"31.0\" y2=\"106\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"31.0\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"54.0\" y1=\"100\" x2=\"54.0\" y2=\"106\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"54.0\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"146.0\" y1=\"100\" x2=\"146.0\" y2=\"106\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"146.0\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><line x1=\"238.0\" y1=\"100\" x2=\"238.0\" y2=\"106\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"238.0\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">18</text><line x1=\"284.0\" y1=\"100\" x2=\"284.0\" y2=\"106\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"284.0\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">22</text><text x=\"306\" y=\"146\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">kHz</text><text x=\"165\" y=\"167\" text-anchor=\"middle\" style=\"font-size:18px;fill:#8e4d14\">18 kHz 可折回到 2 kHz</text>"
+    },
+    "cttd-step": {
+      "caption": "单位阶跃响应：阻尼比0.5，自然角频率2 rad/s，横轴为秒。虚线为最终值，红点由解析峰值时间计算。",
+      "body": "<rect x=\"0\" y=\"0\" width=\"330\" height=\"176\" rx=\"8\" fill=\"#f5f8fc\"/><line x1=\"43\" y1=\"33\" x2=\"43\" y2=\"145\" stroke=\"#142e46\" stroke-width=\"2\"/><line x1=\"43\" y1=\"145\" x2=\"310\" y2=\"145\" stroke=\"#142e46\" stroke-width=\"2\"/><text x=\"24\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">y</text><text x=\"320\" y=\"168\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">t</text><text x=\"43\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><text x=\"303\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">5</text><text x=\"27\" y=\"64.84615384615385\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">1</text><line x1=\"39\" y1=\"58.846153846153854\" x2=\"310\" y2=\"58.846153846153854\" stroke=\"#57738d\" stroke-width=\"1.3\" stroke-dasharray=\"4 4\"/><polyline points=\"43.00,145.00 44.34,144.89 45.67,144.58 47.01,144.08 48.34,143.39 49.67,142.53 51.01,141.51 52.34,140.34 53.68,139.02 55.02,137.57 56.35,136.01 57.69,134.33 59.02,132.54 60.36,130.67 61.69,128.71 63.02,126.68 64.36,124.58 65.69,122.42 67.03,120.21 68.37,117.97 69.70,115.68 71.03,113.37 72.37,111.04 73.70,108.70 75.04,106.34 76.38,103.99 77.71,101.64 79.05,99.31 80.38,96.98 81.72,94.68 83.05,92.40 84.38,90.16 85.72,87.94 87.05,85.76 88.39,83.63 89.72,81.53 91.06,79.49 92.39,77.49 93.73,75.54 95.06,73.65 96.40,71.82 97.73,70.04 99.07,68.32 100.41,66.67 101.74,65.07 103.08,63.54 104.41,62.07 105.75,60.66 107.08,59.32 108.42,58.05 109.75,56.83 111.09,55.68 112.42,54.60 113.76,53.58 115.09,52.62 116.43,51.72 117.76,50.89 119.10,50.11 120.43,49.39 121.77,48.73 123.10,48.13 124.44,47.59 125.77,47.09 127.11,46.65 128.44,46.27 129.78,45.93 131.11,45.64 132.44,45.39 133.78,45.19 135.12,45.03 136.45,44.92 137.78,44.84 139.12,44.81 140.45,44.80 141.79,44.84 143.12,44.90 144.46,45.00 145.80,45.12 147.13,45.27 148.47,45.45 149.80,45.65 151.13,45.88 152.47,46.12 153.81,46.39 155.14,46.67 156.47,46.97 157.81,47.28 159.14,47.60 160.48,47.94 161.81,48.29 163.15,48.64 164.48,49.00 165.82,49.37 167.16,49.75 168.49,50.13 169.82,50.51 171.16,50.89 172.50,51.27 173.83,51.66 175.16,52.04 176.50,52.42 177.84,52.80 179.17,53.17 180.50,53.54 181.84,53.90 183.18,54.26 184.51,54.61 185.84,54.96 187.18,55.30 188.52,55.63 189.85,55.95 191.18,56.26 192.52,56.57 193.86,56.86 195.19,57.15 196.52,57.42 197.86,57.69 199.19,57.94 200.53,58.19 201.86,58.42 203.20,58.65 204.53,58.86 205.87,59.07 207.20,59.26 208.54,59.44 209.88,59.61 211.21,59.78 212.55,59.93 213.88,60.07 215.22,60.20 216.55,60.32 217.89,60.44 219.22,60.54 220.56,60.63 221.89,60.72 223.23,60.80 224.56,60.86 225.89,60.92 227.23,60.97 228.57,61.02 229.90,61.06 231.23,61.08 232.57,61.11 233.91,61.12 235.24,61.13 236.57,61.14 237.91,61.13 239.25,61.13 240.58,61.11 241.91,61.10 243.25,61.07 244.59,61.05 245.92,61.02 247.25,60.98 248.59,60.94 249.93,60.90 251.26,60.86 252.59,60.81 253.93,60.76 255.27,60.71 256.60,60.65 257.94,60.60 259.27,60.54 260.61,60.48 261.94,60.42 263.27,60.36 264.61,60.30 265.94,60.24 267.28,60.18 268.62,60.12 269.95,60.05 271.29,59.99 272.62,59.93 273.95,59.87 275.29,59.80 276.62,59.74 277.96,59.68 279.30,59.63 280.63,59.57 281.96,59.51 283.30,59.45 284.63,59.40 285.97,59.35 287.31,59.30 288.64,59.24 289.98,59.20 291.31,59.15 292.64,59.10 293.98,59.06 295.31,59.02 296.65,58.98 297.99,58.94 299.32,58.90 300.66,58.86 301.99,58.83 303.32,58.80 304.66,58.77 306.00,58.74 307.33,58.71 308.66,58.68 310.00,58.66\" fill=\"none\" stroke=\"#155b8a\" stroke-width=\"2.5\"/><circle cx=\"139.85688605010722\" cy=\"44.8001877692177\" r=\"5\" fill=\"#9b2626\"/><text x=\"184.85688605010722\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#9b2626\">首峰</text>"
+    },
+    "cttd-poles": {
+      "caption": "连续时间复平面模态示意：左半平面衰减，右半平面增长，虚轴点不属于严格稳定区域。",
+      "body": "<rect x=\"0\" y=\"0\" width=\"330\" height=\"176\" rx=\"8\" fill=\"#f5f8fc\"/><line x1=\"27\" y1=\"90\" x2=\"304\" y2=\"90\" stroke=\"#142e46\" stroke-width=\"2\"/><line x1=\"165\" y1=\"20\" x2=\"165\" y2=\"148\" stroke=\"#142e46\" stroke-width=\"2\"/><line x1=\"165\" y1=\"90\" x2=\"165\" y2=\"148\" stroke=\"#57738d\" stroke-width=\"1.5\"/><text x=\"302\" y=\"113\" text-anchor=\"end\" style=\"font-size:19px;fill:#142e46\">实部</text><text x=\"183\" y=\"22\" text-anchor=\"start\" style=\"font-size:19px;fill:#142e46\">虚部</text><text x=\"84\" y=\"42\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">衰减</text><text x=\"250\" y=\"42\" text-anchor=\"middle\" style=\"font-size:19px;fill:#9b2626\">增长</text><circle cx=\"88\" cy=\"65\" r=\"5\" fill=\"#176644\"/><circle cx=\"88\" cy=\"115\" r=\"5\" fill=\"#176644\"/><circle cx=\"238\" cy=\"65\" r=\"5\" fill=\"#9b2626\"/><circle cx=\"238\" cy=\"115\" r=\"5\" fill=\"#9b2626\"/><circle cx=\"165\" cy=\"49\" r=\"5\" fill=\"#155b8a\"/><text x=\"165\" y=\"168\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">不衰减边界</text>"
+    },
+    "cttd-error": {
+      "caption": "型别0闭环输出为指数上升响应，横轴为秒。上虚线参考为1，下虚线输出终值为0.75，红线表示稳态误差。",
+      "body": "<rect x=\"0\" y=\"0\" width=\"330\" height=\"176\" rx=\"8\" fill=\"#f5f8fc\"/><line x1=\"43\" y1=\"33\" x2=\"43\" y2=\"145\" stroke=\"#142e46\" stroke-width=\"2\"/><line x1=\"43\" y1=\"145\" x2=\"310\" y2=\"145\" stroke=\"#142e46\" stroke-width=\"2\"/><text x=\"24\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">y</text><text x=\"320\" y=\"168\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">t</text><text x=\"43\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><text x=\"303\" y=\"167\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">3</text><text x=\"27\" y=\"61.39999999999999\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">1</text><line x1=\"39\" y1=\"55.39999999999999\" x2=\"310\" y2=\"55.39999999999999\" stroke=\"#57738d\" stroke-width=\"1.3\" stroke-dasharray=\"4 4\"/><polyline points=\"43.00,145.00 44.34,141.09 45.67,137.40 47.01,133.93 48.34,130.66 49.67,127.58 51.01,124.68 52.34,121.95 53.68,119.38 55.02,116.96 56.35,114.68 57.69,112.53 59.02,110.51 60.36,108.60 61.69,106.81 63.02,105.12 64.36,103.53 65.69,102.03 67.03,100.62 68.36,99.29 69.70,98.04 71.03,96.86 72.37,95.75 73.70,94.71 75.04,93.72 76.38,92.79 77.71,91.92 79.05,91.10 80.38,90.32 81.72,89.59 83.05,88.91 84.38,88.26 85.72,87.65 87.06,87.08 88.39,86.54 89.72,86.03 91.06,85.55 92.40,85.10 93.73,84.67 95.06,84.27 96.40,83.90 97.73,83.54 99.07,83.21 100.41,82.89 101.74,82.60 103.08,82.32 104.41,82.05 105.75,81.81 107.08,81.57 108.41,81.35 109.75,81.15 111.09,80.95 112.42,80.77 113.76,80.59 115.09,80.43 116.42,80.28 117.76,80.13 119.09,80.00 120.43,79.87 121.77,79.75 123.10,79.64 124.44,79.53 125.77,79.43 127.11,79.33 128.44,79.24 129.78,79.16 131.11,79.08 132.44,79.01 133.78,78.94 135.12,78.87 136.45,78.81 137.78,78.75 139.12,78.69 140.45,78.64 141.79,78.59 143.12,78.55 144.46,78.50 145.80,78.46 147.13,78.42 148.47,78.39 149.80,78.35 151.13,78.32 152.47,78.29 153.81,78.26 155.14,78.24 156.47,78.21 157.81,78.19 159.14,78.16 160.48,78.14 161.81,78.12 163.15,78.10 164.49,78.09 165.82,78.07 167.16,78.05 168.49,78.04 169.82,78.02 171.16,78.01 172.50,78.00 173.83,77.99 175.17,77.98 176.50,77.97 177.84,77.96 179.17,77.95 180.50,77.94 181.84,77.93 183.18,77.92 184.51,77.92 185.84,77.91 187.18,77.90 188.52,77.90 189.85,77.89 191.19,77.89 192.52,77.88 193.86,77.88 195.19,77.87 196.53,77.87 197.86,77.86 199.19,77.86 200.53,77.86 201.86,77.85 203.20,77.85 204.53,77.85 205.87,77.84 207.20,77.84 208.54,77.84 209.88,77.84 211.21,77.84 212.55,77.83 213.88,77.83 215.22,77.83 216.55,77.83 217.89,77.83 219.22,77.82 220.56,77.82 221.89,77.82 223.22,77.82 224.56,77.82 225.90,77.82 227.23,77.82 228.56,77.82 229.90,77.82 231.24,77.81 232.57,77.81 233.91,77.81 235.24,77.81 236.57,77.81 237.91,77.81 239.25,77.81 240.58,77.81 241.91,77.81 243.25,77.81 244.59,77.81 245.92,77.81 247.25,77.81 248.59,77.81 249.93,77.81 251.26,77.81 252.59,77.81 253.93,77.81 255.26,77.80 256.60,77.80 257.94,77.80 259.27,77.80 260.61,77.80 261.94,77.80 263.27,77.80 264.61,77.80 265.94,77.80 267.28,77.80 268.62,77.80 269.95,77.80 271.28,77.80 272.62,77.80 273.96,77.80 275.29,77.80 276.62,77.80 277.96,77.80 279.29,77.80 280.63,77.80 281.97,77.80 283.30,77.80 284.63,77.80 285.97,77.80 287.31,77.80 288.64,77.80 289.98,77.80 291.31,77.80 292.64,77.80 293.98,77.80 295.31,77.80 296.65,77.80 297.99,77.80 299.32,77.80 300.65,77.80 301.99,77.80 303.32,77.80 304.66,77.80 306.00,77.80 307.33,77.80 308.67,77.80 310.00,77.80\" fill=\"none\" stroke=\"#155b8a\" stroke-width=\"2.5\"/><line x1=\"43\" y1=\"77.8\" x2=\"310\" y2=\"77.8\" stroke=\"#155b8a\" stroke-width=\"1.3\" stroke-dasharray=\"3 4\"/><line x1=\"274.4\" y1=\"55.39999999999999\" x2=\"274.4\" y2=\"77.8\" stroke=\"#9b2626\" stroke-width=\"3\"/><text x=\"262.4\" y=\"72.60000000000001\" text-anchor=\"end\" style=\"font-size:19px;fill:#9b2626\">误差</text>"
+    },
+    "cttd-routh": {
+      "caption": "三阶多项式的系数依次为1、4、5、8，图中为其 Routh 表。绿色第一列全正，零次项与补零不混淆。",
+      "body": "<rect x=\"0\" y=\"0\" width=\"330\" height=\"176\" rx=\"8\" fill=\"#f5f8fc\"/><text x=\"34\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">幂次</text><text x=\"135\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">第一列</text><text x=\"232\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">第二列</text><line x1=\"15\" y1=\"33\" x2=\"315\" y2=\"33\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s³</text><text x=\"135\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">1</text><text x=\"232\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">5</text><line x1=\"15\" y1=\"65\" x2=\"315\" y2=\"65\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s²</text><text x=\"135\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">4</text><text x=\"232\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">8</text><line x1=\"15\" y1=\"97\" x2=\"315\" y2=\"97\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s¹</text><text x=\"135\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">3</text><text x=\"232\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><line x1=\"15\" y1=\"129\" x2=\"315\" y2=\"129\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s⁰</text><text x=\"135\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">8</text><text x=\"232\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><line x1=\"90\" y1=\"31\" x2=\"90\" y2=\"168\" stroke=\"#57738d\" stroke-width=\"1\"/><line x1=\"185\" y1=\"31\" x2=\"185\" y2=\"168\" stroke=\"#57738d\" stroke-width=\"1\"/>"
     }
   }
 };
