@@ -10551,6 +10551,216 @@ window.ATLAS_FOCUS = {
           "diagram": "transient-normalized-decay"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "machine-learning-supervised",
+      "chapterTitle": "经典监督学习",
+      "intro": "一块电路板在出厂测试中留下两种记录：稳态电流的读数，以及复检是否发现缺陷。同样一组输入，可以用来估计电流，也可以用来安排复检。先辨清模型给出的是数值、概率还是分数，再决定怎样使用它。数据划分和评价沿用《学习问题、损失与泛化》中的约定。若输入来自降维或监测，特征的计算见《主成分分析与几何解释》和《工程异常检测与统计监控》。",
+      "lessons": [
+        {
+          "id": "machine-learning-supervised-regression",
+          "title": "预测应用：线性与逻辑回归模型",
+          "english": "Linear and logistic regression for prediction",
+          "number": "02.01",
+          "definition": "设输入为特征向量 \\(x\\)，权重为 \\(w\\)，截距为 \\(b\\)。把线性分数 \\(z\\) 当作电流预测值时，它带有电流单位。把缺陷记为 \\(Y=1\\)、合格记为 \\(Y=0\\) 时，**逻辑回归**（logistic regression）用无量纲的线性分数表示正类的对数几率，再把它换算成条件概率估计 \\(p\\)。两项任务分别拟合参数。",
+          "formula": "\\[z=w^\\top x+b\\]\\[p=\\frac{1}{1+\\exp(-z)}\\]\\[\\ln\\frac{p}{1-p}=z\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "电流预测与缺陷几率",
+              "body": "在线性回归中，用平方损失预测电流，目标是给定输入时的条件均值。若真实均值弯曲，线性模型只能在所选特征上作线性近似。系数的估计与检验见《回归及模型诊断》中的“线性回归模型”和“回归系数估计与检验”。对二元标签直接拟合直线则可能给出大于 \\(1\\) 的预测。逻辑回归先取**几率**（odds），即正类概率与负类概率之比。固定其余特征，第 \\(j\\) 个特征增加一个单位，几率乘以 \\(\\exp(w_j)\\)。同样的倍数在不同起点对应不同的概率增量。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "从一次观测写出训练目标",
+              "body": "对第 \\(i\\) 块板，令 \\(p_i\\) 为预测概率，\\(y_i\\) 为实际标签。模型赋给已观测结果的概率 \\(q_i\\) 取决于标签：\\[q_i=p_i^{y_i}(1-p_i)^{1-y_i}.\\]取负自然对数便得到**对数损失**（log loss）\\[\\ell_i=-\\ln q_i.\\]在给定输入且各次观测独立时，联合似然是各项的乘积，取对数后可以逐项相加。这里对 \\(n\\) 个训练样本取平均，加入强度为 \\(\\lambda\\ge0\\) 的二次惩罚，不惩罚截距：\\[J=\\frac1n\\sum_{i=1}^n\\ell_i+\\frac{\\lambda}{2}\\lVert w\\rVert_2^2.\\]若两类严格可分，沿分离方向同时放大权重和截距可使未惩罚损失趋于零，却没有有限的最优系数。正的权重惩罚会抑制这种放大。特征单位影响惩罚的相对力度，标准化参数只从训练数据估计。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "复检成本怎样决定阈值",
+              "body": "**概率校准**（probability calibration）良好时，在目标总体中，预测概率接近某个数的样本，其正类比例也接近该数。若可把 \\(p\\) 当作当前条件下的真实风险，正确判断代价为零，误报和漏报的固定代价分别为 \\(A>0\\) 和 \\(B>0\\)，则送检和放行的期望代价依次为 \\(A(1-p)\\) 与 \\(Bp\\)。选择较小者，平局送检，得到**决策阈值**（decision threshold）\\[\\tau=\\frac{A}{A+B}.\\]当 \\(p\\ge\\tau\\) 时送检。代价相等时才得到这里常用的 \\(0.5\\)。改变误报与漏报的代价比会移动概率阈值，已拟合的概率保持不变。若抽样改变了缺陷比例或复检名额有限，应重新核查概率或决策约束。"
+            }
+          ],
+          "example": "某板的电流预测式为 \\(\\hat I=(8+2u)\\,\\mathrm{mA}\\)，其中 \\(u\\) 为无量纲特征。另一模型给出 \\(z=(u-2)\\ln 3\\)。当 \\(u=1\\) 时，求电流、缺陷概率和实际有缺陷时的对数损失。若 \\(A=1,B=4\\)，是否送检？",
+          "examples": [
+            {
+              "prompt": "某板的电流预测式为 \\(\\hat I=(8+2u)\\,\\mathrm{mA}\\)，其中 \\(u\\) 为无量纲特征。另一模型给出 \\(z=(u-2)\\ln 3\\)。当 \\(u=1\\) 时，求电流、缺陷概率和实际有缺陷时的对数损失。若 \\(A=1,B=4\\)，是否送检？",
+              "solution": "电流为 \\(10\\,\\mathrm{mA}\\)。分类分数为 \\(-\\ln3\\)，所以几率为 \\(1/3\\)，概率为 \\(1/4\\)。正类损失为 \\(\\ln4\\approx1.3863\\)。送检的期望代价为 \\(3/4\\)，放行则为 \\(1\\)，应送检。用等代价阈值会放行。"
+            },
+            {
+              "prompt": "两组参数在同一训练集上的平均对数损失分别为 \\(0.32\\) 和 \\(0.38\\)，权重范数分别为 \\(2\\) 和 \\(1\\)。哪种惩罚强度使两组目标相同？",
+              "solution": "第一组多出的惩罚为 \\((4-1)\\lambda/2\\)，恰好抵消 \\(0.06\\) 的损失优势时 \\(\\lambda=0.04\\)。更大的值在这两组中偏向第二组。若程序对损失求和，须同步换算惩罚系数。"
+            }
+          ],
+          "mistake": "对数几率为零时，正类概率是 \\(1/2\\)。几率翻倍也不意味着概率翻倍，例如几率从 \\(1\\) 到 \\(2\\) 时概率从 \\(1/2\\) 到 \\(2/3\\)。",
+          "diagram": "mlsup-regression"
+        },
+        {
+          "id": "machine-learning-supervised-prob",
+          "title": "贝叶斯分类器与条件独立假设",
+          "english": "Bayes classification and conditional independence",
+          "number": "02.02",
+          "definition": "复检前先看一批板中缺陷有多常见，再看当前读数在各类中有多常见。**贝叶斯分类器**（Bayes classifier）在误分类等代价、正确分类零代价时，选择后验概率最大的类别。对有限个类别 \\(c\\)，记**类别先验**（class prior）为 \\(\\pi_c=P(Y=c)\\)，用 \\(L_c(x)\\) 表示给定该类时观测到 \\(x\\) 的概率质量或密度。总证据为正时可归一化。",
+          "formula": "\\[s_c=\\pi_c L_c(x)\\]\\[P(Y=c\\mid x)=\\frac{s_c}{\\sum_k s_k}\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "同一读数在两类中的证据",
+              "body": "对二分类，若两类分数均为正，后验几率可拆成先验几率与似然比的乘积：\\[\\frac{s_1}{s_0}=\\frac{\\pi_1}{\\pi_0}\\frac{L_1(x)}{L_0(x)}.\\]即使读数更常见于缺陷板，若缺陷极少，后验概率仍可能低于一半。代表性训练样本可用各类频率估计先验。人为平衡过的训练集通常不反映实际比例。只有类内分布保持稳定时，才可直接保留似然、换入新的部署先验。误判代价不同时，再按上一节的条件风险作决策。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "两盏指示灯何时可以相乘",
+              "body": "**朴素贝叶斯**（naive Bayes）假定给定类别后，各特征联合分布可分解。这种**条件独立**（conditional independence）要求对每个类别都有\\[L_c(x)=\\prod_{j=1}^d P(X_j=x_j\\mid Y=c),\\]这里取 \\(d\\) 个离散特征。即使各类内部两盏灯独立，混合不同故障率的板后也可能相关。反过来，把同一路信号复制为两列，会把同一似然比乘两次，造成过强的证据。若给定类别时特征独立且各条件概率准确，这个乘积便给出真实的类内似然。再结合正确的先验即可得到真实后验。连续特征中不相关与独立的区别见《联合高斯与去相关》。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "零计数和未亮的灯",
+              "body": "对二值灯号，设该类共有 \\(N_c\\) 块板，其中第 \\(j\\) 盏灯亮了 \\(m_{jc}\\) 次。给亮、灭两种结果各加 \\(\\alpha>0\\) 个伪计数，亮灯概率估计为\\[\\theta_{jc}=\\frac{m_{jc}+\\alpha}{N_c+2\\alpha}.\\]取 \\(\\alpha=1\\) 称为**拉普拉斯平滑**（Laplace smoothing）。观察到灭灯要乘 \\(1-\\theta_{jc}\\)，缺测则不能直接填作灭灯。这里平滑的是条件概率。若某类先验仍取零，平滑也无法使其后验为正。"
+            },
+            {
+              "number": "02.02.04",
+              "title": "用加法比较很小的乘积",
+              "body": "记第 \\(j\\) 个观测值在类 \\(c\\) 下的概率为 \\(q_{jc}>0\\)。**对数似然**（log-likelihood）为各项自然对数之和。先验为正时，用分数\\[a_c=\\ln\\pi_c+\\sum_{j=1}^d\\ln q_{jc}\\]比较大小可避免先连乘导致的下溢。求概率时先减去最大分数 \\(M=\\max_k a_k\\)，再取指数并除以各类指数之和。公因子 \\(\\exp(-M)\\) 在比值中抵消，最大项变为 \\(1\\)。"
+            }
+          ],
+          "example": "训练集含缺陷板 \\(4\\) 块、合格板 \\(8\\) 块。两灯各自亮起的次数在缺陷类为 \\((3,0)\\)，在合格类为 \\((1,4)\\)。用朴素贝叶斯，按训练频率取先验，条件概率加一平滑，误分类等代价。两灯都亮时判哪一类？",
+          "examples": [
+            {
+              "prompt": "训练集含缺陷板 \\(4\\) 块、合格板 \\(8\\) 块。两灯各自亮起的次数在缺陷类为 \\((3,0)\\)，在合格类为 \\((1,4)\\)。用朴素贝叶斯，按训练频率取先验，条件概率加一平滑，误分类等代价。两灯都亮时判哪一类？",
+              "solution": "缺陷类的亮灯概率为 \\(4/6,1/6\\)，合格类为 \\(2/10,5/10\\)。将各自的乘积乘先验，得到 \\(s_1=1/27\\) 和 \\(s_0=1/15\\)。后验为 \\(15/(15+27)=5/14\\)，等代价判合格。不平滑时第二盏灯的零计数会把缺陷类分数压成零。"
+            },
+            {
+              "prompt": "仍用上述参数，若第一盏亮、第二盏灭，结果如何？若又把第一盏复制一次并错误地当成独立证据呢？",
+              "solution": "灭灯给出 \\(5/6\\) 与 \\(5/10\\)。这次 \\(s_1=5/27\\)，\\(s_0=1/15\\)，缺陷后验为 \\(25/34\\)。重复第一盏会把后验几率 \\(25/9\\) 再乘 \\(10/3\\)，得到虚高的概率 \\(250/277\\)。"
+            }
+          ],
+          "mistake": "似然比较的是固定读数在各类中的支持程度，后验比较的是看过读数后的类别概率。分类标签碰巧正确，也不能据此认定概率已经校准。",
+          "diagram": "mlsup-prob"
+        },
+        {
+          "id": "machine-learning-supervised-svm",
+          "title": "支持向量机、间隔与核",
+          "english": "Support vector machines, margins and kernels",
+          "number": "02.03",
+          "definition": "两条直线都能分开训练样本时，哪一条给测量扰动留出的余量更大？线性**支持向量机**（support vector machine）在可分的硬间隔情形下，选择离最近训练点尽可能远的分界面。标签改记为 \\(y_i\\in\\{-1,+1\\}\\)。令 \\(f(x)\\) 为线性分数，\\(w\\ne0\\) 是分界面的法向量，\\(b\\) 是截距。",
+          "formula": "\\[f(x)=w^\\top x+b\\]\\[m_i=y_i f(x_i)\\]\\[d_i=\\frac{m_i}{\\lVert w\\rVert_2}\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "从分数到垂直距离",
+              "body": "**函数间隔**（functional margin）\\(m_i\\) 为正表示分对，为零表示落在界面上。沿单位法向量移动一个单位，分数改变 \\(\\lVert w\\rVert_2\\)，故除以这个量得到按标签定向的**几何间隔**（geometric margin）\\(d_i\\)。将参数同时乘正数不会改变距离。对严格可分、两类都出现的数据，把最小函数间隔缩放到 \\(1\\)。**硬间隔**（hard margin）问题于是写成\\[\\min_{w,b}\\ \\tfrac12\\lVert w\\rVert_2^2\\]\\[m_i\\ge1,\\quad i=1,\\ldots,n.\\]这里 \\(n\\) 为样本数，第二行是约束。两条边界 \\(f=\\pm1\\) 之间的宽度是 \\(2/\\lVert w\\rVert_2\\)，单侧距离只有一半。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "正确分类也可能有损失",
+              "body": "**软间隔**（soft margin）允许样本侵入间隔带。对每个样本引入松弛量 \\(\\xi_i\\ge0\\)，使 \\(m_i\\ge1-\\xi_i\\)。取满足约束的最小松弛量，就得到**合页损失**（hinge loss）\\[\\ell_i=\\max(0,1-m_i).\\]按求和约定，训练时最小化\\[J=\\tfrac12\\lVert w\\rVert_2^2+C\\sum_i\\ell_i.\\]当 \\(0<m_i<1\\) 时分类正确但损失为正。界面上的损失等于 \\(1\\)，错分时大于 \\(1\\)。固定数据与尺度，增大 \\(C>0\\) 会提高违反间隔的代价。若改用平均损失并令平方范数系数为 \\(\\lambda/2\\)，等价换算为 \\(\\lambda=1/(nC)\\)。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "用核计算弯曲的边界",
+              "body": "把输入映射成特征 \\(\\phi(x)\\) 后，**核函数**（kernel function）计算特征内积 \\(K(u,v)=\\langle\\phi(u),\\phi(v)\\rangle\\)。训练得到的非负对偶系数记为 \\(\\alpha_i\\)，其中非零系数对应**支持向量**（support vector）。预测只需计算\\[f(x)=b+\\sum_i\\alpha_i y_i K(x_i,x).\\]对上述软间隔问题，在最优解处，\\(0<\\alpha_i<C\\) 的点满足 \\(m_i=1\\)，当 \\(m_i<1\\) 时必有 \\(\\alpha_i=C\\)。边界上的冗余点也可能系数为零。核化后在特征空间度量间隔，软间隔仍要权衡间隔大小与违例代价。"
+            },
+            {
+              "number": "02.03.04",
+              "title": "相似度需要满足什么条件",
+              "body": "实值内积核必须对称，且对任意有限输入集，矩阵 \\(G_{ij}=K(x_i,x_j)\\) 都要半正定。理由是对任意实向量 \\(a\\)，\\[a^\\top G a=\\Big\\|\\sum_i a_i\\phi(x_i)\\Big\\|^2\\ge0.\\]这个条件连同对称性也足以保证存在内积表示。线性核与高斯径向基核 \\(K(u,v)=\\exp(-\\gamma r^2)\\) 都合法，这里 \\(r=\\lVert u-v\\rVert_2\\)，\\(\\gamma>0\\)。特征尺度会影响距离。仅验证一次训练集上的矩阵，无法证明一个新函数对所有输入都合法。"
+            }
+          ],
+          "example": "在二维标准化坐标中，\\(w=(2,0)^\\top\\)，\\(b=-2\\)。三个正类点的第一坐标为 \\(1.5,1.25,0.5\\)。求几何间隔、合页损失与两边界间宽度。",
+          "examples": [
+            {
+              "prompt": "在二维标准化坐标中，\\(w=(2,0)^\\top\\)，\\(b=-2\\)。三个正类点的第一坐标为 \\(1.5,1.25,0.5\\)。求几何间隔、合页损失与两边界间宽度。",
+              "solution": "界面位于第一坐标为 \\(1\\) 处。分数依次为 \\(1,0.5,-1\\)，除以 \\(2\\) 得几何间隔 \\(0.5,0.25,-0.5\\)。损失依次为 \\(0,0.5,2\\)。两边界相距 \\(1\\)。若只计这三项且 \\(C=2\\)，目标值为 \\(2+2(2.5)=7\\)。这是给定参数的评价，并未声称它是最优解。"
+            },
+            {
+              "prompt": "某对称相似度在两个输入上的自相似度均为 \\(1\\)，互相似度为 \\(2\\)。能直接作为内积核吗？",
+              "solution": "取 \\(a=(1,-1)^\\top\\)，二次型为 \\(1+1-2-2=-2\\)。一个反例就足以排除该核，即使所有矩阵元素都是正数。"
+            }
+          ],
+          "mistake": "分数的符号决定类别，绝对值还受尺度影响。固定正类方向并约定零分平局规则后即可分类。若要估计概率，应在独立校准数据或交叉验证的折外分数上拟合校准映射，保留测试集作最后检查。直接套用逻辑函数没有校准保证。",
+          "diagram": "mlsup-svm"
+        },
+        {
+          "id": "machine-learning-supervised-tree",
+          "title": "决策树、随机森林和集成学习",
+          "english": "Decision trees, random forests and ensembles",
+          "number": "02.04",
+          "definition": "**决策树**（decision tree）沿一系列特征判断把样本送到叶节点。例如，先按测试电流分组，再看高电流组的温升。分类树可用叶中各类的训练占比估计概率，平方损失回归树则用叶中目标的均值预测。在一个节点，记第 \\(k\\) 类的占比为 \\(p_k\\)，常用以下两种量衡量混杂程度。",
+          "formula": "\\[G=1-\\sum_k p_k^2\\]\\[H=-\\sum_k p_k\\log_2 p_k\\]\\[0\\log_2 0:=0\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "怎样评价一次切分",
+              "body": "**基尼不纯度**（Gini impurity）\\(G\\) 是从该节点的经验分布独立抽取两次得到不同类别的概率。**信息熵**（entropy）\\(H\\) 在这里以比特计。纯节点的两者均为零。用某一特征不超过阈值作为左分支，其余走右分支。设父节点有 \\(n\\) 个样本，左右各有 \\(n_L,n_R\\) 个，均非空。选定同一种不纯度 \\(I\\)，先算切分后的加权值\\[I_{\\rm child}=\\frac{n_L I_L+n_R I_R}{n},\\]再最大化下降量 \\(\\Delta I=I_{\\rm parent}-I_{\\rm child}\\)。使用熵时，下降量称为**信息增益**（information gain）。只看更纯的那个子节点会高估孤立少数样本的切分。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "局部分裂与树的深度",
+              "body": "对连续特征，可将训练值排序，在相邻不同值之间试切，排除叶样本数太少的候选。逐节点取当前最大下降是贪心选择，可能错过需要两步才显效的组合。例如两个独立且均衡的二值输入，标签为异或。第一次单看任何一个输入，两个子节点仍各有一半正类。若要求每一步立即有正增益，就学不到第二层的纯叶。限制深度、规定最小叶样本数或剪枝可缓解对噪声的追随，也可能漏掉真实结构。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "并行抽样怎样降低波动",
+              "body": "**自助聚合**（bagging）从训练集有放回地重复抽样，在每份样本上分别建树，回归时取均值，分类时可投票或平均叶概率。**随机森林**（random forest）还在各次分裂时随机抽取候选特征，减少多棵树反复采用同一强特征的机会。对固定输入，若 \\(T\\) 个实值预测在重复训练下有相同方差 \\(v>0\\)，任意两棵的相关系数都为 \\(\\rho\\)，则均值的方差为\\[\\operatorname{Var}(\\bar f)=v\\left(\\rho+\\frac{1-\\rho}{T}\\right).\\]展开均值的方差时有 \\(T\\) 项方差与 \\(T(T-1)\\) 项协方差，每项协方差为 \\(\\rho v\\)。树完全同步时没有收益。若各树期望相同，平均保留该期望。随机限制特征本身可能改变单树偏差。此式不直接描述多数表决的错误率。"
+            },
+            {
+              "number": "02.04.04",
+              "title": "沿上一轮的误差逐步修正",
+              "body": "**提升法**（boosting）按顺序构造相互依赖的学习器。**梯度提升**（gradient boosting）在训练点上拟合当前损失对预测值的负梯度。设第 \\(t\\) 轮拟合的树为 \\(h_t\\)，学习率为 \\(\\eta>0\\)，更新为\\[F_t=F_{t-1}+\\eta h_t.\\]对一半平方误差，求导取负恰好得到残差 \\(y_i-F_{t-1}(x_i)\\)。恢复 \\(0,1\\) 标签编码后，二分类对数损失对对数几率分数的负梯度则是 \\(y_i-p_i\\)。迭代可能减小欠拟合造成的偏差，也可能追随噪声而增加方差。树深、学习率和停止轮数要结合验证表现选择。"
+            }
+          ],
+          "example": "图中父节点有 \\(4\\) 正 \\(4\\) 负，左子节点有 \\(3\\) 正 \\(1\\) 负，右子节点有 \\(1\\) 正 \\(3\\) 负。求两种下降量。若改成单独分出一个正例，基尼下降会更大吗？",
+          "examples": [
+            {
+              "prompt": "图中父节点有 \\(4\\) 正 \\(4\\) 负，左子节点有 \\(3\\) 正 \\(1\\) 负，右子节点有 \\(1\\) 正 \\(3\\) 负。求两种下降量。若改成单独分出一个正例，基尼下降会更大吗？",
+              "solution": "父节点 \\(G=0.5,H=1\\)。两个子节点的基尼值均为 \\(1-(9+1)/16=0.375\\)，下降 \\(0.125\\)。两边熵相同，均为 \\(-0.75\\log_2 0.75+0.5\\approx0.8113\\)，信息增益约 \\(0.1887\\) 比特。另一个切分的纯叶权重仅 \\(1/8\\)，余下 \\(3\\) 正 \\(4\\) 负，故加权基尼为 \\((7/8)(24/49)=3/7\\)。下降 \\(1/14\\)，更小。"
+            },
+            {
+              "prompt": "四棵回归树各自的预测方差为 \\(9\\)，两两相关系数为 \\(1/3\\)。另有提升模型当前预测为 \\(6\\)，目标为 \\(10\\)，下一棵树在该点输出 \\(3\\)，学习率为 \\(0.2\\)。分别求平均预测的方差和提升后的预测。",
+              "solution": "平均方差为 \\(9(1/3+2/12)=4.5\\)。若树不相关则降到 \\(9/4\\)。提升模型原残差为 \\(4\\)，树只拟合到 \\(3\\)，更新后预测 \\(6+0.2\\times3=6.6\\)，残差为 \\(3.4\\)。"
+            }
+          ],
+          "mistake": "平均叶概率与多数投票可能不同。例如三棵树的正类概率为 \\(0.51,0.51,0.03\\)，以 \\(0.5\\) 为界，投票判正，平均概率却只有 \\(0.35\\)。比较森林输出前要确认聚合规则。",
+          "diagram": "mlsup-tree"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "同一读数的逻辑概率和硬间隔分数",
+          "language": "python",
+          "intro": "以下程序均使用合成数据，在 Python 3.12.14 和 NumPy 2.3.5 下运行。各段独立保存为 demo.py，用 python demo.py 执行。先在同一批可分数据上拟合两个模型。为便于比较，两者都使用训练集标准化后的坐标。",
+          "code": "import numpy as np\n\n# 固定训练集，先估计尺度。测试点不参与任何拟合。\nraw = np.array([3., 4., 6., 7.])\ny = np.array([0., 0., 1., 1.])\nmu, sd = raw.mean(), raw.std()\nassert sd > 0\nx = (raw - mu) / sd\n\n# 平均对数损失加二次惩罚，截距不受惩罚\nw = b = 0.0\nlam = 0.1\nfor _ in range(500):\n    p = 1 / (1 + np.exp(-(w*x + b)))\n    err = p - y\n    w -= 0.5 * (np.mean(err*x) + lam*w)\n    b -= 0.5 * err.mean()\n\n# 仅适用于一维且正类严格在右侧的硬间隔解\nleft, right = x[y == 0].max(), x[y == 1].min()\nassert left < right\nmid = (left + right) / 2\nscale = 2 / (right - left)\n\n# 冻结两种模型后再读入测试点\nu = (np.array([4.5, 5.5]) - mu) / sd\nprob = 1 / (1 + np.exp(-(w*u + b)))\nscore = scale * (u - mid)\nfor p, f in zip(prob, score):\n    print(f\"p={p:.4f}  f={f:.4f}\")",
+          "explanation": [
+            "逻辑分数的损失导数等于预测概率减标签。两次更新共用更新前的误差。此处输入范围很小，固定步长足以演示收敛。",
+            "硬间隔解把两类最近的端点映到负一和正一。输出第一列可用于模型内的概率计算，第二列只提供有方向的分数。合成小样本无法验证校准。"
+          ],
+          "output": "p=0.3768  f=-0.5000\np=0.6232  f=0.5000"
+        },
+        {
+          "title": "从两盏灯的训练记录估计后验",
+          "language": "python",
+          "intro": "在同一段程序内分别预测双灯亮与仅第一盏亮的合成测试板。为方便逐行检查，训练记录按类别排列，列顺序固定为第一盏、第二盏。",
+          "code": "import numpy as np\n\n# 前八块合格，后四块有缺陷。每行是一块板的两盏灯。\ntrain = np.array([[1, 1]] + [[0, 1]]*3 + [[0, 0]]*4\n                 + [[1, 0]]*3 + [[0, 0]])\ny = np.array([0]*8 + [1]*4)\ncounts = np.bincount(y, minlength=2)\nassert (counts > 0).all()\nprior = counts / len(y)\nones = np.stack([train[y == k].sum(0) for k in (0, 1)])\ntheta = (ones + 1) / (counts[:, None] + 2)\n\n# 用冻结的先验和亮灯概率推断，灭灯也贡献证据\nfor row in np.array([[1, 1], [1, 0]]):\n    q = np.where(row == 1, theta, 1 - theta)\n    a = np.log(prior) + np.log(q).sum(1)\n    weights = np.exp(a - a.max())\n    post = weights / weights.sum()\n    print(f\"p={post[1]:.6f}  class={post.argmax()}\")",
+          "explanation": [
+            "每一行参数对应一个类别。平滑只改变灯号频率，类别先验仍从训练标签计数。",
+            "两次结果对应第二节的两个算例。按等代价取最大后验，平局时程序选择编号较小的类别。"
+          ],
+          "output": "p=0.357143  class=0\np=0.735294  class=1"
+        },
+        {
+          "title": "从候选切分中训练一棵单层分类树",
+          "language": "python",
+          "intro": "将合成测试电流按毫安记录。只用训练集找出基尼下降最大的阈值，再把两次新读数送入相应叶节点。",
+          "code": "import numpy as np\n\nx = np.arange(1., 9.)\ny = np.array([1, 0, 1, 1, 0, 0, 1, 0])\n\ndef gini(labels):\n    p = labels.mean()\n    return 2*p*(1-p)\n\n# 候选点来自训练值，按样本数给子节点加权\nlevels = np.unique(x)\nbest = -np.inf\nfor t in (levels[:-1] + levels[1:]) / 2:\n    left = x <= t\n    a, b = y[left], y[~left]\n    child = (len(a)*gini(a) + len(b)*gini(b)) / len(y)\n    gain = gini(y) - child\n    if gain > best:  # 相同时保留最小阈值\n        best, cut = gain, t\n        rates = (a.mean(), b.mean())\n\nassert best > 0\nprint(f\"cut={cut:.1f}  gain={best:.3f}\")\nfor value in [4.5, 6.5]:\n    p = rates[0] if value <= cut else rates[1]\n    print(f\"current={value:.1f}  p={p:.2f}\")",
+          "explanation": [
+            "程序对这组数据枚举七个阈值。切分恰好产生图中的两组计数，等于阈值时走左侧。",
+            "叶中概率是训练频率。若所有特征恒定或没有正增益，一般实现可以保留单个叶节点，本例的断言专用于核对给定数据。"
+          ],
+          "output": "cut=4.5  gain=0.125\ncurrent=4.5  p=0.75\ncurrent=6.5  p=0.25"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -11305,6 +11515,22 @@ window.ATLAS_FOCUS = {
     "transient-normalized-decay": {
       "caption": "一阶稳定系统的初始误差归一化指数曲线，标记1、3、5个时间常数处的剩余误差。",
       "body": "<path d=\"M45 141L308 141\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><path d=\"M45 141L45 18\" stroke=\"#718aa5\" stroke-width=\"1.5\" fill=\"none\"/><polyline points=\"45.000,29.000 46.920,33.392 48.840,37.611 50.760,41.665 52.680,45.560 54.600,49.302 56.520,52.898 58.440,56.352 60.360,59.671 62.280,62.860 64.200,65.924 66.120,68.868 68.040,71.696 69.960,74.414 71.880,77.025 73.800,79.533 75.720,81.943 77.640,84.259 79.560,86.484 81.480,88.621 83.400,90.675 85.320,92.648 87.240,94.544 89.160,96.366 91.080,98.116 93.000,99.798 94.920,101.413 96.840,102.965 98.760,104.457 100.680,105.890 102.600,107.266 104.520,108.589 106.440,109.860 108.360,111.081 110.280,112.254 112.200,113.381 114.120,114.464 116.040,115.505 117.960,116.504 119.880,117.465 121.800,118.388 123.720,119.274 125.640,120.126 127.560,120.945 129.480,121.731 131.400,122.487 133.320,123.212 135.240,123.910 137.160,124.580 139.080,125.224 141.000,125.842 142.920,126.437 144.840,127.008 146.760,127.556 148.680,128.084 150.600,128.590 152.520,129.077 154.440,129.544 156.360,129.993 158.280,130.425 160.200,130.840 162.120,131.238 164.040,131.621 165.960,131.989 167.880,132.342 169.800,132.681 171.720,133.008 173.640,133.321 175.560,133.622 177.480,133.911 179.400,134.189 181.320,134.456 183.240,134.713 185.160,134.959 187.080,135.196 189.000,135.424 190.920,135.642 192.840,135.853 194.760,136.054 196.680,136.248 198.600,136.435 200.520,136.614 202.440,136.786 204.360,136.951 206.280,137.110 208.200,137.262 210.120,137.409 212.040,137.550 213.960,137.685 215.880,137.815 217.800,137.940 219.720,138.060 221.640,138.175 223.560,138.286 225.480,138.392 227.400,138.494 229.320,138.593 231.240,138.687 233.160,138.778 235.080,138.865 237.000,138.949 238.920,139.029 240.840,139.106 242.760,139.181 244.680,139.252 246.600,139.320 248.520,139.386 250.440,139.450 252.360,139.510 254.280,139.569 256.200,139.625 258.120,139.679 260.040,139.731 261.960,139.780 263.880,139.828 265.800,139.874 267.720,139.918 269.640,139.961 271.560,140.002 273.480,140.041 275.400,140.078 277.320,140.114 279.240,140.149 281.160,140.182 283.080,140.215 285.000,140.245\" fill=\"none\" stroke=\"#4ca9b1\" stroke-width=\"2.5\"/><path d=\"M93 99.79750258879847L93 141\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"93\" cy=\"99.79750258879847\" r=\"4\" fill=\"#e2a85c\"/><text x=\"93\" y=\"88\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">36.8%</text><text x=\"93\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><path d=\"M189 135.42384834279923L189 141\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"189\" cy=\"135.42384834279923\" r=\"4\" fill=\"#e2a85c\"/><text x=\"189\" y=\"119\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">4.98%</text><text x=\"189\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">3</text><path d=\"M285 140.24534993610243L285 141\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"4 4\"/><circle cx=\"285\" cy=\"140.24534993610243\" r=\"4\" fill=\"#e2a85c\"/><text x=\"285\" y=\"113\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0.67%</text><text x=\"285\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text><text x=\"27\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">1</text><text x=\"45\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"315\" y=\"165\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">t/τ</text><text x=\"140\" y=\"32\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">剩余误差</text>"
+    },
+    "mlsup-regression": {
+      "body": "<g><text x=\"165\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">缺陷概率从左到右递增</text><text x=\"53\" y=\"53\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">等代价</text><rect x=\"110\" y=\"36\" width=\"100\" height=\"22\" rx=\"7\" fill=\"#dbe6f5\"/><rect x=\"210\" y=\"36\" width=\"100\" height=\"22\" rx=\"7\" fill=\"#a1dfd2\"/><text x=\"53\" y=\"95\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">漏报四倍</text><rect x=\"110\" y=\"78\" width=\"40\" height=\"22\" rx=\"7\" fill=\"#dbe6f5\"/><rect x=\"150\" y=\"78\" width=\"160\" height=\"22\" rx=\"7\" fill=\"#a1dfd2\"/><path d=\"M210 32V62 M150 74V104\" fill=\"none\" stroke=\"#193750\" stroke-width=\"2\" /><circle cx=\"170\" cy=\"47\" r=\"6\" fill=\"#a33919\"/><circle cx=\"170\" cy=\"89\" r=\"6\" fill=\"#a33919\"/><text x=\"110\" y=\"125\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">0</text><text x=\"150\" y=\"125\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">0.2</text><text x=\"210\" y=\"125\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">0.5</text><text x=\"310\" y=\"125\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">1</text><rect x=\"65\" y=\"143\" width=\"23\" height=\"20\" rx=\"7\" fill=\"#dbe6f5\"/><text x=\"116\" y=\"160\" text-anchor=\"middle\" style=\"font-size:19px;fill:#285592\">放行</text><rect x=\"196\" y=\"143\" width=\"23\" height=\"20\" rx=\"7\" fill=\"#a1dfd2\"/><text x=\"247\" y=\"160\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">送检</text></g>",
+      "caption": "同一块板的缺陷概率为三成。漏报代价升高时，送检区向左扩展，圆点保持原位。"
+    },
+    "mlsup-prob": {
+      "body": "<g><text x=\"165\" y=\"23\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">两盏灯各亮三次</text><text x=\"164\" y=\"52\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">观测次序</text><text x=\"85\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">1</text><text x=\"126\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">2</text><text x=\"167\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">3</text><text x=\"208\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">4</text><text x=\"249\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">5</text><text x=\"290\" y=\"78\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">6</text><text x=\"35\" y=\"110\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灯1</text><text x=\"35\" y=\"144\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灯2</text><rect x=\"69\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"85\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"110\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"126\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"151\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"167\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"192\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"208\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text><rect x=\"233\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"249\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text><rect x=\"274\" y=\"88\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"290\" y=\"109\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text><rect x=\"69\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"85\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"110\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"126\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"151\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"167\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">亮</text><rect x=\"192\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"208\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text><rect x=\"233\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"249\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text><rect x=\"274\" y=\"122\" width=\"32\" height=\"28\" rx=\"7\" fill=\"#e0e8f4\"/><text x=\"290\" y=\"143\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">灭</text></g>",
+      "caption": "同一类别中，两盏灯各有一半的时间亮，且总是同时亮灭。按表中频率，双灯亮的比例为一半，独立假设却只给出四分之一。"
+    },
+    "mlsup-svm": {
+      "body": "<g><rect x=\"110\" y=\"33\" width=\"110\" height=\"107\" rx=\"7\" fill=\"#deedf6\"/><path d=\"M110 32V142 M220 32V142\" fill=\"none\" stroke=\"#285592\" stroke-width=\"2\" stroke-dasharray=\"6 4\"/><path d=\"M165 29V145\" fill=\"none\" stroke=\"#193750\" stroke-width=\"2.4\" /><text x=\"165\" y=\"21\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">分界面</text><text x=\"48\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#285592\">负类</text><text x=\"281\" y=\"22\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">正类</text><rect x=\"32\" y=\"47\" width=\"12\" height=\"12\" fill=\"#285592\"/><rect x=\"73\" y=\"99\" width=\"12\" height=\"12\" fill=\"#285592\"/><rect x=\"104\" y=\"64\" width=\"12\" height=\"12\" fill=\"#285592\"/><rect x=\"42\" y=\"123\" width=\"12\" height=\"12\" fill=\"#285592\"/><circle cx=\"193\" cy=\"90\" r=\"6\" fill=\"#006c64\"/><circle cx=\"220\" cy=\"52\" r=\"6\" fill=\"#006c64\"/><circle cx=\"263\" cy=\"122\" r=\"6\" fill=\"#006c64\"/><circle cx=\"289\" cy=\"72\" r=\"6\" fill=\"#006c64\"/><path d=\"M110 158H133 M197 158H220 M118 152L110 158L118 164 M212 152L220 158L212 164\" fill=\"none\" stroke=\"#193750\" stroke-width=\"2\" /><text x=\"165\" y=\"165\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">带宽</text></g>",
+      "caption": "竖实线是分界面，虚线是两条间隔边界。蓝色方块和绿色圆点代表两类。带内圆点分类正确，仍有合页损失。"
+    },
+    "mlsup-tree": {
+      "body": "<g><path d=\"M165 47V66H82V111 M165 66H248V111\" fill=\"none\" stroke=\"#193750\" stroke-width=\"2.5\" /><rect x=\"90\" y=\"6\" width=\"150\" height=\"44\" rx=\"7\" fill=\"#e1e9f4\"/><text x=\"165\" y=\"35\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">4 正　4 负</text><rect x=\"6\" y=\"76\" width=\"151\" height=\"35\" rx=\"7\" fill=\"#f9fbfe\"/><rect x=\"173\" y=\"76\" width=\"151\" height=\"35\" rx=\"7\" fill=\"#f9fbfe\"/><text x=\"82\" y=\"100\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">不超过阈值</text><text x=\"248\" y=\"100\" text-anchor=\"middle\" style=\"font-size:19px;fill:#193750\">超过阈值</text><rect x=\"12\" y=\"115\" width=\"140\" height=\"48\" rx=\"7\" fill=\"#bcebe2\"/><text x=\"82\" y=\"146\" text-anchor=\"middle\" style=\"font-size:19px;fill:#006c64\">3 正　1 负</text><rect x=\"178\" y=\"115\" width=\"140\" height=\"48\" rx=\"7\" fill=\"#dbe6f5\"/><text x=\"248\" y=\"146\" text-anchor=\"middle\" style=\"font-size:19px;fill:#285592\">1 正　3 负</text></g>",
+      "caption": "按电流切分八块板。方框中的正负类数目是训练样本计数，两个子节点的类别比例刚好互换。"
     }
   }
 };
