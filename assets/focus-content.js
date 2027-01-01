@@ -6932,6 +6932,236 @@ window.ATLAS_FOCUS = {
           "output": "a=3/4, nearest: [1, 1, 1, 1, 1, 1]\na=-3/4, nearest: [1, -1, 1, -1, 1, -1]\na=3/4, truncate: [1, 0, 0, 0, 0, 0]\noverflow: saturate=7, wrap=-6\nuniform-noise variance=0.00032552"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-digital-filter",
+      "chapterTitle": "FIR/IIR 滤波器设计",
+      "intro": "采样率为 \\(8\\,\\mathrm{kHz}\\) 的传感器每隔 \\(125\\,\\mu\\mathrm{s}\\) 送来一个数。要保留缓慢的变化，压低相邻样本间的快速起伏，三个数做一次加权平均够不够？本章先算清平均造成的延时，再把同一组频带要求交给带反馈的滤波器，最后用程序核对两种方案。",
+      "lessons": [
+        {
+          "id": "dsp-digital-filter-fir-properties",
+          "title": "有限冲激响应滤波器的对称性与线性相位",
+          "english": "FIR order, symmetry and linear phase",
+          "number": "04.01",
+          "definition": "把一次单位冲激送入初始静止的线性时不变系统，记输出为 \\(h[n]\\)。若只有有限个样本可能非零，就称为**有限冲激响应滤波器**（finite impulse response filter，FIR）。以下取实系数、因果系统。输入 \\(x[n]\\) 的当前值与过去值各乘一个权再相加，得到输出 \\(y[n]\\)。图中最早与最晚的样本权重相同，平均的时间中心便落在前一个采样时刻。",
+          "formula": "\\[y[n]=\\sum_{k=0}^{M}h[k]x[n-k]\\]\\[H(z)=\\sum_{k=0}^{M}h[k]z^{-k}\\]末项 \\(h[M]\\ne0\\) 时，阶数为 \\(M\\)，系数表长 \\(L=M+1\\)，包括中间的零。",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "用三种输入辨认单位圆上的位置",
+              "body": "令采样率为 \\(f_s\\)，频率为 \\(f\\)，数字角频率 \\(\\omega=2\\pi f/f_s\\) 以弧度每样本计。令 \\(j^2=-1\\)，把持续存在的 \\(x[n]=e^{j\\omega n}\\) 代入加权和，提出公因子 \\(x[n]\\)，剩下的复数就是**频率响应**（frequency response）\\(H(e^{j\\omega})\\)。其模给出幅度倍率，非零时辐角给出相移。记 \\(q=z^{-1}\\)，每延迟一拍便乘 \\(e^{-j\\omega}\\)。常量对应**直流**（direct current，DC），此时 \\(z=1\\)，各权直接相加。每拍变号的 \\((-1)^n\\) 对应**奈奎斯特频率**（Nyquist frequency）\\(f_s/2\\)，此时 \\(z=-1\\)，各权交替相加。再试 \\(f_s/4\\)，有 \\(z=j\\)。三点都在单位圆上。原点 \\(z=0\\) 不对应任何实频率，不能拿它求直流增益。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "把成对延时合成一个余弦",
+              "body": "若 \\(h[k]=h[M-k]\\)，令 \\(D=M/2\\)。一对等权延时的指数和可写成 \\[2e^{-j\\omega D}\\cos((D-k)\\omega).\\]有中心项时只计一次。于是 \\[H(e^{j\\omega})=e^{-j\\omega D}A(\\omega),\\]其中 \\(A\\) 为实数，可正可负。反对称时两项相减，余弦换成正弦并多一个因子 \\(j\\)。这种在每个非零频段中相位为直线、允许变号时跳变 \\(\\pi\\) 的性质称为**广义线性相位**（generalized linear phase）。在可连续展开相位 \\(\\phi\\) 的区间，**群延时**（group delay）为 \\[\\tau_g=-d\\phi/d\\omega=D\\]个样本，换算成秒是 \\(D/f_s\\)。响应为零处相位无定义。延时相同仍可能因幅度不平坦而改变波形。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "由端点约束选长度",
+              "body": "对系数首尾配对，先看直流时两项的和，再看交替变号后的和。对称奇长的 I 型两端都没有强制零点。对称偶长的 II 型配对下标奇偶相反，故在 \\(z=-1\\) 必为零。反对称时中心项若存在必为零，直流一律相消。反对称奇长的 III 型在 \\(z=-1\\) 也相消，反对称偶长的 IV 型只强制直流为零。因而若低通要保留直流，可选 I 或 II 型。若高通要通过奈奎斯特频率，II 型便不合适。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取 \\(h=[1,2,1]/4\\)。求三个测试频率的响应，并解释原点的作用。",
+              "solution": "配方得 \\[H(z)=\\frac{(z+1)^2}{4z^2}.\\]原点是二重极点，反映两拍延时，单位圆仍在收敛域内。代入 \\(1,j,-1\\) 分别得 \\(1,-j/2,0\\)。将中间延时提出得 \\[A(\\omega)=(1+\\cos\\omega)/2.\\]在 \\(0\\le\\omega<\\pi\\) 内它为正，故延时一拍。在本章采样率下，持续输入的 \\(2\\,\\mathrm{kHz}\\) 余弦幅度减半，滞后四分之一周期。"
+            },
+            {
+              "prompt": "两点平均的群延时只有半拍，需要读取未来的样本吗？",
+              "solution": "取 \\(y[n]=(x[n]+x[n-1])/2\\)，只用当前和上一拍。因 \\[H(e^{j\\omega})=e^{-j\\omega/2}\\cos(\\omega/2),\\]两拍的时间中心相对当前时刻落后半拍。这是 II 型，奈奎斯特处恰好相消。若输入从第零拍才接通，首拍还要计入初始补零的影响。"
+            },
+            {
+              "prompt": "用上述三点加权平均测量常量。若叠加的零均值噪声每拍方差相同，平均后一定能把噪声方差降到原来的 \\(3/8\\) 吗？",
+              "solution": "记噪声方差为 \\(\\sigma^2>0\\)，假设二阶统计量与时间平移无关，延迟一拍、两拍的相关系数分别为 \\(\\rho_1,\\rho_2\\)。三项权重和为一，完整窗口保留常量。展开加权噪声的方差，平方项之和贡献 \\(6\\sigma^2/16\\)，相邻两对的交叉项合计为 \\(8\\rho_1\\sigma^2/16\\)，首尾一对贡献 \\(2\\rho_2\\sigma^2/16\\)。故方差比为 \\[\\frac{3+4\\rho_1+\\rho_2}{8}.\\]各拍互不相关时得到 \\(3/8\\)，无需独立或高斯假设。若三拍都是同一个随机偏置，两相关系数均为一，平均后方差不变。"
+            }
+          ],
+          "example": "取 \\(h=[1,2,1]/4\\)。求三个测试频率的响应，并解释原点的作用。",
+          "mistake": "写成 \\(q\\) 的多项式时，\\(q=0\\) 对应 \\(z\\) 趋向无穷，读出的是 \\(h[0]\\)。计算直流要令 \\(q=1\\)。",
+          "diagram": "df04-fir-properties"
+        },
+        {
+          "id": "dsp-digital-filter-fir-design",
+          "title": "窗函数法、频率采样法与等波纹设计",
+          "english": "Windowing, frequency sampling and minimax FIR design",
+          "number": "04.02",
+          "definition": "把直流到 \\(1\\,\\mathrm{kHz}\\) 作为**通带**（passband），希望幅度接近一。把 \\(3\\) 到 \\(4\\,\\mathrm{kHz}\\) 作为**阻带**（stopband），希望幅度接近零。中间留出**过渡带**（transition band）。固定三个对称系数时，怎样分配两段的误差？图中四个端点处的误差大小相等，符号交替，正好用尽两个自由度。",
+          "formula": "设 \\(h=[b/2,a,b/2]\\)，提出一拍延时后有 \\[A(\\omega)=a+b\\cos\\omega.\\]令 \\(\\mathcal B\\) 表示通带与阻带的并集，目标 \\(F\\) 在两带分别取一和零。等权设计要使下式尽量小 \\[E=\\max_{\\omega\\in\\mathcal B}|A(\\omega)-F(\\omega)|.\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "从无限长低通核截出五点",
+              "body": "设理想低通在 \\(|\\omega|\\le\\omega_c\\) 内取一，其余取零，其中 \\(0<\\omega_c<\\pi\\)。将 \\(e^{j\\omega m}\\) 在通带积分再除以 \\(2\\pi\\)，得到以整数 \\(m=0\\) 为中心的核 \\[g[m]=\\frac{\\sin(\\omega_c m)}{\\pi m}\\quad(m\\ne0),\\]\\[g[0]=\\omega_c/\\pi.\\]**窗函数法**（window method）用有限长实对称窗 \\(w[n]\\) 乘移位后的核。取偶数阶 \\(M\\)，令 \\(m=n-M/2\\)，在 \\(0\\le n\\le M\\) 内取 \\(h[n]=w[n]g[m]\\)。截短使频域响应与窗谱发生周期卷积。减小窗旁瓣通常能减轻远处的泄漏，代价是同长度下主瓣变宽，过渡区更宽。要保持直流增益为一，还需在系数和非零时除以这个和。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "只指定若干频率时会漏掉什么",
+              "body": "**频率采样法**（frequency sampling method）在 \\(L\\) 个等距频点 \\(\\omega_k=2\\pi k/L\\) 指定复响应 \\(H_k\\)，取逆变换 \\[h[n]=\\frac1L\\sum_{k=0}^{L-1}H_k e^{j\\omega_k n}.\\]下标 \\(n\\) 取零至 \\(L-1\\)。共轭对称保证实系数，直流与存在的奈奎斯特样点须为实数。若还要对称系数，应把目标延时和端点约束一起放进样值。取 \\(L=3\\)，只留下直流，令样值为 \\(1,0,0\\)，得到三点等权平均。虽然在 \\(2\\pi/3\\) 恰为零，但在 \\(\\pi\\) 处幅度回升到 \\(1/3\\)。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "让最坏误差在两带之间分摊",
+              "body": "**等波纹设计**（equiripple design）用最大误差衡量近似质量。设容许的通、阻带误差为 \\(\\delta_p,\\delta_s>0\\)，可分别用其倒数加权，压低最大的加权绝对误差。权重越大，该段的同样误差越昂贵。对实对称奇长情形，去掉固定延时后是关于 \\(\\cos\\omega\\) 的多项式，可用雷梅兹交换算法寻找交替极值。这里逼近的是带符号的 \\(A\\)，阻带出现负值时，幅度仍为 \\(|A|\\)。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取 \\(\\omega_c=\\pi/2\\)，用五点汉恩窗 \\(w=[0,1/2,1,1/2,0]\\) 设计直流增益为一的低通。奈奎斯特处能完全消除交替输入吗？",
+              "solution": "核中心值为 \\(1/2\\)，相邻值为 \\(1/\\pi\\)。乘窗后，中心不变，两侧各为 \\(1/(2\\pi)\\)。除以总和 \\(1/2+1/\\pi\\)，五项依次为 \\[\\frac{[0,1,\\pi,1,0]}{\\pi+2}.\\]在奈奎斯特处交替相加得 \\((\\pi-2)/(\\pi+2)\\approx0.2220\\)，仍有残留。首尾零使有效非零部分只有三点，保留前导零时总延时为两拍。"
+            },
+            {
+              "prompt": "用三个对称系数作等权设计。允许直流有误差，求最小的 \\(E\\)。",
+              "solution": "频带边缘在 \\(\\pi/4,3\\pi/4\\)。记 \\(c=\\sqrt2/2\\)，取 \\(a=1/2\\)，两带关于中点互补。令通带两端偏差相反，有 \\(b-1/2=1/2-bc\\)，故 \\[b=1/(1+c)\\approx0.585786.\\]于是 \\(E=b-1/2\\approx0.085786\\)。余弦单调，带内不可能更差。按频率递增，四个端点误差依次为 \\(+E,-E,+E,-E\\)。若另一直线能严格降低最大误差，它与当前直线的差在四点必须交替变号。关于 \\(\\cos\\omega\\) 的一次函数做不到，故所得解最优。"
+            }
+          ],
+          "example": "取 \\(\\omega_c=\\pi/2\\)，用五点汉恩窗 \\(w=[0,1/2,1,1/2,0]\\) 设计直流增益为一的低通。奈奎斯特处能完全消除交替输入吗？",
+          "mistake": "若直流必须精确为一，等波纹算例中的系数和 \\(a+b>1\\) 不合格。额外约束会改变最优解，事后归一化也要重新检查两带。",
+          "diagram": "df04-fir-design"
+        },
+        {
+          "id": "dsp-digital-filter-iir-properties",
+          "title": "递归滤波器的稳定性与二阶节",
+          "english": "IIR recursion, stability and second-order sections",
+          "number": "04.03",
+          "definition": "把输出的一部分送回下一拍，一次冲激就可能留下无限长的尾巴。若 \\(h[n]\\) 有无限多个非零项，就称为**无限冲激响应滤波器**（infinite impulse response filter，IIR）。先看一阶递推，取实参数 \\(r\\)，从零状态开始，令 \\(y[n]=x[n]+r y[n-1]\\)。图中每列都是同一拍的输出，改变反馈系数就能让尾巴衰减、持续或增长。",
+          "formula": "记 \\(u[n]\\) 为从第零拍起取一的单位阶跃。对 \\(r\\ne0\\)，逐拍代入冲激，再求几何级数，得到 \\[h[n]=r^n u[n],\\] \\[H(z)=\\frac{1}{1-rz^{-1}},\\quad |z|>|r|.\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "从有界输入推到极点条件",
+              "body": "**有界输入有界输出稳定性**（bounded-input bounded-output stability，BIBO）要求零状态下每个有界输入都产生有界输出。离散线性时不变系统的充要条件为 \\[\\sum_{n=-\\infty}^{\\infty}|h[n]|<\\infty.\\]充分性来自卷积的三角不等式。对实系数，若绝对和发散，取 \\(x[-k]\\) 为 \\(h[k]\\) 的符号，零处取零，则在第零拍各项同号，不能得到有限输出。这等价于**收敛域**（region of convergence，ROC）包含整个单位圆。因果有理系统的收敛域在最外极点以外，故约去公因子后所有极点必须严格在单位圆内。单位圆上的真极点也不允许。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "反馈符号、极点与实际状态",
+              "body": "取 \\(q=z^{-1}\\)。分母常数归一为一时，差分方程为 \\[y[n]=v[n]-\\sum_{k=1}^{N}a_k y[n-k],\\]其中 \\(v[n]=\\sum_k b_k x[n-k]\\) 是前馈和。分母为 \\(1+\\sum_{k=1}^N a_k q^k\\)。求极点要回到 \\(z\\) 平面，清除负幂后约去公因子。零点在单位圆外也可能稳定。反过来，若在传递函数中消去不稳定极点，内部状态仍可能被初值、舍入或系数误差激发。要求所有零输入状态最终衰减时，有限维定常实现的状态矩阵特征值必须全在单位圆内。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "把共轭极点留在同一节",
+              "body": "**二阶节**（second-order section，SOS）将高阶实有理滤波器拆成若干至多二阶的实系数因子串联。若一对极点是 \\(\\rho e^{\\pm j\\theta}\\)，两因子相乘得到分母 \\[1-2\\rho\\cos\\theta\\,q+\\rho^2q^2.\\]对实分母 \\(1+a_1q+a_2q^2\\)，两根严格在单位圆内等价于同时满足 \\[|a_2|<1,\\quad 1+a_2>|a_1|.\\]这里解的是 \\(z^2+a_1z+a_2=0\\)。共轭根时乘积给出半径平方。实根时后一个不等式保证多项式在正负一处都为正，乘积限制再排除两根同侧越界。实现时对量化后的每节重检，调整节序和增益，检查节间峰值与饱和。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对 \\(H(z)=1/(1-2z^{-1})\\)，仅凭 \\(H(1)=-1\\) 能否断言常量输入有稳态输出？",
+              "solution": "若因果，展开得 \\(h[n]=2^n u[n]\\)，收敛域为 \\(|z|>2\\)。单位阶跃响应为 \\(2^{n+1}-1\\)（\\(n\\ge0\\)），发散。若取 \\(|z|<2\\)，改按 \\(z/2\\) 展开，得到 \\[h[n]=-2^n u[-n-1].\\]此时绝对和为一，是稳定的反因果系统。对双边常量一，输出为 \\(-1\\)。只有后一种收敛域可把单位圆上的代数值解释为通常的频率响应。"
+            },
+            {
+              "prompt": "某节的 \\(a_1=-1.98\\)，\\(a_2=0.9801\\)。若只把 \\(a_2\\) 舍入到两位小数，会怎样？",
+              "solution": "原多项式为 \\((z-0.99)^2\\)，正一处的值仅 \\(0.0001\\)。舍入后它分解为 \\((z-1)(z-0.98)\\)。取分子为一，无相消，极点到达单位圆。冲激尾巴不再衰减，持续输入一会使输出无界。"
+            },
+            {
+              "prompt": "零初值下 \\(y[n]=2y[n-1]+x[n]-2x[n-1]\\) 属于哪一类？",
+              "solution": "令 \\(e[n]=y[n]-x[n]\\)，则 \\(e[n]=2e[n-1]\\)。初始误差为零且精确计算时输出逐点等于输入，约简后的传递函数为一，冲激响应有限。任一非零初始误差却逐拍翻倍。可见带反馈的写法既不能单独判定 IIR，也不能保证实现内部稳定。"
+            }
+          ],
+          "example": "对 \\(H(z)=1/(1-2z^{-1})\\)，仅凭 \\(H(1)=-1\\) 能否断言常量输入有稳态输出？",
+          "mistake": "当 \\(r=-1\\) 时，单位阶跃响应只在零和一之间切换。改送从零时刻开始的交替序列，输出为 \\((n+1)(-1)^n\\)，幅度无界。检查单个阶跃不足以证明稳定。",
+          "diagram": "df04-iir-properties"
+        },
+        {
+          "id": "dsp-digital-filter-iir-design",
+          "title": "模拟原型的双线性变换与频率预扭曲",
+          "english": "Analog prototypes, bilinear transform and prewarping",
+          "number": "04.04",
+          "definition": "模拟低通的频率轴可以无限延伸，数字低通的正频带却在半个采样率处结束。**双线性变换**（bilinear transform，BLT）把模拟传递函数 \\(H_a(s)\\) 中的复频率 \\(s\\) 换成 \\(z\\) 的分式。记采样间隔 \\(T=1/f_s\\)，令 \\(C=2/T\\)。图中三组对应点说明，模拟平面的原点与数字平面的原点有完全不同的含义。",
+          "formula": "\\[s=C\\frac{1-z^{-1}}{1+z^{-1}}=C\\frac{z-1}{z+1}\\]\\[z=\\frac{C+s}{C-s}\\]\\[H(z)=H_a\\!\\left(C\\frac{z-1}{z+1}\\right)\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "从梯形积分看零极点的位置",
+              "body": "用梯形面积更新积分器输出，令 \\(y[n]-y[n-1]\\) 等于 \\(T(x[n]+x[n-1])/2\\)。在零初值下取变换，得到 \\[H(z)=\\frac{T}{2}\\frac{1+z^{-1}}{1-z^{-1}}.\\]与模拟积分器 \\(1/s\\) 对照就得到上面的代换。令 \\(s=\\sigma+j\\Omega\\)，则 \\[|z|^2=\\frac{(C+\\sigma)^2+\\Omega^2}{(C-\\sigma)^2+\\Omega^2}.\\]因此左半平面映入单位圆内，虚轴落在圆上，右半平面映到圆外（\\(s=C\\) 映到无穷远）。对因果稳定的有理模拟滤波器，若分子次数不超过分母次数，则经此变换可作稳定因果实现。积分器自身在边界有极点，不满足严格稳定条件。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "追踪原点、无穷远与奈奎斯特频率",
+              "body": "约简后每个有限零点与极点都按同一分式映射，增益要另由代换或参考频点确定。\\(s=0\\) 映到 \\(z=1\\)，即直流。\\(z=0\\) 的原像是负实数 \\(-C\\)，偏离虚轴。模拟无穷远映到 \\(z=-1\\)，对应数字奈奎斯特频率。若模拟分母次数比分子多 \\(d>0\\)，清分母时会出现 \\(d\\) 个位于 \\(-1\\) 的数字零点。精确采样指数模态时用的 \\(z=e^{sT}\\) 是另一种映射，不能混入这一步。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "先把数字边缘送回模拟轴",
+              "body": "代入 \\(z=e^{j\\omega}\\)，分子分母同除以 \\(e^{j\\omega/2}\\)，得到 \\[\\Omega=C\\tan(\\omega/2),\\]\\[\\omega=2\\arctan(\\Omega/C).\\]这里 \\(-\\pi<\\omega<\\pi\\)，\\(\\Omega\\) 用弧度每秒。整条虚轴与这一开区间一一对应，没有不同模拟频率折到同一个内部频点的现象。靠近直流才有 \\(\\Omega\\approx\\omega/T\\)。**频率预扭曲**（frequency prewarping，也称预畸变）在选择原型之前把每条数字边缘 \\(f_i\\) 换成 \\[\\Omega_i=C\\tan(\\pi f_i/f_s).\\]奈奎斯特端点按极限处理。这个代换服务于滤波器设计，不能消除信号采样时已发生的混叠。"
+            },
+            {
+              "number": "04.04.04",
+              "title": "从一阶低通到平坦的高阶原型",
+              "body": "取模拟一阶低通 \\(H_a(s)=\\Omega_c/(s+\\Omega_c)\\)，令 \\(K=\\Omega_c/C>0\\)，得到 \\[H(z)=\\frac{K(1+q)}{1+K+(K-1)q},\\]其中 \\(q=z^{-1}\\)。直流为一，零点在 \\(-1\\)，极点为 \\((1-K)/(1+K)\\)。若要在低频保持更平坦，可选**巴特沃思低通**（Butterworth low-pass filter）。其 \\(N\\) 阶单位直流增益原型满足 \\[|H_a(j\\Omega)|^2=\\frac{1}{1+(\\Omega/\\Omega_c)^{2N}}.\\]低频功率偏差从 \\(2N\\) 次项开始，截止处功率减半。选择左半平面的极点才得到稳定因果原型。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "在 \\(8\\,\\mathrm{kHz}\\) 下设计一阶低通，半功率点要求在 \\(1\\,\\mathrm{kHz}\\)。直接令 \\(\\Omega_c=2\\pi\\cdot1000\\) 有多大偏差？",
+              "solution": "预扭曲给出 \\(K=\\tan(\\pi/8)=\\sqrt2-1\\)，故 \\(\\Omega_c\\approx6627.417\\,\\mathrm{rad/s}\\)。极点为 \\(\\sqrt2-1\\)，分子两项归一后均为 \\(1-1/\\sqrt2\\)。代回模拟幅度式，边缘增益为 \\(1/\\sqrt2\\)。若直接使用 \\(2000\\pi\\)，则 \\(K=\\pi/8\\)，实际数字半功率频率为 \\[\\frac{8000}{\\pi}\\arctan(\\pi/8)\\approx952.88\\,\\mathrm{Hz},\\]比目标低约 \\(47.12\\,\\mathrm{Hz}\\)。"
+            },
+            {
+              "prompt": "若取 \\(K=1\\)，模拟极点映到哪里？数字冲激响应还有无限长尾巴吗？",
+              "solution": "模拟极点为 \\(-C\\)，映到 \\(z=0\\)。代入得 \\(H(z)=(1+z^{-1})/2\\)，即两点平均。原点极点留下一个延时，冲激只有两项。模拟一阶有极点，变换后也可能得到 FIR。"
+            }
+          ],
+          "example": "在 \\(8\\,\\mathrm{kHz}\\) 下设计一阶低通，半功率点要求在 \\(1\\,\\mathrm{kHz}\\)。直接令 \\(\\Omega_c=2\\pi\\cdot1000\\) 有多大偏差？",
+          "mistake": "有些设计接口接收以赫兹表示的数字边缘，并在内部做预扭曲。手工设计模拟原型时才把边缘换成模拟量交给原型步骤。重复扭曲或把弧度每秒当作赫兹都会移走截止点。",
+          "diagram": "df04-iir-design"
+        },
+        {
+          "id": "dsp-digital-filter-filter-design-workflow",
+          "title": "从通阻带指标到滤波器验收",
+          "english": "From band specifications to verified FIR and IIR filters",
+          "number": "04.05",
+          "definition": "回到采样率 \\(8\\,\\mathrm{kHz}\\) 的传感器。设幅度倍率为 \\(G(f)=|H(e^{j2\\pi f/f_s})|\\)。要求直流精确为一，至 \\(1\\,\\mathrm{kHz}\\) 允许最多下降 \\(15\\%\\)，从 \\(3\\,\\mathrm{kHz}\\) 至奈奎斯特频率最多残留 \\(15\\%\\)。图中的两个方案都达标。若还要按脉冲到达时刻对齐不同通道，两者是否一样好？",
+          "formula": "频率 \\(f\\) 以下用赫兹表示。\\[G(0)=1\\]\\[0.85\\le G(f)\\le1\\quad(0\\le f\\le1000)\\]\\[G(f)\\le0.15\\quad(3000\\le f\\le4000)\\]幅度衰减按 \\(-20\\log_{10}G\\) 计，单位为分贝，\\(G=0\\) 时按极限理解。",
+          "sections": [
+            {
+              "number": "04.05.01",
+              "title": "用单调性证明整段达标",
+              "body": "取第一节的二阶 FIR。由半角公式 \\(G(f)=\\cos^2(\\pi f/f_s)\\)，在所考察的半个周期上单调下降。通带最低值为 \\((2+\\sqrt2)/4\\approx0.853553\\)，阻带最高值为 \\((2-\\sqrt2)/4\\approx0.146447\\)。两处余量都只有约 \\(0.003553\\)。若只保留两点平均，阻带起点增益为 \\(\\cos(3\\pi/8)\\approx0.382683\\)，不合格。过渡带没有要求，不把它纳入最坏误差。"
+            },
+            {
+              "number": "04.05.02",
+              "title": "把两条边缘变成阶数下界",
+              "body": "对巴特沃思方案，记归一化模拟频率 \\(t=\\Omega/C\\)，预扭曲得到通、阻带边缘 \\(t_p=\\sqrt2-1\\)、\\(t_s=\\sqrt2+1\\)。令 \\(P=0.85^{-2}-1\\)，\\(S=0.15^{-2}-1\\)。因幅度单调，代入两个边缘即可 \\[(t_p/K)^{2N}\\le P,\\]\\[(t_s/K)^{2N}\\ge S.\\]要求截止参数的下界不超过上界，等价于 \\[N\\ge\\frac{\\ln(S/P)}{2\\ln(t_s/t_p)}\\approx1.3412.\\]最小整数阶数为二，只针对这个原型族。此时 \\[\\frac{t_p}{P^{1/4}}\\le K\\le\\frac{t_s}{S^{1/4}},\\]即约 \\(0.52616\\) 到 \\(0.94036\\)。选 \\(K=0.8\\)，半功率点约为 \\(1718.21\\,\\mathrm{Hz}\\)。把截止点随手放在过渡带正中会得到 \\(K=1\\)，阻带边缘增益约 \\(0.1691\\)，反而超标。"
+            },
+            {
+              "number": "04.05.03",
+              "title": "从二阶原型写出可执行系数",
+              "body": "记 \\(v=s/\\Omega_c\\)。稳定二阶原型为 \\[H_a(s)=1/(1+\\sqrt2 v+v^2).\\]代入 \\(v=(1-q)/(K(1+q))\\)，同乘 \\(K^2(1+q)^2\\) 清分母。令 \\(d=1+\\sqrt2 K+K^2\\)，得到 \\[H(z)=\\frac{b_0(1+q)^2}{1+a_1q+a_2q^2},\\]\\[b_0=K^2/d,\\quad a_1=2(K^2-1)/d,\\]\\[a_2=(1-\\sqrt2 K+K^2)/d.\\]代入所选参数，三数依次约为 \\(0.230933,-0.259799,0.183530\\)。共轭极点半径为 \\(\\sqrt{a_2}\\approx0.428404\\)。两个边缘的增益分别约为 \\(0.965894,0.109151\\)，均有余量。"
+            },
+            {
+              "number": "04.05.04",
+              "title": "多通道对齐还要核对相位",
+              "body": "三抽头 FIR 对每个通带分量都延迟一拍。二阶 IIR 令 \\(u=\\tan(\\omega/2)/K\\)，沿单位圆有 \\(H=1/(1-u^2+j\\sqrt2 u)\\)。用分母辐角对 \\(\\omega\\) 求导，记 \\(u'=du/d\\omega\\)，得到 \\[\\tau_g=\\frac{\\sqrt2(1+u^2)u'}{1+u^4},\\]\\[u'=\\frac{1+K^2u^2}{2K}.\\]延时随频率改变。若必须精确对齐且允许一拍延迟，选 FIR。若更在意本例两带的幅度余量且接受相位弯曲，可选 IIR。交付前再用实际系数检查带内极值、极点、启动瞬态和最大内部幅值。对有波纹的响应，密网格只作初筛，还应求导定位极值或给出网格间误差界。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "把阻带上限收紧到 \\(0.12\\)，其他要求不变。已经算出的两个方案还能用吗？若要求恰好一拍的通带群延时呢？",
+              "solution": "由单调性，分别检查 \\(3000\\,\\mathrm{Hz}\\) 处即可。FIR 的 \\(0.146447\\) 超标，IIR 的 \\(0.109151\\) 通过。后者在直流处的群延时为 \\(\\sqrt2/(2K)\\approx0.883883\\) 拍，已经不等于一。因此两项同时收紧时这两个现成方案都不合适。"
+            },
+            {
+              "prompt": "怎样给三抽头 FIR 的扫频结果加一个保守误差界？",
+              "solution": "对 \\(G(f)=\\cos^2(\\pi f/f_s)\\) 求导可得 \\(|G'(f)|\\le\\pi/f_s\\)。若带边都入网，间隔为 \\(1\\,\\mathrm{Hz}\\)，任一点距最近样点至多 \\(0.5\\,\\mathrm{Hz}\\)。由中值定理，漏掉的幅度差至多 \\(\\pi/16000\\approx0.0001964\\)，小于本例在两条带边的余量。直流的等式和通带上界另由解析式保证。"
+            }
+          ],
+          "example": "把阻带上限收紧到 \\(0.12\\)，其他要求不变。已经算出的两个方案还能用吗？若要求恰好一拍的通带群延时呢？",
+          "mistake": "验收时应先区分幅度与功率。幅度上限 \\(0.15\\) 对应同阻抗下正弦稳态功率比至多 \\(0.0225\\)。也不能用零初始状态下头几个输出的峰值直接充当稳态增益。",
+          "diagram": "df04-filter-design-workflow"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "用两组系数逐赫兹检查频带",
+          "language": "Python",
+          "intro": "只需 Python 3.9 或更高版本的标准库。将代码以 UTF-8 保存为 filters.py，在终端运行 python filters.py，保持断言开启。",
+          "code": "from cmath import exp\nfrom math import pi, sqrt, tan\n\nfs = 8000\n# 两条边都预扭曲，先验证二阶可行区间\ntp, ts = (tan(pi*f/fs) for f in (1000, 3000))\nlo = tp / (0.85**-2 - 1)**0.25\nhi = ts / (0.15**-2 - 1)**0.25\nK = 0.8\nassert lo <= K <= hi\nd = 1 + sqrt(2)*K + K*K\nb = K*K/d\na1 = 2*(K*K-1)/d\na2 = (1-sqrt(2)*K+K*K)/d\n# 实二阶分母，严格检查两个稳定条件\nassert abs(a2) < 1 and 1+a2 > abs(a1)\n\ndef gains(f):\n    # q 代表一拍延时，频率用 Hz\n    q = exp(-2j*pi*f/fs)\n    fir = (1+q)**2 / 4\n    iir = b*(1+q)**2 / (1+a1*q+a2*q*q)\n    return abs(fir), abs(iir)\n\nprint(\"Hz    FIR       IIR\")\nfor f in range(0, 4001, 1000):\n    x, y = gains(f)\n    print(f\"{f:4}  {x:.6f}  {y:.6f}\")\n\n# 两个闭区间都包括右端，跳过过渡带\nfor i, name in enumerate((\"FIR\", \"IIR\")):\n    p = [gains(f)[i] for f in range(1001)]\n    s = [gains(f)[i] for f in range(3000, 4001)]\n    assert abs(p[0]-1) < 1e-12\n    assert min(p) >= 0.85 and max(p) <= 1+1e-12\n    assert max(s) <= 0.15\n    print(name, \"PASS\")",
+          "output": "Hz    FIR       IIR\n   0  1.000000  1.000000\n1000  0.853553  0.965894\n2000  0.500000  0.539054\n3000  0.146447  0.109151\n4000  0.000000  0.000000\nFIR PASS\nIIR PASS",
+          "explanation": [
+            "程序先从边缘计算允许的截止参数，再由所选参数生成二阶节。把 K 改为 1 会在可行区间检查处触发断言。",
+            "表中列出五个频点的幅度倍率。中间一行位于过渡带，两个数相差较大也不影响验收。",
+            "末尾的 PASS 表示网格通过。浮点容差只用于接近一的比较。整段达标的依据是本节证明的单调性。"
+          ]
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -7422,6 +7652,26 @@ window.ATLAS_FOCUS = {
     "dsp-limit-cycle": {
       "caption": "以整数码1为初态、每拍就近舍入且零输入：正反馈0.75保持码1，负反馈−0.75在±1间振荡。纵轴为状态整数码，横轴为采样索引。两者均无溢出。",
       "body": "<text x=\"165\" y=\"18\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">a = +0.75</text><path d=\"M43 54L300 54\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"23\" y=\"34\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">+1</text><text x=\"23\" y=\"60\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><circle cx=\"50\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M50 54L50 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"98\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M98 54L98 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"146\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M146 54L146 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"194\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M194 54L194 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"242\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M242 54L242 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"290\" cy=\"32\" r=\"4\" fill=\"#4ca9b1\"/><path d=\"M290 54L290 32\" stroke=\"#4ca9b1\" stroke-width=\"2\" fill=\"none\"/><text x=\"165\" y=\"86\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">a = −0.75</text><path d=\"M43 128L300 128\" stroke=\"#718aa5\" stroke-width=\"1\" fill=\"none\" stroke-dasharray=\"3 4\"/><text x=\"23\" y=\"108\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">+1</text><text x=\"23\" y=\"132\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"23\" y=\"156\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">−1</text><path d=\"M50 128L50 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"50\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M98 128L98 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"98\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M146 128L146 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"146\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M194 128L194 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"194\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M242 128L242 106\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"242\" cy=\"106\" r=\"4\" fill=\"#e2a85c\"/><path d=\"M290 128L290 150\" stroke=\"#e2a85c\" stroke-width=\"2\" fill=\"none\"/><circle cx=\"290\" cy=\"150\" r=\"4\" fill=\"#e2a85c\"/><text x=\"50\" y=\"173\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">0</text><text x=\"290\" y=\"173\" text-anchor=\"middle\" fill=\"#d7e5f4\" style=\"font-size:18px\">5</text>"
+    },
+    "df04-fir-properties": {
+      "caption": "三点加权平均。左右两项等重，时间中心在前一拍。把三根竖线的高度相加得到直流增益一。",
+      "body": "<title>三点加权平均。左右两项等重，时间中心在前一拍。把三根竖线的高度相加得到直流增益一。</title><text x=\"12\" y=\"21\" text-anchor=\"start\" style=\"font:18px Arial,sans-serif;fill:#183651\">权重</text><path d=\"M23 120L308 120\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M165 122L165 126\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M64 120L64 82\" stroke=\"#1459a0\" stroke-width=\"5\" stroke-dasharray=\"none\"/><circle cx=\"64\" cy=\"82\" r=\"6\" fill=\"#1459a0\"/><text x=\"64\" y=\"70\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#1459a0\">1/4</text><text x=\"64\" y=\"147\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">前两拍</text><path d=\"M165 120L165 44\" stroke=\"#007361\" stroke-width=\"5\" stroke-dasharray=\"none\"/><circle cx=\"165\" cy=\"44\" r=\"6\" fill=\"#007361\"/><text x=\"165\" y=\"32\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#007361\">1/2</text><text x=\"165\" y=\"147\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">前一拍</text><path d=\"M266 120L266 82\" stroke=\"#1459a0\" stroke-width=\"5\" stroke-dasharray=\"none\"/><circle cx=\"266\" cy=\"82\" r=\"6\" fill=\"#1459a0\"/><text x=\"266\" y=\"70\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#1459a0\">1/4</text><text x=\"266\" y=\"147\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">当前</text><text x=\"165\" y=\"170\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#007361\">时间中心</text>"
+    },
+    "df04-fir-design": {
+      "caption": "三抽头等波纹解。纵轴是去延时后的实响应减目标，E 约为 0.0858。两段各自下降，四个端点轮流触及上下限。",
+      "body": "<title>三抽头等波纹解。纵轴是去延时后的实响应减目标，E 约为 0.0858。两段各自下降，四个端点轮流触及上下限。</title><text x=\"12\" y=\"21\" text-anchor=\"start\" style=\"font:18px Arial,sans-serif;fill:#183651\">带符号误差</text><text x=\"77\" y=\"47\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">通带</text><text x=\"271\" y=\"47\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#ac4519\">阻带</text><path d=\"M49 95L307 95\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><text x=\"33\" y=\"101\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">0</text><text x=\"28\" y=\"63\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">+E</text><text x=\"28\" y=\"140\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">−E</text><path d=\"M49 57L307 57\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 4\"/><path d=\"M49 133L307 133\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 4\"/><polyline points=\"50.00,57.00 52.00,57.08 54.00,57.31 56.00,57.70 58.00,58.25 60.00,58.95 62.00,59.81 64.00,60.82 66.00,61.99 68.00,63.30 70.00,64.78 72.00,66.40 74.00,68.17 76.00,70.10 78.00,72.17 80.00,74.39 82.00,76.75 84.00,79.26 86.00,81.91 88.00,84.71 90.00,87.64 92.00,90.71 94.00,93.92 96.00,97.26 98.00,100.73 100.00,104.33 102.00,108.06 104.00,111.92 106.00,115.90 108.00,120.00 110.00,124.22 112.00,128.55 114.00,133.00\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\" fill=\"none\"/><circle cx=\"50.0\" cy=\"56.99999999999995\" r=\"4\" fill=\"#1459a0\"/><circle cx=\"114.0\" cy=\"132.99999999999994\" r=\"4\" fill=\"#1459a0\"/><polyline points=\"242.00,57.00 244.00,61.45 246.00,65.78 248.00,70.00 250.00,74.10 252.00,78.08 254.00,81.94 256.00,85.67 258.00,89.27 260.00,92.74 262.00,96.08 264.00,99.29 266.00,102.36 268.00,105.29 270.00,108.09 272.00,110.74 274.00,113.25 276.00,115.61 278.00,117.83 280.00,119.90 282.00,121.83 284.00,123.60 286.00,125.22 288.00,126.70 290.00,128.01 292.00,129.18 294.00,130.19 296.00,131.05 298.00,131.75 300.00,132.30 302.00,132.69 304.00,132.92 306.00,133.00\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\" fill=\"none\"/><circle cx=\"242.0\" cy=\"57.0\" r=\"4\" fill=\"#ac4519\"/><circle cx=\"306.0\" cy=\"133.0\" r=\"4\" fill=\"#ac4519\"/><text x=\"50\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">0</text><text x=\"114\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">1</text><text x=\"242\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">3</text><text x=\"306\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">4</text><text x=\"178\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">kHz</text><text x=\"178\" y=\"88\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#617589\">过渡带</text>"
+    },
+    "df04-iir-properties": {
+      "caption": "三组单位冲激响应，纵轴同尺度，虚线为一。每组从左到右读五拍。中图虽未增长，绝对和仍发散。",
+      "body": "<title>三组单位冲激响应，纵轴同尺度，虚线为一。每组从左到右读五拍。中图虽未增长，绝对和仍发散。</title><text x=\"55\" y=\"20\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">衰减</text><text x=\"162\" y=\"20\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#007361\">持平</text><text x=\"270\" y=\"20\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#ac4519\">增长</text><path d=\"M14 124L100 124\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M14 84L100 84\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M19 124L19 84.0\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"19\" cy=\"84.0\" r=\"3.8\" fill=\"#1459a0\"/><path d=\"M38 124L38 104.0\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"38\" cy=\"104.0\" r=\"3.8\" fill=\"#1459a0\"/><path d=\"M57 124L57 114.0\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"57\" cy=\"114.0\" r=\"3.8\" fill=\"#1459a0\"/><path d=\"M76 124L76 119.0\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"76\" cy=\"119.0\" r=\"3.8\" fill=\"#1459a0\"/><path d=\"M95 124L95 121.5\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"95\" cy=\"121.5\" r=\"3.8\" fill=\"#1459a0\"/><text x=\"57\" y=\"148\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">r = 0.5</text><path d=\"M121 124L207 124\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M121 84L207 84\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M126 124L126 84\" stroke=\"#007361\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"126\" cy=\"84\" r=\"3.8\" fill=\"#007361\"/><path d=\"M145 124L145 84\" stroke=\"#007361\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"145\" cy=\"84\" r=\"3.8\" fill=\"#007361\"/><path d=\"M164 124L164 84\" stroke=\"#007361\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"164\" cy=\"84\" r=\"3.8\" fill=\"#007361\"/><path d=\"M183 124L183 84\" stroke=\"#007361\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"183\" cy=\"84\" r=\"3.8\" fill=\"#007361\"/><path d=\"M202 124L202 84\" stroke=\"#007361\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"202\" cy=\"84\" r=\"3.8\" fill=\"#007361\"/><text x=\"164\" y=\"148\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#007361\">r = 1</text><path d=\"M228 124L314 124\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M228 84L314 84\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><path d=\"M233 124L233 84.0\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"233\" cy=\"84.0\" r=\"3.8\" fill=\"#ac4519\"/><path d=\"M252 124L252 76.0\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"252\" cy=\"76.0\" r=\"3.8\" fill=\"#ac4519\"/><path d=\"M271 124L271 66.4\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"271\" cy=\"66.4\" r=\"3.8\" fill=\"#ac4519\"/><path d=\"M290 124L290 54.88\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"290\" cy=\"54.88\" r=\"3.8\" fill=\"#ac4519\"/><path d=\"M309 124L309 41.06\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"none\"/><circle cx=\"309\" cy=\"41.06\" r=\"3.8\" fill=\"#ac4519\"/><text x=\"271\" y=\"148\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#ac4519\">r = 1.2</text><text x=\"165\" y=\"171\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">从第 0 拍到第 4 拍</text>"
+    },
+    "df04-iir-design": {
+      "caption": "双线性变换的三个位置。第一行是直流，第二行不在频率轴上，第三行对应奈奎斯特频率。",
+      "body": "<title>双线性变换的三个位置。第一行是直流，第二行不在频率轴上，第三行对应奈奎斯特频率。</title><text x=\"72\" y=\"21\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">模拟平面</text><text x=\"251\" y=\"21\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#007361\">数字平面</text><rect x=\"7\" y=\"35\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#eaf3ff\"/><rect x=\"196\" y=\"35\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#def5ee\"/><text x=\"69\" y=\"59\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#1459a0\">s = 0</text><text x=\"258\" y=\"59\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#007361\">z = 1</text><path d=\"M138 52L185 52\" stroke=\"#183651\" stroke-width=\"2\" stroke-dasharray=\"none\"/><path d=\"M178 46l9 6 -9 6\" fill=\"none\" stroke=\"#183651\" stroke-width=\"2\"/><rect x=\"7\" y=\"77\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#eaf3ff\"/><rect x=\"196\" y=\"77\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#def5ee\"/><text x=\"69\" y=\"101\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#1459a0\">s = −C</text><text x=\"258\" y=\"101\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#007361\">z = 0</text><path d=\"M138 94L185 94\" stroke=\"#183651\" stroke-width=\"2\" stroke-dasharray=\"none\"/><path d=\"M178 88l9 6 -9 6\" fill=\"none\" stroke=\"#183651\" stroke-width=\"2\"/><rect x=\"7\" y=\"119\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#eaf3ff\"/><rect x=\"196\" y=\"119\" width=\"124\" height=\"34\" rx=\"8\" fill=\"#def5ee\"/><text x=\"69\" y=\"143\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#1459a0\">无穷远</text><text x=\"258\" y=\"143\" text-anchor=\"middle\" style=\"font:20px Arial,sans-serif;fill:#007361\">z = −1</text><path d=\"M138 136L185 136\" stroke=\"#183651\" stroke-width=\"2\" stroke-dasharray=\"none\"/><path d=\"M178 130l9 6 -9 6\" fill=\"none\" stroke=\"#183651\" stroke-width=\"2\"/><text x=\"165\" y=\"169\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">C 为采样率的两倍</text>"
+    },
+    "df04-filter-design-workflow": {
+      "caption": "横轴为频率（千赫兹），纵轴为幅度倍率。浅绿色是两带允许的范围。蓝实线为三点加权平均，橙虚线为二阶巴特沃思低通。",
+      "body": "<title>横轴为频率（千赫兹），纵轴为幅度倍率。浅绿色是两带允许的范围。蓝实线为三点加权平均，橙虚线为二阶巴特沃思低通。</title><text x=\"19\" y=\"19\" text-anchor=\"start\" style=\"font:18px Arial,sans-serif;fill:#183651\">增益</text><path d=\"M102 13L134 13\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\"/><text x=\"159\" y=\"19\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#1459a0\">FIR</text><path d=\"M213 13L248 13\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/><text x=\"272\" y=\"19\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#ac4519\">IIR</text><path d=\"M52 32h64v16.2H52Z M244 123.8h64V140h-64Z\" fill=\"#bcead9\"/><path d=\"M52 32L52 140\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><path d=\"M52 140L308 140\" stroke=\"#617589\" stroke-width=\"1.5\" stroke-dasharray=\"none\"/><text x=\"45\" y=\"54.2\" text-anchor=\"end\" style=\"font:17px Arial,sans-serif;fill:#183651\">0.85</text><path d=\"M52 48.2L308 48.2\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 4\"/><text x=\"45\" y=\"129.8\" text-anchor=\"end\" style=\"font:17px Arial,sans-serif;fill:#183651\">0.15</text><path d=\"M52 123.8L308 123.8\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"3 4\"/><text x=\"52\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">0</text><text x=\"116\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">1</text><path d=\"M116 32L116 140\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><text x=\"180\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">2</text><text x=\"244\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">3</text><path d=\"M244 32L244 140\" stroke=\"#617589\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><text x=\"308\" y=\"164\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">4</text><text x=\"212\" y=\"165\" text-anchor=\"middle\" style=\"font:18px Arial,sans-serif;fill:#183651\">kHz</text><polyline points=\"52.00,32.00 53.60,32.01 55.20,32.04 56.80,32.09 58.40,32.17 60.00,32.26 61.60,32.37 63.20,32.51 64.80,32.66 66.40,32.84 68.00,33.04 69.60,33.25 71.20,33.49 72.80,33.75 74.40,34.03 76.00,34.33 77.60,34.64 79.20,34.98 80.80,35.34 82.40,35.71 84.00,36.11 85.60,36.53 87.20,36.96 88.80,37.41 90.40,37.89 92.00,38.38 93.60,38.89 95.20,39.41 96.80,39.96 98.40,40.52 100.00,41.10 101.60,41.70 103.20,42.31 104.80,42.94 106.40,43.59 108.00,44.26 109.60,44.94 111.20,45.63 112.80,46.35 114.40,47.07 116.00,47.82 117.60,48.57 119.20,49.34 120.80,50.13 122.40,50.93 124.00,51.74 125.60,52.57 127.20,53.41 128.80,54.26 130.40,55.12 132.00,56.00 133.60,56.89 135.20,57.79 136.80,58.69 138.40,59.61 140.00,60.54 141.60,61.48 143.20,62.43 144.80,63.39 146.40,64.36 148.00,65.34 149.60,66.32 151.20,67.31 152.80,68.31 154.40,69.31 156.00,70.32 157.60,71.34 159.20,72.37 160.80,73.39 162.40,74.43 164.00,75.47 165.60,76.51 167.20,77.55 168.80,78.60 170.40,79.65 172.00,80.71 173.60,81.76 175.20,82.82 176.80,83.88 178.40,84.94 180.00,86.00 181.60,87.06 183.20,88.12 184.80,89.18 186.40,90.24 188.00,91.29 189.60,92.35 191.20,93.40 192.80,94.45 194.40,95.49 196.00,96.53 197.60,97.57 199.20,98.61 200.80,99.63 202.40,100.66 204.00,101.68 205.60,102.69 207.20,103.69 208.80,104.69 210.40,105.68 212.00,106.66 213.60,107.64 215.20,108.61 216.80,109.57 218.40,110.52 220.00,111.46 221.60,112.39 223.20,113.31 224.80,114.21 226.40,115.11 228.00,116.00 229.60,116.88 231.20,117.74 232.80,118.59 234.40,119.43 236.00,120.26 237.60,121.07 239.20,121.87 240.80,122.66 242.40,123.43 244.00,124.18 245.60,124.93 247.20,125.65 248.80,126.37 250.40,127.06 252.00,127.74 253.60,128.41 255.20,129.06 256.80,129.69 258.40,130.30 260.00,130.90 261.60,131.48 263.20,132.04 264.80,132.59 266.40,133.11 268.00,133.62 269.60,134.11 271.20,134.59 272.80,135.04 274.40,135.47 276.00,135.89 277.60,136.29 279.20,136.66 280.80,137.02 282.40,137.36 284.00,137.67 285.60,137.97 287.20,138.25 288.80,138.51 290.40,138.75 292.00,138.96 293.60,139.16 295.20,139.34 296.80,139.49 298.40,139.63 300.00,139.74 301.60,139.83 303.20,139.91 304.80,139.96 306.40,139.99 308.00,140.00\" stroke=\"#1459a0\" stroke-width=\"3\" stroke-dasharray=\"none\" fill=\"none\"/><polyline points=\"52.00,32.00 53.60,32.00 55.20,32.00 56.80,32.00 58.40,32.00 60.00,32.00 61.60,32.00 63.20,32.00 64.80,32.01 66.40,32.01 68.00,32.01 69.60,32.02 71.20,32.03 72.80,32.04 74.40,32.05 76.00,32.06 77.60,32.08 79.20,32.11 80.80,32.13 82.40,32.17 84.00,32.21 85.60,32.25 87.20,32.30 88.80,32.37 90.40,32.44 92.00,32.52 93.60,32.61 95.20,32.71 96.80,32.82 98.40,32.95 100.00,33.10 101.60,33.26 103.20,33.44 104.80,33.64 106.40,33.86 108.00,34.10 109.60,34.36 111.20,34.65 112.80,34.97 114.40,35.31 116.00,35.68 117.60,36.09 119.20,36.52 120.80,37.00 122.40,37.50 124.00,38.05 125.60,38.63 127.20,39.26 128.80,39.92 130.40,40.63 132.00,41.38 133.60,42.18 135.20,43.02 136.80,43.91 138.40,44.84 140.00,45.82 141.60,46.85 143.20,47.93 144.80,49.05 146.40,50.21 148.00,51.42 149.60,52.68 151.20,53.97 152.80,55.31 154.40,56.68 156.00,58.09 157.60,59.54 159.20,61.01 160.80,62.52 162.40,64.05 164.00,65.61 165.60,67.18 167.20,68.77 168.80,70.38 170.40,72.00 172.00,73.62 173.60,75.26 175.20,76.89 176.80,78.53 178.40,80.16 180.00,81.78 181.60,83.40 183.20,85.01 184.80,86.60 186.40,88.18 188.00,89.74 189.60,91.29 191.20,92.81 192.80,94.31 194.40,95.79 196.00,97.25 197.60,98.68 199.20,100.09 200.80,101.46 202.40,102.81 204.00,104.14 205.60,105.43 207.20,106.70 208.80,107.94 210.40,109.15 212.00,110.33 213.60,111.48 215.20,112.60 216.80,113.70 218.40,114.76 220.00,115.80 221.60,116.81 223.20,117.79 224.80,118.75 226.40,119.67 228.00,120.57 229.60,121.45 231.20,122.30 232.80,123.12 234.40,123.92 236.00,124.69 237.60,125.44 239.20,126.17 240.80,126.87 242.40,127.55 244.00,128.21 245.60,128.85 247.20,129.46 248.80,130.06 250.40,130.63 252.00,131.18 253.60,131.71 255.20,132.23 256.80,132.72 258.40,133.19 260.00,133.65 261.60,134.09 263.20,134.51 264.80,134.91 266.40,135.30 268.00,135.67 269.60,136.02 271.20,136.35 272.80,136.67 274.40,136.98 276.00,137.27 277.60,137.54 279.20,137.80 280.80,138.04 282.40,138.27 284.00,138.48 285.60,138.68 287.20,138.86 288.80,139.03 290.40,139.19 292.00,139.33 293.60,139.46 295.20,139.57 296.80,139.67 298.40,139.76 300.00,139.83 301.60,139.89 303.20,139.94 304.80,139.97 306.40,139.99 308.00,140.00\" stroke=\"#ac4519\" stroke-width=\"3\" stroke-dasharray=\"7 4\" fill=\"none\"/>"
     }
   }
 };
