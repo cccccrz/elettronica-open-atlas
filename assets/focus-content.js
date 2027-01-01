@@ -373,6 +373,115 @@ window.ATLAS_FOCUS = {
           "diagram": "probability-sample-space-grid"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "os-concurrency-sync",
+      "chapterTitle": "并发与同步原语",
+      "intro": "并发控制首先保证共享状态的正确性，然后协调参与者的执行时序，并防止资源依赖让任务永远无法推进。本章将互斥、许可、条件等待、阶段汇合及资源分配判定串联起来。",
+      "lessons": [
+        {
+          "id": "os-concurrency-sync-conditions",
+          "title": "条件变量与 Barrier",
+          "english": "Condition variables and barriers",
+          "number": "04.03",
+          "definition": "共享数据有时需要的不只是互斥，还需要等待某个事实成立，例如队列中有数据。**条件变量**（Condition variable）为线程提供等待和通知机制，必须配合互斥量与受其保护的**谓词**（Predicate）；条件变量本身不记录“已经通知几次”。**屏障**（Barrier）则让参与者在同一阶段结束后汇合，全部到达才允许继续下一阶段。",
+          "formula": "令 \\(q\\) 为队列元素数，\\(K\\ge1\\) 为容量，谓词分别是 \\(q>0\\)（可取）及 \\(q<K\\)（可放）。\\[0\\le q\\le K\\]对固定 \\(N\\) 个参与者的可复用屏障，设本代到达数 \\(a_g\\) 与代号 \\(g\\)：\\[a_g=N\\ \\Longrightarrow\\ g\\leftarrow g+1\\]\\[a_{g+1}\\leftarrow0\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "条件变量与谓词循环",
+              "body": "以有界队列和同一把互斥量为例，消费者持锁检查 \\(q>0\\)，若不满足，在 while 循环中调用 wait：等待操作以同步原语保证的原子方式释放该互斥量并进入等待；返回前重新取得互斥量。返回后再次检查谓词，满足才取元素。生产者持锁修改队列，使谓词可能成立后发出 signal 或 broadcast，再释放锁。POSIX pthread_cond_wait 的互斥量必须由调用线程持有；Python Condition.wait 使用对应关联锁。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "为什么通知不代表可以继续",
+              "body": "队列初始为空，消费者 A 等待。生产者放入一项并通知 A，但在 A 重新获锁之前，消费者 B 已先取走这项数据。此时 A 被唤醒，不代表 \\(q>0\\)，必须再次等待。不相关通知、多个消费者竞争和虚假唤醒（Spurious wakeup）都会使通知与谓词真假不完全一致。若生产者早于消费者运行，消费者稍后读到持久化队列状态便可直接继续，不需要此前那次通知。通知不会像计数信号量那样积累许可，谓词才是事实来源。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "有界队列的双向等待",
+              "body": "为队列分别使用 not_empty 和 not_full 两个条件变量，共用一把保护队列的锁。消费者等待非空，取出后通知可能可写的生产者；生产者等待未满，放入后通知可能可读的消费者。等待谓词的读取、状态更新和检查须在同一保护协议下。若用同一条件变量唤醒不同类型等待者，必须明确通知策略；只通知一次可能唤醒错误类型。broadcast 可让所有等待者复查，但增加竞争。"
+            },
+            {
+              "number": "04.03.04",
+              "title": "可复用屏障的代数与时间线",
+              "body": "假设三线程并行完成一轮计算，A、B、C 在时刻 \\(2,4,6\\) 到达屏障。A 与 B 等待至 6，C 最后到达时触发本轮释放。屏障不是线程终止等待（join）；参加者会继续运行，下一轮还能再汇合。教学实现可在锁内保存代号和到达计数：每个线程保存入口代号，登记到达；最后一个到达者清零计数、推进代号并广播，其他线程在 while 中等待代号改变，避免新一轮到达与上一轮释放混淆。此模型要求固定参与人数、每代每线程恰到一次且无取消或异常；真实 API 的超时、异常与复位策略各自定义。"
+            },
+            {
+              "number": "04.03.05",
+              "title": "参与者不变与缺席处理",
+              "body": "屏障约定每轮有 \\(N\\) 名参与者；即使某线程该轮没分到计算任务，只要仍属于该组，就必须完成本轮屏障操作。若线程提前退出，固定屏障无法自动知道新的参与人数，其余线程可能一直等待。需要显式协议改变组规模，例如所有线程在安全阶段重建屏障，或使用允许到达并注销参与者的 API；不能仅靠其余线程跳过等待。可复用不等于任意时刻安全重置；Python Barrier 的 reset/abort 等具有破坏/异常行为，应按文档协调。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "容量为1的队列初始空。消费者 A 使用 if 检查后 wait；生产者放1项并通知 A；消费者 B 先获得锁并取走该元素。A 重新获得锁后能否直接取元素？如何修正？",
+              "solution": "不能；B 已将队列清空。A 若用 if，返回后不再检查谓词，可能读空。将检查改为 while q==0: wait，并让队列修改与谓词检查均受同一锁保护。生产者通知只表示状态可能发生变化。"
+            },
+            {
+              "prompt": "固定3线程可复用屏障。第1轮 A、B、C 分别在时刻 \\(1,3,5\\) 到达，第2轮分别在 \\(7,8,11\\) 到达；忽略屏障开销，求两轮释放时间和各线程等待时间。若第2轮 C 不参加而屏障大小未改，会怎样？",
+              "solution": "第一轮释放于5，等待时间 \\((4,2,0)\\)。第二轮释放于11，等待时间 \\((4,3,0)\\)。若 C 未参加且没有超时、取消或重建协议，第二轮 A、B 的等待无法完成，不能仅因两人到齐就继续。"
+            }
+          ],
+          "example": "容量为1的队列初始空。消费者 A 使用 if 检查后 wait；生产者放1项并通知 A；消费者 B 先获得锁并取走该元素。A 重新获得锁后能否直接取元素？如何修正？",
+          "mistake": "条件变量不是信号量、收到通知不代表谓词成立；在等待前自行解锁会使检查和等待之间产生丢失通知窗口。屏障不是 join，参与人数固定时每轮都要求所有参与者到达。",
+          "diagram": "os-sync-barrier"
+        },
+        {
+          "id": "os-concurrency-sync-deadlock",
+          "title": "死锁条件、避免与 Banker 算法",
+          "english": "Deadlock and Banker’s algorithm",
+          "number": "04.04",
+          "definition": "**死锁**（Deadlock）是一个参与者集合中的每个成员都在等待只有该集合中的其他等待者才能引发的资源释放或事件，因而无法继续。两个线程分别占有锁 A 与锁 B，又互相等待对方的锁就是典型例子。**银行家算法**（Banker’s algorithm）在资源分配时检查最坏剩余需求下是否仍存在安全完成顺序，而不是等死锁出现才恢复。",
+          "formula": "对 \\(n\\) 个进程、\\(m\\) 类资源，\\(\\mathbf M_i\\) 是声明的最大需求，\\(\\mathbf A_i\\) 是已分配，\\(\\mathbf N_i\\) 为尚可能需要的资源：\\[\\mathbf N_i=\\mathbf M_i-\\mathbf A_i\\]\\[\\mathbf V=\\mathbf T-\\sum_{i=1}^{n}\\mathbf A_i\\]\\(\\mathbf T\\) 是总资源，\\(\\mathbf V\\) 是当前 Available。以下向量不等式均逐分量比较。",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "四个必要条件与解决策略",
+              "body": "经典可复用资源模型的死锁需要同时具备四个条件：互斥（Mutual exclusion）、持有并等待（Hold and wait）、不可抢占（No preemption，指资源不能被强行收回，而非 CPU 抢占）、循环等待（Circular wait）。预防策略破坏其中至少一项，例如规定全局锁顺序；避免策略在分配前检查风险；检测与恢复则允许发生死锁并在检测后采取经设计的释放、回滚或终止策略。超时本身不是死锁的严格证据。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "资源分配图与安全状态",
+              "body": "资源分配图中，进程到资源的边表示请求；资源实例到进程的边表示已分配。若每类资源只有一个实例，在该模型中环意味着死锁；若有多个实例，仅有环不足以断言死锁，因为其他持有者可能归还所需实例。**安全状态**（Safe state）表示存在一个让所有进程依次满足最大剩余需求并完成释放资源的顺序。**非安全状态**（Unsafe state）是不保证最坏需求下可完成，不等于此刻已死锁；进程实际可能不请求全部最大声明。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "安全性检查与 Work 向量",
+              "body": "先令 \\(\\mathbf W=\\mathbf V\\)，各 Finish 标记为 false。反复选择一个尚未假想完成且 \\(\\mathbf N_i\\le\\mathbf W\\) 的进程，将其标为完成。该进程可从 Work 借得剩余资源，完成后归还全部已有及临时取得的资源；两者相抵，净更新为 \\(\\mathbf W\\leftarrow\\mathbf W+\\mathbf A_i\\)。注意等于也能完成。若全部标记完成，找到安全序列；若仍有未完成者却无可选进程，当前状态不安全。Work 只是模拟的可用向量，实际资源未改变。"
+            },
+            {
+              "number": "04.04.04",
+              "title": "逐步验证一个安全序列",
+              "body": "资源共有 \\(\\mathbf T=(3,3)\\)。三个进程已分配为 \\(\\mathbf A_0=(1,0)\\)、\\(\\mathbf A_1=(1,1)\\)、\\(\\mathbf A_2=(0,1)\\)；最大需求分别为 \\((3,1),(1,2),(2,2)\\)。所以 Need 为 \\((2,1),(0,1),(2,1)\\)，Available 为 \\((1,1)\\)。此时只有进程1能满足全部剩余需求。取顺序 1→0→2，Work 从 \\((1,1)\\) 变为 \\((2,2)\\)，再到 \\((3,2)\\)，最后 \\((3,3)\\)。全部归还等于原总资源，验证了一个安全序列。"
+            },
+            {
+              "number": "04.04.05",
+              "title": "请求审批不是只看 Available",
+              "body": "设进程 \\(i\\) 的当前请求为非负整数向量 \\(\\mathbf R_i\\)，先检查 \\(\\mathbf R_i\\le\\mathbf N_i\\)，超出声明最大需求是非法请求；再检查 \\(\\mathbf R_i\\le\\mathbf V\\)，不足则暂缓。都满足时，在副本中假想分配：\\[\\mathbf V\\leftarrow\\mathbf V-\\mathbf R_i\\]\\[\\mathbf A_i\\leftarrow\\mathbf A_i+\\mathbf R_i\\]\\[\\mathbf N_i\\leftarrow\\mathbf N_i-\\mathbf R_i\\]对更新后的副本执行安全性检查，安全才可正式批准，不安全则保持原分配并让请求等待。资源分配和安全检查应作为一致的更新操作，不能被另一批准过程破坏。若输入状态本身不安全，就不能称为银行家算法的有效安全不变量。"
+            },
+            {
+              "number": "04.04.06",
+              "title": "模型边界和工程意义",
+              "body": "算法适用于数量可计数的可复用资源；进程最大需求预先声明、实际请求不超过声明，进程可在资源满足后完成并释放全部资源，总资源在本次检查期间不随意改变。安全序列是可行完成顺序证明，不意味着必须按其调度，也不保证任意公平性、时延或截止时间。资源类型或最大需求未知的普通锁程序，通常更适合使用锁排序、良好超时恢复及审查等方法。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "使用 04.04.04 的同一初始状态，进程0请求 \\((1,1)\\)。先检查 Need 与 Available，若进行假想分配，求新的 Work 和三个 Need，判断是否批准。",
+              "solution": "\\((1,1)\\le(2,1)\\) 且 \\((1,1)\\le(1,1)\\)，通过前两个检查。假想分配后 \\(\\mathbf V=(0,0)\\)，\\(\\mathbf A_0=(2,1)\\)，\\(\\mathbf N_0=(1,0)\\)，另外 Need 仍为 \\((0,1),(2,1)\\)。Work 从 \\((0,0)\\) 开始，无一个 Need 可满足，状态不安全。因此暂缓，不进行实际分配；初始状态仍安全。"
+            },
+            {
+              "prompt": "独立地从 04.04.04 初始状态开始，进程2请求 \\((1,0)\\)。是否批准？若可，写出一个新的 Work 序列。",
+              "solution": "请求不超过进程2的 Need \\((2,1)\\) 与 Available \\((1,1)\\)。试分配后 Available 为 \\((0,1)\\)，\\(\\mathbf A_2=(1,1)\\)，\\(\\mathbf N_2=(1,1)\\)。进程1可先完成并归还 \\((1,1)\\)，Work 成为 \\((1,2)\\)；进程2可完成，Work 成为 \\((2,3)\\)；最后进程0归还 \\((1,0)\\)，得到 \\((3,3)\\)。存在序列 1→2→0，批准。"
+            }
+          ],
+          "example": "使用 04.04.04 的同一初始状态，进程0请求 \\((1,1)\\)。先检查 Need 与 Available，若进行假想分配，求新的 Work 和三个 Need，判断是否批准。",
+          "mistake": "Need 是最大剩余需求，不是当前 Request。安全性检查中 Work 与真实 Available 不相同，且归还的是 Allocation，不是 Need 或 Max 直接加到 Work。请求不超过 Available 并非批准的充分条件；不安全并不等于已经死锁。",
+          "diagram": "os-sync-banker"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -391,6 +500,14 @@ window.ATLAS_FOCUS = {
     "probability-sample-space-grid": {
       "caption": "双路电源自检的 3×3 样本空间 Ω（P：正常，W：告警，F：故障）。红框 A：至少一路故障（5 点）；蓝框 B：主路非正常（6 点）；绿虚线 C：两路均正常（1 点）。紫色为 A∩B（4 点），黄色为 A∖B（1 点），浅蓝为 B∖A（2 点），浅灰为 (A∪B)ᶜ（2 点）。C 是最后一分区的真子集。",
       "body": "<title>双路稳压电源上电自检：样本空间与事件划分</title><rect x=\"1\" y=\"1\" width=\"328\" height=\"174\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#dce5ef\"/><text x=\"185\" y=\"15\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#1e293b\" >主路 V₁</text><text x=\"16\" y=\"96\" text-anchor=\"middle\" style=\"font-size:15px;font-weight:700;fill:#334155\" transform=\"rotate(-90 16 96)\">辅路 V₂</text><text x=\"43\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >Ω</text><text x=\"102\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"43\" y=\"62\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >P</text><text x=\"186\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"43\" y=\"105\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >W</text><text x=\"270\" y=\"32\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><text x=\"43\" y=\"148\" text-anchor=\"middle\" style=\"font-size:17px;font-weight:700;fill:#1e293b\" >F</text><g stroke=\"#94a3b8\" stroke-width=\"1\"><rect x=\"60\" y=\"36\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"36\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"36\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"79\" width=\"84\" height=\"43\" fill=\"#f1f5f9\"/><rect x=\"144\" y=\"79\" width=\"84\" height=\"43\" fill=\"#dbeafe\"/><rect x=\"228\" y=\"79\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"60\" y=\"122\" width=\"84\" height=\"43\" fill=\"#fef3c7\"/><rect x=\"144\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/><rect x=\"228\" y=\"122\" width=\"84\" height=\"43\" fill=\"#ddd6fe\"/></g><rect x=\"60\" y=\"36\" width=\"252\" height=\"129\" fill=\"none\" stroke=\"#334155\" stroke-width=\"1.5\"/><rect x=\"147\" y=\"39\" width=\"162\" height=\"123\" rx=\"3\" fill=\"none\" stroke=\"#1d4ed8\" stroke-width=\"2.8\"/><path d=\"M 232 44 H 303 V 157 H 66 V 128 H 232 Z\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"2.8\" stroke-linejoin=\"round\"/><rect x=\"65\" y=\"41\" width=\"74\" height=\"33\" rx=\"3\" fill=\"none\" stroke=\"#15803d\" stroke-width=\"2.6\" stroke-dasharray=\"5 3\"/><text x=\"102\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,P)</text><text x=\"186\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,P)</text><text x=\"270\" y=\"63\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,P)</text><text x=\"102\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,W)</text><text x=\"186\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(W,W)</text><text x=\"270\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,W)</text><text x=\"102\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#1e293b\" >(P,F)</text><text x=\"186\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(W,F)</text><text x=\"270\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;font-weight:700;fill:#4c1d95\" >(F,F)</text>"
+    },
+    "os-sync-barrier": {
+      "caption": "三线程一轮可复用屏障，绿=本轮计算、黄=等待、蓝=下一轮；横轴等比例时间，最后参与者在时刻6到达。",
+      "body": "<path class=\"axis\" d=\"M60 142H300\"/><path class=\"axis\" d=\"M60 142v4\"/><text x=\"60\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">0</text><path class=\"axis\" d=\"M90 142v4\"/><text x=\"90\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">1</text><path class=\"axis\" d=\"M120 142v4\"/><text x=\"120\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">2</text><path class=\"axis\" d=\"M150 142v4\"/><text x=\"150\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">3</text><path class=\"axis\" d=\"M180 142v4\"/><text x=\"180\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">4</text><path class=\"axis\" d=\"M210 142v4\"/><text x=\"210\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">5</text><path class=\"axis\" d=\"M240 142v4\"/><text x=\"240\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">6</text><path class=\"axis\" d=\"M270 142v4\"/><text x=\"270\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">7</text><path class=\"axis\" d=\"M300 142v4\"/><text x=\"300\" y=\"157\" text-anchor=\"middle\" font-size=\"10\">8</text><text x=\"15\" y=\"40\" text-anchor=\"middle\" font-size=\"13\">A</text><rect x=\"60\" y=\"25\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"120\" y=\"25\" width=\"120\" height=\"22\" rx=\"3\" fill=\"#edc485\"/><text x=\"180.0\" y=\"40\" text-anchor=\"middle\" font-size=\"11\">等待</text><rect x=\"240\" y=\"25\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"40\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><text x=\"15\" y=\"74\" text-anchor=\"middle\" font-size=\"13\">B</text><rect x=\"60\" y=\"59\" width=\"120\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"180\" y=\"59\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#edc485\"/><text x=\"210.0\" y=\"74\" text-anchor=\"middle\" font-size=\"11\">等待</text><rect x=\"240\" y=\"59\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"74\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><text x=\"15\" y=\"108\" text-anchor=\"middle\" font-size=\"13\">C</text><rect x=\"60\" y=\"93\" width=\"180\" height=\"22\" rx=\"3\" fill=\"#80c7ad\"/><rect x=\"240\" y=\"93\" width=\"60\" height=\"22\" rx=\"3\" fill=\"#7fa9df\"/><text x=\"270\" y=\"108\" text-anchor=\"middle\" font-size=\"10\">下一轮</text><path d=\"M240 16V142\" stroke=\"#607d9c\" stroke-dasharray=\"4 3\"/><text x=\"240\" y=\"13\" text-anchor=\"middle\" font-size=\"10\">全部到达</text>"
+    },
+    "os-sync-banker": {
+      "caption": "安全性检查的假想 Work：初始可用资源，加回每个可完成进程已占有的资源；最终归还为总资源。",
+      "body": "<defs><marker id=\"sync-banker-arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"11\" y=\"14\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">初始 (1,1)</text><rect x=\"121\" y=\"14\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"167.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">进程1 + (1,1)</text><rect x=\"234\" y=\"14\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"276.0\" y=\"32.0\" text-anchor=\"middle\" font-size=\"11\">(2,2)</text><path class=\"axis\" d=\"M103 28L121 28\" marker-end=\"url(#sync-banker-arr)\"/><path class=\"axis\" d=\"M213 28L234 28\" marker-end=\"url(#sync-banker-arr)\"/><path class=\"axis\" d=\"M276 42L276 66\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"234\" y=\"66\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"276.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">进程0 + (1,0)</text><path class=\"axis\" d=\"M234 80L213 80\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"121\" y=\"66\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"167.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">(3,2)</text><path class=\"axis\" d=\"M121 80L103 80\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"11\" y=\"66\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"84.0\" text-anchor=\"middle\" font-size=\"11\">进程2 + (0,1)</text><path class=\"axis\" d=\"M57 94L57 118\" marker-end=\"url(#sync-banker-arr)\"/><rect x=\"11\" y=\"118\" width=\"92\" height=\"28\" rx=\"5\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"57.0\" y=\"136.0\" text-anchor=\"middle\" font-size=\"11\">总资源 (3,3)</text><text x=\"165\" y=\"165\" text-anchor=\"middle\" font-size=\"11\">只更新假想 Work，不动实际分配</text>"
     }
   }
 };
