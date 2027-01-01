@@ -1621,6 +1621,103 @@ window.ATLAS_FOCUS = {
           "diagram": "stat-signal-adaptive-kalman-kalman"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "programming-foundations",
+      "chapterTitle": "程序设计基础",
+      "intro": "名称、函数与类型构成程序中的数据模型，控制流决定计算路径。本章把这些概念连接起来，用一个采样码转换程序展示如何从原始文本获得可计算的数据。",
+      "lessons": [
+        {
+          "id": "programming-foundations-types",
+          "title": "强类型、弱类型及类型转换",
+          "english": "Type checking and conversion",
+          "number": "01.03",
+          "definition": "**类型**（Type）约束值的表示以及可对其执行的操作。类型系统（Type system）规定语言如何识别类型、判断操作是否合法、以及何时需要类型转换；它不是单纯给变量取一个标签。",
+          "formula": "若采样码采用无符号 8 位整数表示，其合法数学范围为 \\[0\\leq x\\leq 2^8-1=255.\\] 在 Python 中，int 本身并不限定为 8 位，必须在输入边界另行检查。",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "检查时机与类型约束",
+              "body": "**静态类型**（Static typing）强调在执行前由类型系统检查表达式和变量约束；**动态类型**（Dynamic typing）则主要依据运行时对象判断操作是否合法。Python 名称可先绑定整数、后绑定字符串，而对象各自保有类型。Python 类型注解可供静态分析器检查，但普通解释执行默认不强制所有注解。C 的变量声明具有静态类型，但这不意味着所有错误都能在编译时发现。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "隐式转换与操作是否允许",
+              "body": "强类型（Strong typing）、弱类型（Weak typing）没有跨语言统一的严格刻度，常用于描述语言在不相容操作和隐式转换方面的限制。不要把它们与静态、动态直接等同。Python 中 2 + 0.5 得到浮点值 2.5，但 2 + \"3\" 会引发 TypeError；两个字符串则可用加法连接。Python 常被称为动态且较强类型的语言，但允许特定隐式数值转换，并非从不转换。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "显式转换与输入验证",
+              "body": "**类型转换**（Type conversion）按目标类型的规则处理原值，例如 int(\"27\") 得到整数 27，str(27) 得到字符串 \"27\"；int(\"27.5\") 引发 ValueError。int(-3.9) 截去小数部分得到 -3，不是向下取整；浮点二进制表示也可能使某些十进制小数无法精确保存。字符串是否为空与文本所表达的逻辑值不同：bool(\"False\") 为 True，因为这是非空字符串。采集数据时应先解析、再验证范围和单位；不能仅凭解析成功就认为输入符合业务约束。"
+            }
+          ],
+          "example": "不用执行程序，判断 2 + 0.5、\"2\" + \"3\"、int(\"2\") + 3、2 + \"3\"、bool(\"0\") 的行为。",
+          "examples": [
+            {
+              "prompt": "不用执行程序，判断 2 + 0.5、\"2\" + \"3\"、int(\"2\") + 3、2 + \"3\"、bool(\"0\") 的行为。",
+              "solution": "依次为浮点数 2.5、字符串 \"23\"、整数 5、TypeError 和 True。最后的字符串非空，虽然里面的字符是 0，也不是数值零。"
+            },
+            {
+              "prompt": "一个 12 位无符号 ADC 接收文本 \"4096\" 与 \"3.5\"。两者执行 int 后是否可以直接存入采样码？",
+              "solution": "int(\"4096\") 可解析，但 12 位最大编码为 \\(2^{12}-1=4095\\)，故越界；int(\"3.5\") 本身引发 ValueError。两种失败原因不同。"
+            }
+          ],
+          "mistake": "动态类型不等于任意类型可以混合运算；注解也不自动执行输入校验。"
+        },
+        {
+          "id": "programming-foundations-flow",
+          "title": "条件分支、循环与异常",
+          "english": "Branches, loops and exceptions",
+          "number": "01.04",
+          "definition": "**控制流**（Control flow）描述语句执行的先后与选择路径。程序既可顺序执行，也可依据条件选择分支、反复处理数据，或在发生特定错误时转向异常处理路径。",
+          "formula": "设有效样本集合为 \\(S=\\{i:0\\leq x_i\\leq 255\\}\\)。若 \\(|S|>0\\)，其平均为 \\[\\overline{x}=\\frac{\\sum_{i\\in S}x_i}{|S|}.\\] 若没有有效样本，平均值未定义，应单独处理。",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "互斥分支与短路求值",
+              "body": "if / elif / else 按书写顺序测试条件，只进入第一个成立的分支；else 为剩余情况，且可以省略。两个独立 if 则可以同时进入。当条件复杂时，先排除不合法输入。Python 的 and 与 or 采用**短路求值**（Short-circuit evaluation）：前一操作数已决定结果时，后一操作数无需计算。例如先检查 n != 0，再计算 total/n，就可以避免分母为零。and 与 or 返回的是选中的操作数，不一定是布尔类型；在 if 中按其真假值选择。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "确定的遍历与条件循环",
+              "body": "for 遍历可迭代对象，适合处理已获得的样本序列；range(1, 4) 依次产生 1、2、3，不含停止端点。while 在每轮执行之前重新判断条件，初始条件不成立时可能一次也不执行。用于累积或等待时，要保证控制量更新或外部条件可使它结束。break 退出最近一层循环；continue 跳过本轮剩余语句，进入下一轮。循环时直接修改正被遍历的容器结构可能漏掉元素，通常优先建立新的结果容器。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "把数据错误与程序错误分开",
+              "body": "**异常**（Exception）在执行失败或主动 raise 时中断正常路径，并向外寻找匹配的处理程序。try / except 将可能失败的特定操作包起来，例如 int(\"bad\") 引发 ValueError，可记录该输入并继续处理下一条；不匹配的异常继续传播。不要使用裸 except 隐藏所有错误。else 可在 try 正常完成、无异常且未提前跳出时执行后续操作；finally 在离开 try 结构时用于清理（例如释放已获取资源），正常返回和异常传播通常都经过它，但不能依赖它应付进程被强制终止等情形。"
+            }
+          ],
+          "example": "令 total = 0，遍历 range(1, 6)。每遇到偶数便 continue；其余 total 加上该数。若 total >= 4 立即 break。最后 total 是多少？",
+          "examples": [
+            {
+              "prompt": "令 total = 0，遍历 range(1, 6)。每遇到偶数便 continue；其余 total 加上该数。若 total >= 4 立即 break。最后 total 是多少？",
+              "solution": "实际访问的数为 1、2、3。1 被累加后 total 为 1；2 是偶数，跳过；3 被累加后 total 为 4，立即退出。4、5 不再访问。"
+            },
+            {
+              "prompt": "某批原始文本为 \"20\"、\"bad\"、\"-2\"、\"40\"，只保留可转换且在 0 至 255 范围内的整数。有效数量、平均值与失败原因是什么？",
+              "solution": "有效值为 20、40，有效数量为 2，\\(\\overline{x}=(20+40)/2=30\\)。\"bad\" 是格式转换错误；\"-2\" 已能转换为整数，但违反范围约束。"
+            }
+          ],
+          "mistake": "异常处理不是跳回失败语句重试；平均值需要使用有效样本数，不能把错误或越界数据当作零。"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：处理采样码与无效输入",
+          "language": "python",
+          "intro": "使用 Python 3 将一批原始文本转换为 8 位无符号采样码。输入约定为字符串；将格式错误与范围错误分别记录，不让坏样本污染平均值。保存为 samples.py 后执行 python3 samples.py。",
+          "code": "def convert_samples(raw_values):\n    accepted, rejected = [], []\n    for raw in raw_values:\n        try:\n            # 先将文本解释为十进制整数。\n            code = int(raw, 10)\n        except ValueError:\n            rejected.append((raw, \"syntax\"))\n            continue\n\n        # 只接受 8 位无符号采样码。\n        if not 0 <= code <= 255:\n            rejected.append((raw, \"range\"))\n            continue\n        accepted.append(code)\n    return accepted, rejected\n\n\ndef average(values):\n    if not values:\n        return None   # 没有样本，不等于平均值为 0。\n    return sum(values) / len(values)\n\n\nif __name__ == \"__main__\":\n    raw_values = [\"0\", \"127\", \"bad\", \"255\", \"256\", \"-1\"]\n    values, errors = convert_samples(raw_values)\n    print(\"Accepted:\", values)\n    print(\"Rejected:\", errors)\n    mean = average(values)\n    print(\"Mean:\", \"N/A\" if mean is None else f\"{mean:.2f}\")",
+          "explanation": [
+            "convert_samples 通过两个新的列表收集合法数据和错误记录，输入列表本身不修改；每次调用都会建立新的结果。",
+            "int(raw, 10) 的 ValueError 表示该字符串不是可识别的十进制整数文本，except 只覆盖这一步；continue 跳到下一条，不执行后续范围判断。像 \"256\" 这样的文本可解析，但需要范围校验。",
+            "average 用 if not values 识别空列表。无数据时返回 None，避免除零，也不误以为均值为 0。调用者格式化输出前先检查 None；全批无有效值时显示 N/A。",
+            "三条有效值为 0、127、255，平均值约为 127.33；f 字符串中的 .2f 只改变显示精度，不改变函数返回的数值。"
+          ],
+          "output": "Accepted: [0, 127, 255]\nRejected: [('bad', 'syntax'), ('256', 'range'), ('-1', 'range')]\nMean: 127.33"
+        }
+      ]
     }
   ],
   "diagrams": {
