@@ -9,12 +9,33 @@
 | 位置 | 用途 |
 | --- | --- |
 | `main` | 唯一权威、已审查的发展基线，含正文、目录、实现及贡献文档 |
-| 独立工作分支 / Fork | 单个 Issue 的候选工作，不自动成为主线 |
-| 独立预览分支 | 集成候选或可回退的 UI 试验，不自动获得正式发布资格 |
+| 固定方向分支 `dev/signals`、`dev/computing`、`dev/electronics`、`dev/math`、`dev/ui`、`dev/infra` | 维护者负责的可复用候选通道；按需创建，不为每章新建长期分支 |
+| 临时 `work/*` / Fork | 特殊隔离、外部贡献或小修复的候选；完成后按安全规则回收，不自动成为主线 |
+| 独立预览分支 | 仅必要的高风险试验或有期限的预览；登记退出条件，不自动获得正式发布资格 |
 | `publish` | 唯一实际 Pages 发布分支；只接收维护者明确批准的精确提交，记录完整 SHA 与公开清单 |
 | 历史发布快照 | 已验证的历史 commit SHA、已有 release 分支及必要回退引用；不因移动发布源而删除 |
 
 主线与已上线快照可以不同。维护者在 README 标示实际发布源及完整提交，发布成功后从真实网站回读并核对；PR 已合并、推送成功、构建成功均不单独代表实际已上线。未完成的预览不得被称作正式版本。其他本地 clone、worktree、备份仅作派生工作环境或经授权的只读快照。
+
+
+### 固定方向分支与复用（2027-01-02）
+
+| 固定通道 | 任务范围 |
+| --- | --- |
+| `dev/signals` | 信号与系统、统计与数字信号处理、通信 |
+| `dev/computing` | Python、OS、实时系统、计算架构、数据与 AI |
+| `dev/electronics` | 数字/模拟电子、器件、电路、电力电子、物理与控制 |
+| `dev/math` | 工程数学及概率统计基础 |
+| `dev/ui` | 门户、导航、页面交互与共享视觉组件 |
+| `dev/infra` | 构建、测试、发布、工具与工程流程 |
+
+- `main` 和 `publish` 固定保留；以上通道按实际需求创建，避免空闲分支膨胀。多个 AI 或人可以并行编写不同 canonical ID 的独立补丁；共享正文集合、目录、图索引和脚本由指定整合者串行写入，不把同一 Git 工作区当并行写入队列。
+- 每条固定通道同一时刻至多一个待合并 PR；一批可含多个已独立审核的任务。选择最贴近改动的通道；跨方向共享资产先由唯一整合者协调，不为每章重新开远端 branch。外部贡献者仍可使用自己的 Fork。
+- 开始下一批前核对 main、通道 HEAD、开放 PR 和未交付工作。通道干净且当前 HEAD 可达于 main 时，使用正常 fast-forward 同步到 main；若分叉，先保留成果、审查并合并主线或确认恢复方案，禁止硬重置/强推来复用。优先正常 merge commit，使通道历史可达；squash/rebase 后必须单独证明改动已等价保存，不能盲目复用。
+- 固定通道上的 PR 可以逐批重复创建，历史 PR 和提交永久可追溯；合并/实际发布、同步和记录完成后释放任务，不删除固定通道。小修、异常隔离及一次性实验才用有 owner/退出条件的临时分支；在明确已合并、无开放 PR/依赖、可恢复且获授权后回收。不得合理化堆积：每批在关闭前检查临时分支，无法删除时登记真实阻塞并安排重试。
+- 固定通道不取消独立 QA、精确 SHA、发布回读、权限边界或基于证据的旧分支清理。仓库自动删除 head 的配置若会误删固定通道，不得启用该全局设置；可对临时分支做有条件清理。
+
+**EN:** Keep `main` and `publish` plus a small, reusable set of domain lanes (signals, computing, electronics, math, UI, infrastructure), created only when needed. One open PR and one integration owner per lane; authors may prepare independent scoped patches in parallel. Merge each verified batch, then fast-forward the idle lane to main without force. Temporary branches and forks remain available for isolated changes and external contributions, and are reclaimed only after verified safe closure. Preserve QA, exact SHAs, release evidence, recovery and permissions.
 
 ### 固定发布分支（2027-01-02 已验证试点）
 
@@ -37,9 +58,9 @@
 ## 3. 独立实施与变更隔离
 
 1. 读取真实当前版本，核对工作基线、未提交修改、相关公共来源及最小交接。已有方案或旧摘要与当前事实冲突时重新查证；按需只读盘点当前可用 Skill，优先使用已有能力。未安装或不可用时采取等价人工步骤；缺证据则记 BLOCKED，不自动安装、执行未经授权内容或扩大权限。
-2. 在自己的 Fork、分支或工作树中准备最小可审查改动（例如 `work/issue-12-correlation`）。不要同时写入同一个可写工作区。同一 canonical ID 或共享文件只有一位当前写入负责人。
+2. 在对应固定方向通道的独立工作树、任务补丁或外部 Fork 中准备最小可审查改动；确需隔离才使用临时 `work/issue-12-correlation`。不要同时写入同一个可写工作区。同一 canonical ID 或共享文件只有一位当前写入负责人。
 3. 多任务可独立起草章节数据或原生图示；共享目录/正文汇总、公共样式与脚本由单一整合者合并，防止后写覆盖前稿。稳定 ID、深链、关系入口、旧正文内容的可追溯性不得因重排丢失。
-4. 基线改变时比较当前主线与自己的 diff，保留原分支引用，在新整合分支或自己的工作分支刷新基线并复查冲突、依赖与测试。不强推、不盲目硬重置，不以文件更新时间推定版本权威。
+4. 基线改变时比较当前主线与自己的 diff，保留原分支引用，在已登记方向通道或必要的临时分支刷新基线并复查冲突、依赖与测试。不强推、不盲目硬重置，不以文件更新时间推定版本权威。
 5. 作者自测真实用户入口、独立计算与边界。通过版本化 PR 或补丁交付（见 [PR 模板](../.github/PULL_REQUEST_TEMPLATE.md)），附完整候选 SHA、变更路径、未测项与实际结果。AI 不能仅凭自己的总结宣布另一方已通过，也不将会话全文作为必要交接。
 
 ## 4. 独立 QA 与发布关卡
