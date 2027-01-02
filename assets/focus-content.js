@@ -16112,6 +16112,260 @@ window.ATLAS_FOCUS = {
           "diagram": "timing-reset"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "data-processing-streaming",
+      "chapterTitle": "流式数据处理基础",
+      "intro": "从输入边界、事件时间和进度策略，逐步理解流式计算为什么需要窗口与状态。用原创传感器事件顺序复用同一例子，明确所有时间、迟到与恢复约定。",
+      "lessons": [
+        {
+          "id": "data-processing-streaming-bounded",
+          "title": "有界与无界数据",
+          "english": "Bounded and unbounded data",
+          "number": "04.01",
+          "definition": "**有界数据**（Bounded data）是在给定输入范围中有确定结束的有限记录集合；**无界数据**（Unbounded data）则没有预先指定的最终结束，例如持续产生的建筑环境传感器事件流。这里的有界性描述输入范围，不是指记录数很少，也不是指算法能否使用流式执行。",
+          "formula": "\\[\\text{输入}\\to\\text{转换}\\to\\text{聚合}\\to\\text{输出}\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "数据边界并非计算模式",
+              "body": "**批处理**（Batch processing）通常处理可界定的一批数据并形成整体结果，例如昨天的完整采样文件；**流式处理**（Stream processing）随着记录到达增量计算，可连续输出变化。有限文件同样可以逐行流式读取，省去全部加载；无界流也能以微批（Micro-batch）方式周期性收集有限子批，只要系统外层能持续消费。图的上方表示已经定义结束的一批输入，下方表示仍可能到达下一条的输入。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "为什么整体聚合没有最终时刻",
+              "body": "有界文件可在输入结束后计算总记录数、均值等最终统计；无界流的累计均值可以随每个新事件更新，却没有自然的永久最终结果。若要比较不同时间段或定期报告，需给出范围，例如每5秒的窗口统计，或者定时输出当前累计值。窗口不是使整个流真正有界，而是定义局部有限时段；仍需考虑迟到处理和状态保留。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "延迟、吞吐与资源权衡",
+              "body": "**处理延迟**（Processing latency）可以定义为某条记录进入处理系统到结果可用的时间，具体指标需明确起止；吞吐量（Throughput）是单位时间处理的记录数量。较大的微批可能提高单次处理效率，却增加等待成批的时间；逐条处理降低等待不代表自动获得更高吞吐。对达到稳定负载的系统，还要估计排队、状态、分区和输出成本。若输入持续高于可用处理能力，需要限流、背压或扩展，不能靠无限缓冲保证永久稳定。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "监测服务每天接收室内传感器读数。方案A读取昨天已封存的10000条记录，方案B持续接收今日及以后事件，每5秒报告一次。两者各是什么输入类型？方案A能否逐条读取？",
+              "solution": "A 是已经定义范围且有结束的有界输入，可选择一次加载、分块或逐条更新统计；结束时得到这10000条的最终报告。B 是无界输入，5秒窗口仅给每个输出一个有限的时间范围，不能把整个服务称为有界输入。B 可以微批执行，执行方式不改变源的有界性。"
+            }
+          ],
+          "example": "监测服务每天接收室内传感器读数。方案A读取昨天已封存的10000条记录，方案B持续接收今日及以后事件，每5秒报告一次。两者各是什么输入类型？方案A能否逐条读取？",
+          "mistake": "有限与无限是输入范围的概念，不等于批与流的固定对应；逐条处理不会自动消除容量与延迟问题。",
+          "diagram": "stream-bounded"
+        },
+        {
+          "id": "data-processing-streaming-event-time",
+          "title": "事件时间、处理时间与 Watermark",
+          "english": "Event time, processing time and watermark",
+          "number": "04.02",
+          "definition": "**事件时间**（Event time）是记录所代表的事件实际发生时刻（或协议认定的业务时间戳）；**处理时间**（Processing time）是系统处理该记录时的本地时间。**水位线**（Watermark）是对事件时间进度的声明或估计，帮助系统决定何时输出和清理窗口；通常不是对未来绝不会再来旧事件的绝对物理保证。",
+          "formula": "\\[W=\\max(t_{event,\\mathrm{seen}})-L\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "时间戳不一定按处理顺序增加",
+              "body": "假设离线回放若干监测事件，事件时间戳按传感器时钟标记，处理时刻按接收系统时钟标记；示例将两者写成同一参照的秒数，实际需考虑时钟同步与时钟语义。处理顺序可以是事件时间1、7、4、12秒；其中事件4在7之后到达，却仍属于早期事件时间窗口。处理时间窗口则按到达或处理时刻划分，两者的问题不同。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "简化水位线策略如何推进",
+              "body": "采用单输入分区的教学策略，维护已见最大事件时间，声明固定估计迟到参数\\(L\\ge0\\)，每次接收新事件后更新水位线\\(W\\)。初始未有事件时水位线可视为负无穷；随已见最大值单调不减，水位线也单调不减。多输入时通常需结合各活跃输入进度，例如取最小水位线防止快分区过早结束窗口；空闲输入要有明确识别策略。固定最大值减偏移不是所有系统的唯一水位线定义。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "先检查旧水位线，再更新事件进度",
+              "body": "为了统一后续算例，本章规定：到达时若事件时间严格小于更新前水位线，则标为迟到；否则处理事件。随后更新最大时间与水位线，若\\(W\\ge b\\)，结束事件时间半开窗口\\([a,b)\\)。此简单模型不允许已标迟到事件修正主结果，实际系统可以按明确策略输出迟到修正。水位线不能保证未来没有旧事件，只是决定进度与等待取舍；数据源若长时间无记录，最大值策略可能不再前进。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "事件按到达顺序为1、7、4、12秒，固定 L=2秒。求每次处理前后水位线，并按本文约定判断事件4是否迟到。",
+              "solution": "初始未有记录。事件1处理后 W=−1；事件7到来时旧 W=−1，不迟到，处理后 W=5；随后事件4小于旧 W=5，标为迟到，最大时间仍7，水位线仍5。事件12到来时旧 W=5，不迟到，更新至 W=10。图中水位线以每条事件到达为更新点；即使 W=5，事件4依然实际到达了，因此水位线是进度策略而非绝对未来保证。"
+            }
+          ],
+          "example": "事件按到达顺序为1、7、4、12秒，固定 L=2秒。求每次处理前后水位线，并按本文约定判断事件4是否迟到。",
+          "mistake": "不要用处理时间代替事件时间，或把水位线参数理解成所有记录必然遵守的最大网络延迟。",
+          "diagram": "stream-watermark"
+        },
+        {
+          "id": "data-processing-streaming-windows",
+          "title": "滚动、滑动与会话窗口",
+          "english": "Tumbling, sliding and session windows",
+          "number": "04.03",
+          "definition": "**事件时间窗口**（Event-time window）将记录按其事件时间分组。**滚动窗口**（Tumbling window）使用互不重叠的固定时段；**滑动窗口**（Sliding window）允许相邻时段重叠；**会话窗口**（Session window）根据事件之间是否满足间隔条件动态形成分组。",
+          "formula": "\\[I_k=[kS,kS+D)\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "固定窗口：长度和步长决定重叠",
+              "body": "以零为对齐原点，\\(k\\)为整数索引，窗口长\\(D>0\\)，步长\\(S>0\\)。半开区间左端包含、右端排除，事件时间为\\(t\\)的记录属于满足\\(kS\\le t<kS+D\\)的窗口。滚动窗取\\(S=D\\)，每条记录恰归一个窗口；常用重叠滑动窗取\\(0<S<D\\)，一条记录可能归多个窗口。若步长大于长度会出现间隙，不能宣称每条记录都有归属。图中展示以零为对齐点的两类窗，时间轴上的圆点代表事件，不代表聚合值。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "会话按每个键的活动间隔聚合",
+              "body": "采用本章明确约定：同一个键的事件按事件时间排序，相邻事件间隔严格小于阈值\\(G>0\\)即属于同一会话；间隔达到或超过\\(G\\)就开始新会话。例如时刻1、4、10秒且\\(G=4\\)秒，1和4同会话，10单独。用从首事件到末事件加G的半开区间表示会话，则两组为[1,8)和[10,14)。若允许迟到事件7加入，它与4、10的间隔均为3秒，原先两个会话将合并，处理规则须声明。不同系统对刚好等于阈值的定义可能不同，按实际接口约定。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "迟到策略影响最终性与状态大小",
+              "body": "承接04.02水位线策略，窗口右端达到水位线即可输出当前主聚合并结束；本文的简单规则丢弃此前水位线之前到达的旧事件。更复杂应用可将迟到事件送旁路、设允许迟到时间保留窗口状态并更新结果，或采用版本/撤回方式使下游知道修订。保留越久通常需要更多状态，且必须定义何时最终清理、何时输出。窗口长度、等待容许和触发表达的是不同问题。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "四个事件按到达顺序：(1,2)、(7,8)、(4,5)、(12,6)，每对为事件时间秒数和值。按 L=2秒水位线及本文迟到丢弃约定，用5秒滚动窗口求水位线推进到10秒时已结束窗口的和。另问不考虑迟到时，事件时间4属于哪些长6、步长3的滑动窗口。",
+              "solution": "事件1入[0,5)，和2；事件7入[5,10)，和8，水位线5结束[0,5)并输出2。事件4晚于该窗口的关闭，且4<旧W=5，按本文策略丢弃。事件12入[10,15)，水位线10关闭[5,10)并输出8。[10,15)尚未结束，暂有6。滑动窗口的索引满足\\(3k\\le4<3k+6\\)，故k=0、1，即[0,6)、[3,9)。"
+            }
+          ],
+          "example": "四个事件按到达顺序：(1,2)、(7,8)、(4,5)、(12,6)，每对为事件时间秒数和值。按 L=2秒水位线及本文迟到丢弃约定，用5秒滚动窗口求水位线推进到10秒时已结束窗口的和。另问不考虑迟到时，事件时间4属于哪些长6、步长3的滑动窗口。",
+          "mistake": "滑动窗口重叠意味着不同输出可共享原记录；不能把各窗口记录数直接相加当成全流不重复总数。",
+          "diagram": "stream-windows"
+        },
+        {
+          "id": "data-processing-streaming-state",
+          "title": "有状态运算、背压与检查点",
+          "english": "Stateful operators, backpressure and checkpoints",
+          "number": "04.04",
+          "definition": "**有状态运算**（Stateful operator）在处理下一条记录时依赖此前保存的信息，例如每个传感器的累计和和计数；无状态运算只需当前记录与固定配置。**背压**（Backpressure）是下游处理能力不足时向上游传递减速信号，避免缓冲持续无界增长。",
+          "formula": "\\[S_k\\gets S_k+x,\\quad n_k\\gets n_k+1\\]\\[\\bar x_k=S_k/n_k\\quad(n_k>0)\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "按键分区与状态保留",
+              "body": "**键控状态**（Keyed state）以一个键（Key）索引历史状态：例如每个传感器编号维护独立累计和\\(S_k\\)及计数\\(n_k\\)，均值无需保存全部历史数据。实际分布式执行会按键分区，热键可能集中负载；迁移或并行时还要维持键状态和输入的分配规则。**生存时间**（Time to live, TTL）用于按显式规则回收闲置状态，例如最后一次处理更新后60秒；这与事件时间窗口结束不同。TTL 到期后再次收到旧键时需要定义重建或拒绝语义，不能悄悄把新的局部累计当成原历史累计。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "背压不是吞吐能力扩容",
+              "body": "若恒定输入率\\(\\lambda\\)大于处理率\\(\\mu\\)，且暂不丢弃或限流，简单流体近似下队列长度以\\(\\lambda-\\mu\\)的速度增长。有限缓冲最终会满，图表示下游繁忙时反方向反馈限制上游速率；如果源不可减速，就要定义排队、丢弃、持久化或扩容边界，不能保证永不丢失。扩容效果还受状态迁移和热键约束。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "检查点、恢复和外部副作用",
+              "body": "**检查点**（Checkpoint）是为恢复保存的协调一致的状态及相关输入进度，而非只存一份最终输出。假设输入可重放，恢复可从已保存进度继续，重新处理检查点之后尚未计入保存状态的事件。若外部输出已经发送、但对应输入进度或状态未持久确认，重放可能再次发送。要提供端到端恰好一次（Exactly-once）等承诺，需要更完整的输入、检查点与输出协议（例如事务性提交或幂等去重），并验证故障情形。检查点本身不自动实现这种语义。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "按顺序处理 A:3、B:8、A:5 三条记录；第三条之后保存检查点。第四条 A:7 已更新内存但在下一检查点前故障。求恢复前检查点中的两键均值，若输入可重放且第四条重放一次，最终均值是多少？",
+              "solution": "检查点 A 的和8计数2均值4，B 的和8计数1均值8。恢复将内存恢复到检查点，第四条重放一次后A的和15计数3均值5，B仍8。如果第四条的外部报告在故障前已经发送而没有协调确认，恢复时可能出现重复报告；这里没有提供端到端恰好一次的证明。"
+            }
+          ],
+          "example": "按顺序处理 A:3、B:8、A:5 三条记录；第三条之后保存检查点。第四条 A:7 已更新内存但在下一检查点前故障。求恢复前检查点中的两键均值，若输入可重放且第四条重放一次，最终均值是多少？",
+          "mistake": "键控状态是计算历史，TTL是回收策略，检查点是恢复协议的一部分；三者不能互相替代。",
+          "diagram": "stream-state"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "feature-engineering-other",
+      "chapterTitle": "扩展表示与非线性降维",
+      "intro": "在 PCA 和子空间方法基础上，比较以统计独立性、监督类别分离与局部几何为不同目标的表示方法，并通过小型数值例子认识适用条件。",
+      "lessons": [
+        {
+          "id": "feature-engineering-other-ica",
+          "title": "独立成分分析及前提",
+          "english": "Independent component analysis and assumptions",
+          "number": "04.01",
+          "definition": "**独立成分分析**（Independent component analysis, ICA）试图从观测的线性混合中恢复统计独立的潜在源。不同于只利用二阶协方差的 PCA，ICA 需要更强的分布假设或高阶信息；无相关通常不足以保证独立。",
+          "formula": "\\[\\mathbf x=A\\mathbf s,\\quad \\hat{\\mathbf s}=W\\mathbf x\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "理想线性混合及可辨识性",
+              "body": "经典无噪、瞬时、方形线性 ICA 模型假设混合矩阵 A 满秩、源分量非退化且相互独立，至多一个源为高斯分布；在这些通常条件下，可辨识到排列和非零尺度的不确定性（包括符号）。因为交换两个源或将源乘常数并反向缩放混合列，都不改变观测。若多个独立高斯源经标准化构成球对称高斯子空间，任意正交旋转仍产生独立高斯分量，单靠分布无法确定原旋转。欠定、噪声及非线性混合需其他模型。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "白化只去除二阶相关",
+              "body": "对中心化观测用可用的协方差白化，使输出协方差为单位阵（若原协方差满秩）。这能使理想标准化源的剩余混合成为正交变换，但不保证分量独立。经典 ICA 算法常进一步利用非高斯性或高阶统计，估计剩余旋转。例如极端的四点分布中，两个观测可互不相关却不能同时非零，此时显然依赖。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "为什么 ICA 不是按方差排序的 PCA",
+              "body": "PCA 的正交方向按二阶方差来定义，常用于压缩和去相关。ICA 追求统计独立性而非最大方差；未规定尺度时组件方差大小不可直接比较，结果通常无固有顺序。对于混合源分离，可用独立性指标、可解释的源信号或受控合成数据检验；只看协方差接近对角不足以验证 ICA 恢复。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设独立源\\(s_1,s_2\\)各以相同概率取±1，混合\\(x_1=s_1+s_2\\)，\\(x_2=s_1-s_2\\)。计算协方差，判断观测是否独立，并给一个恢复变换。",
+              "solution": "源均值0、方差1。混合观测均值0、各方差2，且\\(E[x_1x_2]=E[s_1^2-s_2^2]=0\\)。然而四种等概率输出为(2,0)、(0,2)、(0,−2)、(−2,0)，\\(P(x_1=0)=P(x_2=0)=1/2\\)，而\\(P(x_1=0,x_2=0)=0\\)，不独立。解线性方程得\\[s_1=(x_1+x_2)/2\\]\\[s_2=(x_1-x_2)/2.\\]若不知道 A，需要从统计信息估计 W；本例给出已知混合矩阵的可验证恢复，而非声称已运行 ICA 优化器。"
+            }
+          ],
+          "example": "设独立源\\(s_1,s_2\\)各以相同概率取±1，混合\\(x_1=s_1+s_2\\)，\\(x_2=s_1-s_2\\)。计算协方差，判断观测是否独立，并给一个恢复变换。",
+          "mistake": "不相关不等于独立（联合高斯等特殊前提除外）；ICA 不能凭统计信息确定源的绝对幅度、符号或排列。",
+          "diagram": "fe-ica"
+        },
+        {
+          "id": "feature-engineering-other-lda",
+          "title": "判别分析与有监督投影",
+          "english": "Linear discriminant analysis and supervised projection",
+          "number": "04.02",
+          "definition": "**线性判别分析**（Linear discriminant analysis, LDA）在特征投影语境中利用已知类别标签，寻找使类别之间差异大、类别内部散布小的方向。其目标不同于无监督 PCA 的总方差最大化。",
+          "formula": "\\[J(w)=\\frac{(w^T(\\mu_2-\\mu_1))^2}{w^TS_Ww}\\]\\[S_W=\\sum_c\\sum_{x\\in C_c}(x-\\mu_c)(x-\\mu_c)^T\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "为什么用类内与类间散布",
+              "body": "令第 c 类样本集合为\\(C_c\\)，均值\\(\\mu_c\\)，总体均值\\(\\mu\\)，样本数\\(n_c\\)。类内散布矩阵\\(S_W\\)反映同类内部偏离均值；类间散布\\(S_B=\\sum_c n_c(\\mu_c-\\mu)(\\mu_c-\\mu)^T\\)反映均值间差异。多类可求\\(S_Bw=\\lambda S_Ww\\)的有用方向；类别数 K 时\\(S_B\\)的秩至多 K−1，因而非零判别方向数至多 K−1（也受特征空间维度限制）。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "二类 Fisher 方向",
+              "body": "当\\(S_W\\)正定且两类均值不同，令\\(d=\\mu_2-\\mu_1\\)，定义上面的二类 Fisher 比值（类间常数因子不改变最优方向）。用\\(S_W^{1/2}\\)变换变量后，Cauchy–Schwarz 不等式给出最优\\(w\\propto S_W^{-1}d\\)。缩放 w 不改变比值。若\\(S_W\\)奇异，例如维度远大于样本数，直接求逆无效；可选择降维或用\\(S_W+\\lambda I\\)（\\(\\lambda>0\\)）正则化，但所得方向是改变后目标的解。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "投影和分类需要区分",
+              "body": "监督投影只定义新的坐标\\(z=w^Tx\\)，不能无条件把两类投影均值中点当作最优分类阈值。经典共同协方差高斯分类模型还需类别先验等假设。训练时要在训练集估计均值、散布和正则化，验证数据不能参与拟合，避免标签泄露和过于乐观的准确率。类别不线性可分时，一维 LDA 可能仍大量重叠。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两类二维样本分别为 A={(0,0),(2,0),(1,1),(1,−1)} 和 B={(2,1),(4,1),(3,3),(3,−1)}。求两类均值、类内散布及一个 Fisher 投影方向。",
+              "solution": "均值为\\(\\mu_A=(1,0)^T\\)，\\(\\mu_B=(3,1)^T\\)。A 的中心化点为(−1,0)、(1,0)、(0,1)、(0,−1)，故散布 diag(2,2)；B 中心化为(−1,0)、(1,0)、(0,2)、(0,−2)，散布 diag(2,8)。相加得\\(S_W=\\operatorname{diag}(4,10)\\)，\\(d=(2,1)^T\\)，方向\\(S_W^{-1}d=(0.5,0.1)^T\\)，等比例取\\(w=(5,1)^T\\)。两个投影均值为5和16，类间均值差11；分母\\(w^TS_Ww=110\\)，Fisher 比值\\(121/110=1.1\\)。"
+            }
+          ],
+          "example": "两类二维样本分别为 A={(0,0),(2,0),(1,1),(1,−1)} 和 B={(2,1),(4,1),(3,3),(3,−1)}。求两类均值、类内散布及一个 Fisher 投影方向。",
+          "mistake": "LDA 使用标签，不应混同 PCA；奇异散布不能直接求逆，使用正则化后不能称为原问题的无条件精确解。",
+          "diagram": "fe-lda"
+        },
+        {
+          "id": "feature-engineering-other-manifold",
+          "title": "非线性嵌入、邻域与可视化限制",
+          "english": "Nonlinear embedding, neighborhoods and visualization limits",
+          "number": "04.03",
+          "definition": "**流形学习**（Manifold learning）试图利用高维数据的局部邻域结构，发现其内部较低维的几何表示。**非线性嵌入**（Nonlinear embedding）可能保留局部关系或近似沿流形的距离，并不总能同时忠实保持所有全局距离。",
+          "formula": "\\[d_G(i,j)=\\min_{p:i\\to j}\\sum_{(u,v)\\in p}w_{uv}\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "Isomap 的邻域图和测地近似",
+              "body": "Isomap 通常先用 k 近邻或半径构造无向邻域图，边权是局部距离；再计算图最短路径以近似流形测地距离，最后用经典多维尺度分析（MDS）在低维寻找与这些距离相符的点。前提是采样足够密集、邻域能反映真实局部几何、图连通。过小邻域会断裂，过大邻域可能跨折叠形成捷径；噪声、尺度差异及孤立点均会影响图。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "MDS 何时能完美嵌入",
+              "body": "对有限距离矩阵 D，令中心化矩阵\\(J=I-\\mathbf1\\mathbf1^T/N\\)，经典 MDS 构造\\[B=-\\frac12 J(D^{\\circ2})J,\\]其中平方是逐元素平方，并非矩阵乘方。若 D 是欧氏距离，则 B 半正定；以其最大正特征值及对应向量构造低维坐标。如果只保留少数方向，可能损失信息；图距离不一定欧氏，所以 B 也可能有负特征值，不能保证低维精确重现。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "t-SNE 可视化的适用边界",
+              "body": "t-SNE 用高低维的概率邻域分布进行匹配，强调局部相似性，经常用于二维探索可视化。它的初始化、随机性与超参数可改变布局；不同簇之间的间隔、簇面积和全局几何一般不能直接解释为原高维距离或密度，也不能仅凭可视化断言分类能力。应配合原空间上的度量、邻域保持指标和独立验证；若嵌入用于预测还需妥善处理新数据的映射。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "四个二维点沿一条 U 形轨迹顺序经过\\(P_0=(0,0),P_1=(0,1),P_2=(1,1),P_3=(1,0)\\)。假设已知图只连相邻轨迹点且边权均1。求两端的欧氏距离与图距离，并给出可精确保留图距离的一维中心化坐标。",
+              "solution": "端点欧氏距离为1，而沿给定图的最短路径\\(P_0\\to P_1\\to P_2\\to P_3\\)包含三条边，距离3；任意两点图距为\\(|i-j|\\)。令\\(z=[-1.5,-0.5,0.5,1.5]\\)，两点绝对差恰为图距离，所以此例一维嵌入可完全保距。若欧氏近邻图额外加上\\(P_0P_3\\)短边，则两端图距降到1，导致错误捷径；这个已知轨迹图是教学假设，不声称常规 kNN 自动恢复它。"
+            }
+          ],
+          "example": "四个二维点沿一条 U 形轨迹顺序经过\\(P_0=(0,0),P_1=(0,1),P_2=(1,1),P_3=(1,0)\\)。假设已知图只连相邻轨迹点且边权均1。求两端的欧氏距离与图距离，并给出可精确保留图距离的一维中心化坐标。",
+          "mistake": "邻域图不是原始测地距离的无条件真值；t-SNE 的簇间距离与面积不能直接作全局几何或分类性能证据。",
+          "diagram": "fe-manifold"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -17438,6 +17692,34 @@ window.ATLAS_FOCUS = {
     "timing-reset": {
       "caption": "低有效复位的示例：外部2 ns释放，域A于4、8 ns采样后末级8 ns释放；域B于6、12 ns采样后末级12 ns释放。点标识采样边沿，波形约定低为复位断言、高为释放；忽略实际传播时间和亚稳态。",
       "body": "<text x=\"32\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">外部</text><text x=\"32\" y=\"72\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">域 A</text><text x=\"32\" y=\"117\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">域 B</text><line x1=\"80\" y1=\"7\" x2=\"80\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"80\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"116\" y1=\"7\" x2=\"116\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"116\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"152\" y1=\"7\" x2=\"152\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"152\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><line x1=\"188\" y1=\"7\" x2=\"188\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"188\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6</text><line x1=\"224\" y1=\"7\" x2=\"224\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"224\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">8</text><line x1=\"296\" y1=\"7\" x2=\"296\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"296\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">12</text><text x=\"40\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ns</text><polyline points=\"80,39 116,39 116,16 314,16\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><polyline points=\"80,84 224,84 224,61 314,61\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><polyline points=\"80,129 296,129 296,106 314,106\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2.5\"/><circle cx=\"152\" cy=\"84\" r=\"3\" fill=\"#17334F\"/><circle cx=\"224\" cy=\"84\" r=\"3\" fill=\"#17334F\"/><circle cx=\"188\" cy=\"129\" r=\"3\" fill=\"#17334F\"/><circle cx=\"296\" cy=\"129\" r=\"3\" fill=\"#17334F\"/>"
+    },
+    "stream-bounded": {
+      "caption": "上方：记录集合具有明确结束；下方：之后仍可能到来更多记录，箭头表示源持续而非物理时间连续。每个圆点代表一个事件。",
+      "body": "<text x=\"65\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">有界输入</text><text x=\"270\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">结束</text><line x1=\"15\" y1=\"57\" x2=\"270\" y2=\"57\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"270\" y1=\"43\" x2=\"270\" y2=\"71\" stroke=\"#923b25\" stroke-width=\"3\"/><text x=\"65\" y=\"107\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">无界输入</text><line x1=\"15\" y1=\"140\" x2=\"318\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"2\"/><polyline points=\"311,135 318,140 311,145\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><circle cx=\"35\" cy=\"57\" r=\"5\" fill=\"#075e92\"/><circle cx=\"35\" cy=\"140\" r=\"5\" fill=\"#087065\"/><circle cx=\"85\" cy=\"57\" r=\"5\" fill=\"#075e92\"/><circle cx=\"85\" cy=\"140\" r=\"5\" fill=\"#087065\"/><circle cx=\"135\" cy=\"57\" r=\"5\" fill=\"#075e92\"/><circle cx=\"135\" cy=\"140\" r=\"5\" fill=\"#087065\"/><circle cx=\"185\" cy=\"57\" r=\"5\" fill=\"#075e92\"/><circle cx=\"185\" cy=\"140\" r=\"5\" fill=\"#087065\"/><circle cx=\"235\" cy=\"57\" r=\"5\" fill=\"#075e92\"/><circle cx=\"235\" cy=\"140\" r=\"5\" fill=\"#087065\"/><text x=\"295\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">…</text>"
+    },
+    "stream-watermark": {
+      "caption": "事件时间和水位线（单位秒）的到达顺序表。采用L=2秒策略；橙色事件4小于此前水位线5，按本章定义迟到。最大已见时间没有回退。",
+      "body": "<text x=\"66\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">到达序号</text><text x=\"165\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">事件 t</text><text x=\"263\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">更新 W</text><rect x=\"8\" y=\"29\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"66\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"165\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"263\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">-1</text><rect x=\"8\" y=\"63\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"66\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"165\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">7</text><text x=\"263\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><rect x=\"8\" y=\"97\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#fce5d8\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"66\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"165\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"263\" y=\"119\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><rect x=\"8\" y=\"131\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"66\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"165\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">12</text><text x=\"263\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text>"
+    },
+    "stream-windows": {
+      "caption": "滚动窗长度5、步长5，滑动窗长度6、步长3；红线表示事件时间4，落入滚动[0,5)以及滑动[0,6)、[3,9)。仅画相关窗，所有右端均不包含。",
+      "body": "<text x=\"35\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">滚动</text><rect x=\"72\" y=\"7\" width=\"100\" height=\"26\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"172\" y=\"7\" width=\"100\" height=\"26\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"122\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0–5</text><text x=\"222\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5–10</text><text x=\"35\" y=\"68\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">滑动</text><rect x=\"72\" y=\"45\" width=\"120\" height=\"26\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"132\" y=\"75\" width=\"120\" height=\"26\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"132\" y=\"64\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0–6</text><text x=\"192\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3–9</text><line x1=\"72\" y1=\"129\" x2=\"312\" y2=\"129\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"152\" y1=\"6\" x2=\"152\" y2=\"134\" stroke=\"#923b25\" stroke-width=\"1.8\"/><circle cx=\"152\" cy=\"129\" r=\"5\" fill=\"#923b25\"/><line x1=\"72\" y1=\"129\" x2=\"72\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"132\" y1=\"129\" x2=\"132\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"152\" y1=\"129\" x2=\"152\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"172\" y1=\"129\" x2=\"172\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"192\" y1=\"129\" x2=\"192\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"252\" y1=\"129\" x2=\"252\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"272\" y1=\"129\" x2=\"272\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"312\" y1=\"129\" x2=\"312\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"72\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"152\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"192\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6</text><text x=\"272\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"312\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">12</text><text x=\"33\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">s</text>"
+    },
+    "stream-state": {
+      "caption": "正向数据处理与反向背压信号；检查点包含协调一致的状态和输入进度（图中只画结构，不代表仅保存聚合状态即可）。下游输出的持久化/幂等语义仍需另由协议保证。",
+      "body": "<rect x=\"9\" y=\"22\" width=\"92\" height=\"42\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"55\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">上游</text><rect x=\"119\" y=\"22\" width=\"92\" height=\"42\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"165\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">状态</text><rect x=\"229\" y=\"22\" width=\"92\" height=\"42\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"275\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">下游</text><line x1=\"101\" y1=\"43\" x2=\"119\" y2=\"43\" stroke=\"#627d97\" stroke-width=\"2\"/><polyline points=\"112,38 119,43 112,48\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><line x1=\"211\" y1=\"43\" x2=\"229\" y2=\"43\" stroke=\"#627d97\" stroke-width=\"2\"/><polyline points=\"222,38 229,43 222,48\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2\"/><line x1=\"275\" y1=\"64\" x2=\"275\" y2=\"93\" stroke=\"#923b25\" stroke-width=\"1.5\"/><line x1=\"275\" y1=\"93\" x2=\"55\" y2=\"93\" stroke=\"#923b25\" stroke-width=\"2\"/><polyline points=\"62,88 55,93 62,98\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2\"/><line x1=\"55\" y1=\"93\" x2=\"55\" y2=\"64\" stroke=\"#923b25\" stroke-width=\"1.5\"/><text x=\"165\" y=\"117\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">背压减速</text><rect x=\"95\" y=\"137\" width=\"140\" height=\"35\" rx=\"3\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"165\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">检查点留档</text><line x1=\"165\" y1=\"64\" x2=\"165\" y2=\"83\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"124\" x2=\"165\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.5\"/>"
+    },
+    "fe-ica": {
+      "caption": "四个等概率独立源组合位于左图四角；线性混合后位于右图的坐标轴，两个观测不可能同时为非零，虽不相关却仍依赖。两图轴比例独立。",
+      "body": "<text x=\"80\" y=\"22\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">独立源</text><text x=\"245\" y=\"22\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">混合后</text><line x1=\"17\" y1=\"85\" x2=\"143\" y2=\"85\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"80\" y1=\"31\" x2=\"80\" y2=\"139\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"182\" y1=\"85\" x2=\"308\" y2=\"85\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"245\" y1=\"31\" x2=\"245\" y2=\"139\" stroke=\"#627d97\" stroke-width=\"1.5\"/><circle cx=\"50\" cy=\"115\" r=\"4\" fill=\"#087065\"/><circle cx=\"50\" cy=\"55\" r=\"4\" fill=\"#087065\"/><circle cx=\"110\" cy=\"115\" r=\"4\" fill=\"#087065\"/><circle cx=\"110\" cy=\"55\" r=\"4\" fill=\"#087065\"/><circle cx=\"293\" cy=\"85\" r=\"4\" fill=\"#075e92\"/><circle cx=\"197\" cy=\"85\" r=\"4\" fill=\"#075e92\"/><circle cx=\"245\" cy=\"37\" r=\"4\" fill=\"#075e92\"/><circle cx=\"245\" cy=\"133\" r=\"4\" fill=\"#075e92\"/><text x=\"80\" y=\"154\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">四角各 1/4</text><text x=\"245\" y=\"154\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">轴上各 1/4</text><text x=\"138\" y=\"80\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">s₁</text><text x=\"303\" y=\"80\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">x₁</text>"
+    },
+    "fe-lda": {
+      "caption": "两类原二维样本，蓝圆点A，绿方点B；红线表示 w=(5,1) 的投影方向（位置任意）。横纵刻度比例不同，方向已按坐标比例换算。",
+      "body": "<line x1=\"29\" y1=\"126\" x2=\"207\" y2=\"126\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"40\" y1=\"153\" x2=\"40\" y2=\"31\" stroke=\"#627d97\" stroke-width=\"1.5\"/><circle cx=\"40\" cy=\"126\" r=\"4\" fill=\"#075e92\"/><circle cx=\"116\" cy=\"126\" r=\"4\" fill=\"#075e92\"/><circle cx=\"78\" cy=\"100\" r=\"4\" fill=\"#075e92\"/><circle cx=\"78\" cy=\"152\" r=\"4\" fill=\"#075e92\"/><rect x=\"112\" y=\"96\" width=\"8\" height=\"8\" fill=\"#087065\"/><rect x=\"188\" y=\"96\" width=\"8\" height=\"8\" fill=\"#087065\"/><rect x=\"150\" y=\"44\" width=\"8\" height=\"8\" fill=\"#087065\"/><rect x=\"150\" y=\"148\" width=\"8\" height=\"8\" fill=\"#087065\"/><line x1=\"40\" y1=\"145\" x2=\"192\" y2=\"124.2\" stroke=\"#a3312c\" stroke-width=\"2\"/><text x=\"40\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"116\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"192\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"213\" y=\"51\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">A：圆点</text><text x=\"213\" y=\"82\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">B：方点</text><text x=\"213\" y=\"117\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">红：方向</text><text x=\"25\" y=\"41\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">y</text><text x=\"204\" y=\"146\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">x</text>"
+    },
+    "fe-manifold": {
+      "caption": "给定 U 形轨迹图，蓝实线每边1；两端之间红虚线代表可能误连的欧氏捷径，并非正确图中的边。下方一维中心化坐标完整保留蓝路径的图距离。",
+      "body": "<line x1=\"49\" y1=\"92\" x2=\"49\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"49\" y1=\"38\" x2=\"103\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"103\" y1=\"38\" x2=\"103\" y2=\"92\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"49\" y1=\"92\" x2=\"103\" y2=\"92\" stroke=\"#a3312c\" stroke-width=\"1.8\" stroke-dasharray=\"5 4\"/><circle cx=\"49\" cy=\"92\" r=\"4\" fill=\"#075e92\"/><text x=\"49\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P0</text><circle cx=\"49\" cy=\"38\" r=\"4\" fill=\"#075e92\"/><text x=\"49\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P1</text><circle cx=\"103\" cy=\"38\" r=\"4\" fill=\"#075e92\"/><text x=\"103\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P2</text><circle cx=\"103\" cy=\"92\" r=\"4\" fill=\"#075e92\"/><text x=\"103\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P3</text><text x=\"171\" y=\"43\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">蓝：路径长 3</text><text x=\"171\" y=\"81\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">红：捷径 1</text><line x1=\"44\" y1=\"134\" x2=\"286\" y2=\"134\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"60\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"60\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1.5</text><circle cx=\"130\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"130\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−0.5</text><circle cx=\"200\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"200\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><circle cx=\"270\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"270\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.5</text>"
     }
   }
 };
