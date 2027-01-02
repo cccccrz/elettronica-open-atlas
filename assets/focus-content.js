@@ -12714,6 +12714,261 @@ window.ATLAS_FOCUS = {
           "diagram": "fa-power"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-system-properties",
+      "chapterTitle": "系统和 LTI 性质",
+      "intro": "先从一般输入输出规则判断线性、平移等价、因果与稳定，再连接线性时不变系统及其响应表示。",
+      "lessons": [
+        {
+          "id": "signal-systems-system-properties-system-mapping",
+          "title": "系统映射、线性、时不变及记忆性",
+          "english": "System mappings, linearity, time invariance and memory",
+          "number": "02.01",
+          "definition": "**系统映射**（System mapping）把允许的输入函数或序列变成输出函数或序列。符号\\(T\\)表示运算规则，\\(y=T\\{x\\}\\)表示给定输入产生的输出；这里评价输入输出性质，而非内部实现方式。三个检验分别关注叠加、时间平移和对其他时刻样本的依赖。",
+          "formula": "\\[y[n]=T\\{x\\}[n]\\]\\[T\\{a x_1+b x_2\\}=aT\\{x_1\\}+bT\\{x_2\\}\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "线性检验：把叠加送入系统",
+              "body": "**线性**（Linearity）要求任意允许的输入\\(x_1,x_2\\)及标量\\(a,b\\)在叠加后的输出与对两次输出做同样叠加完全一致。零输入必须产生零输出，但这个必要条件不是充分条件。例如\\(T\\{x\\}[n]=x[n]^2\\)对零输入输出零；然而将恒为1的输入加倍得到输出4，而原输出加倍只有2，故不线性。连续时间的检验仅将序列索引换成时间变量。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "时不变检验：比较两条独立计算路径",
+              "body": "**时不变性**（Time invariance）要求输入平移与系统运算可交换。令\\(y=T\\{x\\}\\)，对任意整数延迟\\(d\\)分别计算\\[y_A[n]=T\\{x[\\cdot-d]\\}[n]\\]及\\(y_B[n]=y[n-d]\\)。两者对全部输入、延迟和时刻相等才时不变。例如下采样映射\\(T\\{x\\}[n]=x[2n]\\)，路径A为\\(x[2n-d]\\)，路径B为\\(x[2n-2d]\\)，一般不相等。它虽然线性，却不是时不变的同一索引尺度映射。图示给出这两个路径的顺序。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "是否需要别的时刻的输入",
+              "body": "一个**无记忆系统**（Memoryless system）在时刻\\(n\\)的输出仅取决于\\(x[n]\\)（还可能显式依赖\\(n\\)）；例如\\(x[n]^2\\)。纯延迟\\(y[n]=x[n-1]\\)具有记忆，因为当前输入相同但前一拍不同会改变输出。若未来样本参与计算同样不是无记忆。无记忆并不保证线性或时不变。下一节“线性时不变系统”解释同时满足线性和时不变的特殊系统及卷积表示。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对\\(T\\{x\\}[n]=x[2n]\\)判断线性、时不变性和记忆性；取\\(x[n]=\\delta[n]\\)、\\(d=1\\)作反例。",
+              "solution": "对任意输入，\\(T\\{ax_1+bx_2\\}[n]=ax_1[2n]+bx_2[2n]\\)，故线性。先延迟输入再采样给出\\(\\delta[2n-1]\\)，整数\\(n\\)下恒为零；先采样再延迟得到\\(\\delta[2n-2]\\)，在\\(n=1\\)等于1。因此不时不变。取\\(n=1\\)，输出读\\(x[2]\\)，而非当前样本\\(x[1]\\)，故有记忆。"
+            }
+          ],
+          "example": "对\\(T\\{x\\}[n]=x[2n]\\)判断线性、时不变性和记忆性；取\\(x[n]=\\delta[n]\\)、\\(d=1\\)作反例。",
+          "mistake": "不能仅检验零输入就认定线性，也不能因为公式没有显式系数 n 就认定时不变；检查两个相互交换的操作顺序。",
+          "diagram": "sys-map-paths"
+        },
+        {
+          "id": "signal-systems-system-properties-causality-stability",
+          "title": "因果性和 BIBO 稳定性判断",
+          "english": "Causality and BIBO stability",
+          "number": "02.03",
+          "definition": "**因果性**（Causality）要求两个输入如果在某一时刻以前（含该时刻）完全相同，那么对应系统输出在该时刻也相同。**有界输入有界输出稳定性**（Bounded-input bounded-output stability, BIBO）要求每一个有界输入产生有界输出，且输出上界与时刻无关。两个性质的定义适用于一般确定性系统，不要求 LTI。",
+          "formula": "\\[x_1[k]=x_2[k]\\quad(k\\le n_0)\\]\\[\\Longrightarrow y_1[n_0]=y_2[n_0]\\]\\[\\sup_n|x[n]|<\\infty\\]\\[\\Longrightarrow\\sup_n|y[n]|<\\infty\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "检验因果性：固定这一拍看未来",
+              "body": "对于任意黑箱输入输出规则，可固定\\(n_0\\)并改变未来输入。若存在某对具有同样过去和现在的输入，使该时刻输出不同，系统就不是因果。图以\\(n_0=0\\)为例：两输入只有\\(n=1\\)不同。若系统规则为\\(y[n]=x[n+1]\\)，则零时刻的输出分别为0和1，证明不因果。若规则为\\(y[n]=x[n-2]\\)，任何未来改变都无影响。连续时间检验使用所有\\(t\\le t_0\\)的输入相同性。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "检验稳定性：构造不随时间增长的上界",
+              "body": "假设任一有界输入满足\\(|x[n]|\\le M\\)，其中\\(M\\)是该输入的有限上界。若能由规则推出有限常数\\(B\\)，使全部时刻\\(|y[n]|\\le B\\)，则稳定；例如平方系统有\\(|y[n]|\\le M^2\\)，不要求\\(B\\)随\\(M\\)线性变化。否定稳定只需构造一个有界输入使输出无界；例如\\(y[n]=n x[n]\\)，取恒为1的输入，输出等于\\(n\\)。若系统还有状态初值，应先说明正在评价哪一种输入输出映射；BIBO不等于任意内部初始状态下都稳定。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "使用正确的检验条件",
+              "body": "因果性和 BIBO 是彼此独立的判据。一般系统先使用定义，不能随意套冲激响应判据。对于已经证实为零状态 LTI 卷积系统的情形，参见后章“冲激响应与因果、稳定性判断”，那里证明负延迟支撑与绝对可和/可积的判据及条件。无记忆系统必因果，但仍可能因为显式时变增益随时间无界而不满足 BIBO。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "判断\\(y_1[n]=x[n+1]^2\\)与\\(y_2[n]=(1+|n|)x[n]\\)的因果性、BIBO 稳定性。",
+              "solution": "第一者读取下一拍，可令此前均为零、下一拍分别取0和1，使当前输出不同，所以不因果；对任意\\(|x[n]|\\le M\\)，有\\(|y_1[n]|\\le M^2\\)，因此稳定。第二者只读取当前样本，所以因果；令有界输入\\(x[n]=1\\)，则\\(y_2[n]=1+|n|\\)，随\\(|n|\\)无界，因此不稳定。两者都不使用 LTI 特有判据。"
+            }
+          ],
+          "example": "判断\\(y_1[n]=x[n+1]^2\\)与\\(y_2[n]=(1+|n|)x[n]\\)的因果性、BIBO 稳定性。",
+          "mistake": "有界输入不能只测单个冲激来证明任意系统稳定。能够访问未来与输出是否有界是两种不同的性质。",
+          "diagram": "sys-causal-inputs"
+        },
+        {
+          "id": "signal-systems-system-properties-impulse-step",
+          "title": "冲激响应与阶跃响应",
+          "english": "Impulse and step responses",
+          "number": "02.04",
+          "definition": "**冲激响应**（Impulse response）是系统在单位冲激输入下的零状态输出，**阶跃响应**（Step response）则是单位阶跃输入下的零状态输出。对 LTI 系统二者可相互转换，阶跃响应适合观察长期变化与暂态，而冲激响应适合表示每个输入样本对输出的贡献。",
+          "formula": "\\[h[n]=T\\{\\delta[n]\\}\\]\\[s[n]=T\\{u[n]\\}\\]\\[h[n]=s[n]-s[n-1]\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "离散时间：阶跃是累积冲激",
+              "body": "定义\\(u[n]=1\\)当\\(n\\ge0\\)，否则为零；\\(\\delta[n]=u[n]-u[n-1]\\)。由时不变性，延迟一步的阶跃产生\\(s[n-1]\\)。线性再给出本节的差分公式。若累加表达式收敛（例如因果响应、或适当绝对可和的响应），则利用\\(s=h*u\\)得到\\[s[n]=\\sum_{k=-\\infty}^n h[k].\\]对因果系统只需累加从零开始的响应。图中响应的前两拍为\\(1,2\\)，其余零；阶跃从零变为1，再变为3后保持。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "连续时间：由积分到导数",
+              "body": "连续时间单位阶跃\\(u(t)\\)在正时间为1、负时间为0，单位冲激是分布意义的导数\\(\\delta(t)=d u(t)/dt\\)。对卷积表达及相应积分成立的 LTI 系统，若冲激响应是普通局部可积函数，则\\[s(t)=\\int_{-\\infty}^{t}h(\\tau)\\,d\\tau.\\]在因果普通响应下，下限可取零且负时刻响应为零；导数关系\\(h=ds/dt\\)在几乎处处意义成立。若存在直通项\\(D\\delta(t)\\)，阶跃响应包含大小为\\(D\\)的瞬时跳变，反向求导必须保留冲激项，而不是把跳点忽略。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "观察响应与初值的边界",
+              "body": "阶跃响应的终值不是一般 BIBO 稳定判据；冲激响应的绝对可和/可积条件才适用于普通零状态 LTI 卷积系统。存在符号交替的冲激响应时，阶跃响应可能因抵消而无法表明输入输出稳定。若真实电路或系统在输入前就有储能，实测响应可能还混有初始状态产生的零输入响应，应先分离或说明初始条件。后章“时域响应与卷积”给出一般输入下的逐拍或积分计算。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "离散因果 LTI 系统有\\(h[0]=1,h[1]=2\\)，其余样本为零。求所有阶跃响应，再由阶跃响应恢复\\(h[1],h[2]\\)。",
+              "solution": "当\\(n<0\\)时没有贡献，故\\(s[n]=0\\)；在\\(n=0\\)时仅累加第一拍，\\(s[0]=1\\)；当\\(n\\ge1\\)时两项均已累加，\\(s[n]=3\\)。因此\\(h[1]=s[1]-s[0]=3-1=2\\)，\\(h[2]=s[2]-s[1]=3-3=0\\)，与原冲激响应一致。若输入为连续的阶跃而响应有跳变，不能直接套离散差分，须用分布导数。"
+            }
+          ],
+          "example": "离散因果 LTI 系统有\\(h[0]=1,h[1]=2\\)，其余样本为零。求所有阶跃响应，再由阶跃响应恢复\\(h[1],h[2]\\)。",
+          "mistake": "不能把阶跃响应当作冲激响应；离散差分与连续导数是不同运算。阶跃最终保持某一常数不能单独证明一般 BIBO 稳定。",
+          "diagram": "sys-impulse-step"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-system-transforms",
+      "chapterTitle": "系统函数、极零图与收敛域",
+      "chapterNo": "05",
+      "intro": "由指数权重理解拉普拉斯与 Z 变换如何生成系统函数，再把极零图、ROC、实际频率曲线和初值响应联系起来。",
+      "lessons": [
+        {
+          "id": "signal-systems-system-transforms-s-domain",
+          "number": "05.01",
+          "title": "传递函数 H(s)、极零图及瞬态响应",
+          "english": "Transfer function, poles, zeros and transient response",
+          "definition": "**连续时间系统函数**（Continuous-time system function）是 LTI 系统冲激响应的双边拉普拉斯变换；在公共收敛域内、零初始状态下，在输入变换非零的点，它也可以表示为输出变换与输入变换之比。复变量 \\(s=\\sigma+j\\omega\\)，其中 \\(\\sigma\\) 表示指数增长或衰减率，\\(\\omega\\) 表示角频率。系统函数还需给定收敛域，才能唯一确定普通冲激响应。",
+          "formula": "\\[H(s)=\\int_{-\\infty}^{\\infty}h(t)e^{-st}dt\\]\\[Y(s)=H(s)X(s)\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "用指数加权理解复平面",
+              "body": "把 \\(e^{-st}\\) 写成 \\(e^{-\\sigma t}e^{-j\\omega t}\\)。当 \\(\\sigma\\) 改变时，积分的指数权重也改变，所以同一响应可能只在某个区域可积。若虚轴 \\(\\sigma=0\\) 属于收敛域，则 \\(s=j\\omega\\) 上的系统函数就是前章的频率响应。注意频率响应是穿过原点的一条轴上的函数值，而非整个复平面的函数。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "极点零点与自然模态",
+              "body": "对有理式 \\(H(s)=N(s)/D(s)\\)，先将公因子约去。**极点**（Pole）是约分后分母为零的位置；**零点**（Zero）是分子为零而约分后分母非零的位置。因果有理系统的单极点 \\(p\\) 对应时域项 \\(Ae^{pt}u(t)\\)；若极点重复，次数为 \\(m\\)，则出现至多 \\(t^{m-1}e^{pt}\\) 形式的项。复共轭极点 \\(\\sigma\\pm j\\omega_d\\) 对实系数系统形成包络为 \\(e^{\\sigma t}\\) 的振荡。零点改变响应的权重、频率选择和波形，不直接增加新的自然极点。若极零消去隐藏内部状态，不能用约分后的输入输出传函证明内部稳定。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "一阶模型中的初始斜率与时间常数",
+              "body": "取因果一阶系统 \\(H(s)=2/(s+2)\\)，唯一极点为 \\(-2\\,\\mathrm{s^{-1}}\\)，无有限零点。其普通冲激响应为 \\(2e^{-2t}u(t)\\)，时间常数 \\(0.5\\,\\mathrm s\\)。单位阶跃零状态输出为 \\(1-e^{-2t}\\)（\\(t\\ge0\\)），初始右导数为 \\(y\\prime(0^+)=2\\,\\mathrm{s^{-1}}\\)，从零升向直流增益一；图中的极点与指数衰减曲线相对应。若输入不是阶跃或初始状态非零，响应不等于这条曲线。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "因果系统 \\(H(s)=3/(s+3)\\)，输入单位阶跃、零初始状态。求极点、时间常数、稳态输出和 \\(t=1/3\\,\\mathrm s\\) 时输出。",
+              "solution": "极点 \\(p=-3\\,\\mathrm{s^{-1}}\\)，无有限零点；\\(\\tau=1/3\\,\\mathrm s\\)。阶跃输出为 \\(1-e^{-3t}\\)，稳态值一。故 \\[y(1/3)=1-e^{-1}\\approx0.6321.\\]"
+            }
+          ],
+          "example": "因果系统 \\(H(s)=3/(s+3)\\)，输入单位阶跃、零初始状态。求极点、时间常数、稳态输出和 \\(t=1/3\\,\\mathrm s\\) 时输出。",
+          "mistake": "极点位置与因果右边模态的关系不能脱离 ROC；非因果响应可能与相同有理式关联。输入输出传函约分也不能保证内部稳定。",
+          "diagram": "syst-s-pole"
+        },
+        {
+          "id": "signal-systems-system-transforms-z-domain",
+          "number": "05.02",
+          "title": "H(z)、极零图、单位圆与离散系统",
+          "english": "Discrete-time system function and unit circle",
+          "definition": "**离散时间系统函数**（Discrete-time system function）是离散冲激响应的双边 Z 变换。复变量 \\(z=re^{j\\Omega}\\)，\\(r>0\\)，\\(\\Omega\\) 为归一化角频率（弧度每采样）。若收敛域含单位圆，代入 \\(z=e^{j\\Omega}\\) 即得到离散时间频率响应。",
+          "formula": "\\[H(z)=\\sum_{n=-\\infty}^{\\infty}h[n]z^{-n}\\]\\[H(e^{j\\Omega})=\\left.H(z)\\right|_{z=e^{j\\Omega}}\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "单位圆是一整圈频率",
+              "body": "代入 \\(z=re^{j\\Omega}\\) 后，\\(z^{-n}=r^{-n}e^{-j\\Omega n}\\)。在 \\(r=1\\) 时仅剩离散傅里叶变换的指数项。单位圆上 \\(z=1\\) 对应零频（直流），\\(z=-1\\) 对应 \\(\\Omega=\\pi\\)，即交替正负的序列。原点 \\(z=0\\) 不在单位圆上，不能称为零频；\\(\\Omega\\) 按 \\(2\\pi\\) 周期化。圆上的辐角与连续时间的角频率单位不同，采样周期 \\(T_s\\) 下才有 \\(\\Omega=\\omega T_s\\) 的关系（按模 \\(2\\pi\\) 理解）。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "极点和指数序列的对应",
+              "body": "假设 \\(h[n]=a^n u[n]\\)，其中此处 \\(a\\ne0\\)，\\(u[n]=1\\) 当 \\(n\\ge0\\)。几何级数给出 \\[H(z)=\\frac1{1-az^{-1}}=\\frac z{z-a}\\]\\[|z|>|a|.\\] 在约分后极零图中有极点 \\(a\\) 和零点0；若 \\(|a|<1\\)，因果序列随时间衰减。若 \\(a\\) 为负实数，样本交替正负；若为非实复数，则相位随拍号旋转，模按 \\(|a|^n\\) 变化。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "原点零点并非直流零点",
+              "body": "例如 \\(H(z)=z/(z-1/2)\\)。原点为零点而 \\(H(1)=2\\)，故直流通过而非消失。图中空心圈表示零点，叉号表示极点，虚线圆是单位圆。因果稳定有理系统的收敛域包含单位圆；零点靠近单位圆的某个角度可使该附近的增益减小，但零点位置本身不决定 BIBO 稳定性。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "因果系统 \\(H(z)=1/(1+0.6z^{-1})\\)。求冲激响应、极点、收敛域及零频与 \\(\\pi\\) 频率处增益。",
+              "solution": "\\(h[n]=(-0.6)^n u[n]\\)，极点 \\(-0.6\\)，零点0，ROC 为 \\(|z|>0.6\\)。在单位圆 \\(z=1\\) 时 \\(H=1/1.6=0.625\\)，\\(z=-1\\) 时 \\(H=1/0.4=2.5\\)。交替序列得到较高增益；两处都不是原点。"
+            }
+          ],
+          "example": "因果系统 \\(H(z)=1/(1+0.6z^{-1})\\)。求冲激响应、极点、收敛域及零频与 \\(\\pi\\) 频率处增益。",
+          "mistake": "不要把 z 平面原点当成直流。零点在单位圆上某个频率处可形成零增益，但极点和 ROC 才是普通 BIBO 稳定性判定的关键。",
+          "diagram": "syst-z-circle"
+        },
+        {
+          "id": "signal-systems-system-transforms-roc-causality",
+          "number": "05.03",
+          "title": "收敛域、因果性、稳定性与极点",
+          "english": "Region of convergence, causality and stability",
+          "definition": "**收敛域**（Region of convergence，ROC）是双边变换绝对收敛的复变量集合。对于常见有理系统函数，ROC 不含极点并决定相应的左边、右边或双边冲激响应。对于普通冲激响应的零状态 LTI 系统，BIBO 稳定要求绝对可积或绝对可和，等价于相应的频率轴或单位圆属于 ROC。",
+          "formula": "\\[\\text{CT: }\\{j\\omega:\\omega\\in\\mathbb R\\}\\subset\\mathrm{ROC}\\]\\[\\text{DT: }\\{z:|z|=1\\}\\subset\\mathrm{ROC}\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "同一 s 域有理式的两个响应",
+              "body": "对于实数 \\(a\\)，取 \\(H(s)=1/(s-a)\\)。当 \\(\\operatorname{Re}s>a\\) 时，响应是 \\(e^{at}u(t)\\)，积分从零到正无穷。当 \\(\\operatorname{Re}s<a\\) 时，响应是 \\(-e^{at}u(-t)\\)（单点值不影响变换），积分从负无穷到零也得到同一函数式。若 \\(a<0\\)，右边响应衰减且稳定，左边响应增长且不稳定；若 \\(a>0\\) 则反过来。常见因果普通有理响应的 ROC 是最右极点右方；只在这一语境下，BIBO 稳定要求全部极点在严格左半平面。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "离散右边、左边和双边序列",
+              "body": "若 \\(a\\ne0\\)，则 \\(z/(z-a)\\) 除了对应 \\(a^nu[n]\\) 的外侧 ROC，也可对应 \\(-a^n u[-n-1]\\) 的内侧 ROC \\(|z|<|a|\\)（在零点处按收敛定义处理）。这里负指数来自负索引，验证时令 \\(m=-n\\) 对负拍求几何和即可。多个极点可能形成环域，某些项右边、另一些项左边。图例用两极点模为0.5、2的有理函数表示单位圆所在的环域：该响应可稳定，但不是因果。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "怎样从 ROC 判断因果和稳定",
+              "body": "对于典型的因果有理输入输出系统，离散收敛域在最外极点以外，系统函数在无穷远处有限（不含提前项），BIBO 稳定则要求全部极点严格在单位圆内。仅知道 ROC 外侧不足以排除有限提前项，如 \\(H(z)=z\\) 对应 \\(\\delta[n+1]\\)，稳定但非因果。连续时间类似，非真有理的多项式项可能对应冲激导数而非普通响应；纯直通的有限冲激项可按有界映射处理，不应把冲激导数也视为普通 BIBO 稳定响应。极点正好位于虚轴或单位圆上的普通有理响应不能通过上述绝对收敛判据。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "\\(H(z)=1/(1-2z^{-1})\\)。给出极点所在圆的内侧与外侧 ROC 所对应的序列，并判断因果和 BIBO 稳定。",
+              "solution": "外侧 \\(|z|>2\\) 对应 \\(2^n u[n]\\)，因果但绝对和发散。内侧 \\(|z|<2\\) 对应 \\(-2^n u[-n-1]\\)，非因果但 \\(\\sum_{n=-\\infty}^{-1}|2^n|=1\\)，稳定。两者具有相同代数式和极点，但只有内侧 ROC 包含单位圆。"
+            }
+          ],
+          "example": "\\(H(z)=1/(1-2z^{-1})\\)。给出极点所在圆的内侧与外侧 ROC 所对应的序列，并判断因果和 BIBO 稳定。",
+          "mistake": "“极点必须在单位圆内/左半平面”必须加上因果及常规有理系统条件，不能用于任意双边或反因果响应。",
+          "diagram": "syst-roc"
+        },
+        {
+          "id": "signal-systems-system-transforms-difference-differential",
+          "number": "05.04",
+          "title": "差分/微分方程的零状态与零输入响应",
+          "english": "Zero-state and zero-input responses",
+          "definition": "**零状态响应**（Zero-state response）是所有初始状态为零时由输入独立产生的输出；**零输入响应**（Zero-input response）是输入为零时由初始状态独立产生的输出。线性初值系统中总响应为两者之和。系统的传递函数描述零状态响应，而非带任意初值的总响应。",
+          "formula": "\\[y=y_{\\rm zs}+y_{\\rm zi}\\]\\[Y_{\\rm zs}=HX\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "连续一阶方程中的初值项",
+              "body": "给定 \\(\\dot y+ay=bx(t)\\)，\\(t\\ge0\\)，以及 \\(y(0^+)=y_0\\)；假设普通输入，不含初始冲激。对连续单侧拉普拉斯变换（从零右侧积分），导数变换为 \\(sY-y_0\\)。方程整理为 \\[Y(s)=\\frac{b}{s+a}X(s)+\\frac{y_0}{s+a}.\\] 第一项来自输入，第二项来自初始值。若 \\(a>0\\)，第二项的时间响应 \\(y_0e^{-at}\\) 随时间衰减；若 \\(a\\le0\\) 则不一定衰减。初值不改变传递函数，却改变总响应。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "离散差分方程从前一拍开始",
+              "body": "设 \\(y[n]=ay[n-1]+bx[n]\\)，索引 \\(n\\ge0\\)，初始条件 \\(y[-1]=y_{-1}\\)，递推展开：\\[y[n]=a^{n+1}y_{-1}+b\\sum_{k=0}^{n}a^{n-k}x[k].\\] 前项是零输入响应，后项为因果零状态卷积。若取双边 Z 变换求系统函数，须明确是在零初始状态的 LTI 系统定义下使用移位性质；不能把已知初始条件直接丢掉求实际输出。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "初值与受迫响应的共同作用",
+              "body": "图示 \\(a=1/2,b=1\\)、输入恒定为1（从零拍开始）、\\(y[-1]=4\\) 时，零输入响应为 \\(4(1/2)^{n+1}\\)，零状态响应为 \\(2(1-(1/2)^{n+1})\\)，总响应为 \\(2+2(1/2)^{n+1}\\)。图中三条离散序列的逐拍和相同，随着初值项衰减，总输出逐步靠近稳态2。若初始状态非零而系统不渐近稳定，不能断言初值影响最终消失。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "连续方程 \\(\\dot y+2y=4\\)，\\(y(0^+)=1\\)，求零输入、零状态和总响应；再求 \\(t=0.5\\,\\mathrm s\\) 的总输出。",
+              "solution": "\\(y_{\\rm zi}=e^{-2t}\\)，\\(y_{\\rm zs}=2(1-e^{-2t})\\)；因此 \\(y=2-e^{-2t}\\)，在 \\(t=0.5\\) 时为 \\(2-e^{-1}\\approx1.6321\\)。代入原微分方程及初值均满足。"
+            }
+          ],
+          "example": "连续方程 \\(\\dot y+2y=4\\)，\\(y(0^+)=1\\)，求零输入、零状态和总响应；再求 \\(t=0.5\\,\\mathrm s\\) 的总输出。",
+          "mistake": "系统函数仅描述零初始状态；差分方程的初始样本索引必须准确，不能把前一拍给定的数据误作第零拍。",
+          "diagram": "syst-initial"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -13668,6 +13923,34 @@ window.ATLAS_FOCUS = {
     "fa-power": {
       "caption": "例题各谐波输入（绿）和输出（蓝）的平均功率柱。直流一、基频二、二倍频八；滤波后分别为1、0.5、0。横轴是谐波序号；柱高每单位14像素。",
       "body": "<path d=\"M25 145L305 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"55\" y=\"131\" width=\"22\" height=\"14\" fill=\"#087E76\"/><rect x=\"80\" y=\"131\" width=\"22\" height=\"14\" fill=\"#345973\"/><text x=\"78\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"142\" y=\"117\" width=\"22\" height=\"28\" fill=\"#087E76\"/><rect x=\"167\" y=\"138.0\" width=\"22\" height=\"7.0\" fill=\"#345973\"/><text x=\"165\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"229\" y=\"33\" width=\"22\" height=\"112\" fill=\"#087E76\"/><rect x=\"254\" y=\"145\" width=\"22\" height=\"0\" fill=\"#345973\"/><text x=\"252\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text>"
+    },
+    "sys-map-paths": {
+      "caption": "检验时不变性：路径 A 先延迟输入、再施加系统映射；路径 B 先映射、再延迟输出。相同输入和延迟下，只有任意情形的两输出都相同才时不变。",
+      "body": "<text x=\"10\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">路径 A</text><rect x=\"45\" y=\"28\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#dbeafe\" stroke=\"#075e92\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"28\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#dbeafe\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"91\" y=\"55\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">延迟</text><text x=\"236\" y=\"55\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">系统</text><line x1=\"10\" y1=\"49\" x2=\"45\" y2=\"49\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M38 44 L45 49 L38 54\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"137\" y1=\"49\" x2=\"190\" y2=\"49\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M183 44 L190 49 L183 54\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"282\" y1=\"49\" x2=\"318\" y2=\"49\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M311 44 L318 49 L311 54\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"10\" y=\"97\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">路径 B</text><rect x=\"45\" y=\"105\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#d2f1ee\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"105\" width=\"92\" height=\"42\" rx=\"5\" fill=\"#d2f1ee\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"91\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">系统</text><text x=\"236\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">延迟</text><line x1=\"10\" y1=\"126\" x2=\"45\" y2=\"126\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M38 121 L45 126 L38 131\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"137\" y1=\"126\" x2=\"190\" y2=\"126\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M183 121 L190 126 L183 131\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"282\" y1=\"126\" x2=\"318\" y2=\"126\" stroke=\"#627d97\" stroke-width=\"1.6\"/><path d=\"M311 121 L318 126 L311 131\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"165\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">比较输出</text>"
+    },
+    "sys-causal-inputs": {
+      "caption": "两输入在 n≤0 时均为零，仅输入 B 在下一拍 n=1 取1，其余样本为零（图只显示 −1,0,1）。若 y[n]=x[n+1]，当前 n=0 输出分别0和1。两行同一索引与幅度比例。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">输入 A</text><line x1=\"45\" y1=\"65\" x2=\"303\" y2=\"65\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"10\" y=\"92\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">输入 B</text><line x1=\"45\" y1=\"140\" x2=\"303\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.6\"/><circle cx=\"80\" cy=\"65\" r=\"4\" fill=\"#075e92\"/><circle cx=\"160\" cy=\"65\" r=\"4\" fill=\"#075e92\"/><circle cx=\"240\" cy=\"65\" r=\"4\" fill=\"#075e92\"/><circle cx=\"80\" cy=\"140\" r=\"4\" fill=\"#087065\"/><circle cx=\"160\" cy=\"140\" r=\"4\" fill=\"#087065\"/><line x1=\"240\" y1=\"140\" x2=\"240\" y2=\"111\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"240\" cy=\"111\" r=\"4\" fill=\"#087065\"/><text x=\"80\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"160\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"240\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"309\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text>"
+    },
+    "sys-impulse-step": {
+      "caption": "冲激响应前三个非负样本为 1、2、0；阶跃响应为累加得到的 1、3、3。上图每单位17像素，下图每单位14像素；两图横轴同一索引。负拍样本均为0。",
+      "body": "<text x=\"10\" y=\"19\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">冲激响应</text><line x1=\"25\" y1=\"65\" x2=\"309\" y2=\"65\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"70\" y1=\"65\" x2=\"70\" y2=\"65\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"70\" cy=\"65\" r=\"4\" fill=\"#075e92\"/><line x1=\"130\" y1=\"65\" x2=\"130\" y2=\"48\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"130\" cy=\"48\" r=\"4\" fill=\"#075e92\"/><line x1=\"190\" y1=\"65\" x2=\"190\" y2=\"31\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"190\" cy=\"31\" r=\"4\" fill=\"#075e92\"/><line x1=\"250\" y1=\"65\" x2=\"250\" y2=\"65\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"250\" cy=\"65\" r=\"4\" fill=\"#075e92\"/><text x=\"10\" y=\"94\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">阶跃响应</text><line x1=\"25\" y1=\"143\" x2=\"309\" y2=\"143\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"70\" y1=\"143\" x2=\"70\" y2=\"143\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"70\" cy=\"143\" r=\"4\" fill=\"#087065\"/><line x1=\"130\" y1=\"143\" x2=\"130\" y2=\"129\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"130\" cy=\"129\" r=\"4\" fill=\"#087065\"/><line x1=\"190\" y1=\"143\" x2=\"190\" y2=\"101\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"190\" cy=\"101\" r=\"4\" fill=\"#087065\"/><line x1=\"250\" y1=\"143\" x2=\"250\" y2=\"101\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"250\" cy=\"101\" r=\"4\" fill=\"#087065\"/><text x=\"70\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"130\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"190\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"250\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"309\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text>"
+    },
+    "syst-s-pole": {
+      "caption": "H(s)=2/(s+2) 的实轴极点在 −2（左）；右侧是相应因果冲激响应的归一化指数包络 e^(−2t)。时间横轴 0 至 1 秒，包络从1降至约0.135。",
+      "body": "<path d=\"M12 75L155 75\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M110 15L110 138\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M37 70L47 80\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><path d=\"M37 80L47 70\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><text x=\"42\" y=\"100\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−2</text><text x=\"110\" y=\"100\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"146\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">σ</text><text x=\"110\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ω</text><path d=\"M190 136L315 136\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M190 136L190 20\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"190.00,36.00 192.08,39.28 194.17,42.45 196.25,45.52 198.33,48.48 200.42,51.35 202.50,54.13 204.58,56.81 206.67,59.41 208.75,61.92 210.83,64.35 212.92,66.70 215.00,68.97 217.08,71.17 219.17,73.29 221.25,75.35 223.33,77.34 225.42,79.26 227.50,81.12 229.58,82.92 231.67,84.66 233.75,86.34 235.83,87.97 237.92,89.54 240.00,91.07 242.08,92.54 244.17,93.96 246.25,95.34 248.33,96.68 250.42,97.97 252.50,99.21 254.58,100.42 256.67,101.58 258.75,102.71 260.83,103.80 262.92,104.86 265.00,105.88 267.08,106.87 269.17,107.82 271.25,108.75 273.33,109.64 275.42,110.50 277.50,111.34 279.58,112.15 281.67,112.93 283.75,113.69 285.83,114.42 287.92,115.13 290.00,115.81 292.08,116.47 294.17,117.11 296.25,117.73 298.33,118.33 300.42,118.91 302.50,119.47 304.58,120.01 306.67,120.54 308.75,121.04 310.83,121.53 312.92,122.01 315.00,122.47\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"3\"/><text x=\"190\" y=\"157\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"312\" y=\"157\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1 s</text><text x=\"212\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text>"
+    },
+    "syst-z-circle": {
+      "caption": "H(z)=z/(z−0.5) 极零图：空心零点位于原点，叉号在 0.5；圆周标记 z=−1 与 z=1，分别对应 π 与零频。",
+      "body": "<path d=\"M30 85L300 85\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M165 9L165 155\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"85\" r=\"60\" fill=\"none\" stroke=\"#527DA6\" stroke-dasharray=\"4 3\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"85\" r=\"5\" fill=\"#F9FBFE\" stroke=\"#087e76\" stroke-width=\"3\"/><path d=\"M190 80L200 90\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><path d=\"M190 90L200 80\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><text x=\"99\" y=\"110\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"165\" y=\"110\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"195\" y=\"68\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><text x=\"231\" y=\"110\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"285\" y=\"74\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Re</text><text x=\"185\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Im</text>"
+    },
+    "syst-roc": {
+      "caption": "示意两个不同模的极点：绿色环域 0.5<|z|<2 可作双边响应的 ROC；虚线单位圆完全在环域内。两个极点位于右方实轴上，仅示意径向关系。",
+      "body": "<circle cx=\"165\" cy=\"85\" r=\"68\" fill=\"#D2EDE3\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"85\" r=\"17\" fill=\"#F9FBFE\" stroke=\"#087e76\" stroke-width=\"2\"/><circle cx=\"165\" cy=\"85\" r=\"34\" fill=\"none\" stroke=\"#345973\" stroke-dasharray=\"4 3\" stroke-width=\"2\"/><path d=\"M55 85L304 85\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M165 7L165 163\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M177 80L187 90\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><path d=\"M177 90L187 80\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><path d=\"M228 80L238 90\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><path d=\"M228 90L238 80\" fill=\"none\" stroke=\"#943d2b\" stroke-width=\"3\"/><text x=\"187\" y=\"66\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><text x=\"250\" y=\"108\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"55\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ROC</text><path d=\"M80 115L106 108\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"2\"/><text x=\"273\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">单位圆</text><path d=\"M242 38L165 51\" fill=\"none\" stroke=\"#345973\" stroke-width=\"2\"/>"
+    },
+    "syst-initial": {
+      "caption": "离散递推例：蓝色零状态，橙色零输入，绿色总响应。每拍三色值之和关系为绿色=蓝色+橙色；纵轴每单位26像素。横轴 0 至4拍。",
+      "body": "<path d=\"M25 145L307 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M25 145L25 20\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"46.00,119.00 104.00,106.00 162.00,99.50 220.00,96.25 278.00,94.62\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"119.00\" r=\"3\" fill=\"#345973\"/><circle cx=\"104\" cy=\"106.00\" r=\"3\" fill=\"#345973\"/><circle cx=\"162\" cy=\"99.50\" r=\"3\" fill=\"#345973\"/><circle cx=\"220\" cy=\"96.25\" r=\"3\" fill=\"#345973\"/><circle cx=\"278\" cy=\"94.62\" r=\"3\" fill=\"#345973\"/><polyline points=\"46.00,93.00 104.00,119.00 162.00,132.00 220.00,138.50 278.00,141.75\" fill=\"none\" stroke=\"#A95824\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"93.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"104\" cy=\"119.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"162\" cy=\"132.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"220\" cy=\"138.50\" r=\"3\" fill=\"#A95824\"/><circle cx=\"278\" cy=\"141.75\" r=\"3\" fill=\"#A95824\"/><polyline points=\"46.00,67.00 104.00,80.00 162.00,86.50 220.00,89.75 278.00,91.38\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"67.00\" r=\"3\" fill=\"#087e76\"/><circle cx=\"104\" cy=\"80.00\" r=\"3\" fill=\"#087e76\"/><circle cx=\"162\" cy=\"86.50\" r=\"3\" fill=\"#087e76\"/><circle cx=\"220\" cy=\"89.75\" r=\"3\" fill=\"#087e76\"/><circle cx=\"278\" cy=\"91.38\" r=\"3\" fill=\"#087e76\"/><text x=\"46\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"104\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"162\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"220\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"278\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"14\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"14\" y=\"72\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text>"
     }
   }
 };
