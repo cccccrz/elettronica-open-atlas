@@ -918,6 +918,11 @@ window.ATLAS_FOCUS = {
               "number": "03.03.06",
               "title": "请求发完，为什么还能接收应答？",
               "body": "用 socketpair 建立本地连接，约定每个方向只传一帧。父进程发 5 字节的采样值，子进程回 2 字节的最小值和最大值。子进程收齐请求后还要确认该方向已经结束，才肯回信。如果父进程发完就等回信，写方向却仍开着，双方会互相等待。父进程应先用 shutdown(fd, SHUT_WR) 做**半关闭**（half-close）。这样子进程取完已发的数据后，再请求读取一个字节就能得到 EOF，父进程仍可接收应答。若协议允许连续发送多帧，收齐一帧就应按协议处理，逐帧等待 EOF 会妨碍后续通信。"
+            },
+            {
+              "number": "03.03.07",
+              "title": "同一块共享内存，下一次由谁写？",
+              "body": "父进程把采样值 \\(6\\) 写进共享槽，子进程要把累计和写回原处。如果父进程立刻用下一次采样值 \\(-2\\) 覆盖它，子进程还能保证读到 \\(6\\) 吗？MAP_SHARED 让双方访问同一存储，却没有安排读写次序。对普通整数的并发读写缺少同步，不能假定只会读到某个新值或旧值。章末实验用两个初值为 \\(0\\) 的进程共享信号量传递写入权。父进程先写，再发布 request。子进程成功等待 request 后才能读和改写，随后发布 reply。父进程成功等待 reply 后才能读取累计和、开始下一轮。这一顺序既保护输入，也保护尚未取走的结果。"
             }
           ],
           "examples": [
@@ -1033,6 +1038,19 @@ window.ATLAS_FOCUS = {
             "send、recv 和 waitpid 遇 EINTR 重试。MSG_NOSIGNAL 抑制本次发送可能引起的 SIGPIPE，仍须检查发送失败。父进程即使通信失败也会等待子进程。只有通信成功且子进程正常返回 0，才打印结果。"
           ],
           "output": "min=0 max=31"
+        },
+        {
+          "title": "编程示例：用共享槽交接采样值与累计和",
+          "language": "c",
+          "intro": "在支持 POSIX 共享内存、进程共享的未命名信号量及 sem_timedwait 的 Linux 环境中，将下面的单线程程序保存为 slot.c，用 cc -std=c11 -Wall -Wextra -pedantic slot.c -pthread -lrt -o slot 编译，再运行 ./slot。父进程依次提交 6、−2、9，子进程维护自己的累计和。每轮的输入和输出共用一个整数槽。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <fcntl.h>\n#include <semaphore.h>\n#include <signal.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <sys/wait.h>\n#include <time.h>\n#include <unistd.h>\n\ntypedef struct {\n    sem_t request, reply;\n    int value;\n} Slot;\nenum { ROUNDS = 3 };\n\n/* 每次等待给 3 秒。被信号打断时沿用同一截止时间。 */\nstatic int take(sem_t *s) {\n    struct timespec end;\n    if (clock_gettime(CLOCK_REALTIME, &end) == -1) return -1;\n    end.tv_sec += 3;\n    int r;\n    do {\n        r = sem_timedwait(s, &end);\n    } while (r == -1 && errno == EINTR);\n    return r;\n}\n\nstatic int accumulate(Slot *b) {\n    int sum = 0;\n    for (int i = 0; i < ROUNDS; ++i) {\n        if (take(&b->request) == -1) return 1;\n        sum += b->value;\n        b->value = sum;\n        if (sem_post(&b->reply) == -1) return 1;\n    }\n    return 0;\n}\n\nint main(void) {\n    char name[64];\n    snprintf(name, sizeof name, \"/atlas-slot-%ld\", (long)getpid());\n    if (signal(SIGCHLD, SIG_DFL) == SIG_ERR) {\n        perror(\"signal\"); return 1;\n    }\n    int fd = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);\n    if (fd == -1) { perror(\"shm_open\"); return 1; }\n    /* 只删除自己创建的名字。fd 仍引用该对象。 */\n    if (shm_unlink(name) == -1) { perror(name); close(fd); return 1; }\n\n    int r, ok = 0, result[ROUNDS];\n    Slot *a = MAP_FAILED, *b = MAP_FAILED;\n    do {\n        r = ftruncate(fd, sizeof(Slot));\n    } while (r == -1 && errno == EINTR);\n    if (r == -1) { perror(\"ftruncate\"); goto out; }\n    int rw = PROT_READ | PROT_WRITE;\n    a = mmap(NULL, sizeof *a, rw, MAP_SHARED, fd, 0);\n    if (a == MAP_FAILED) { perror(\"mmap a\"); goto out; }\n    b = mmap(NULL, sizeof *b, rw, MAP_SHARED, fd, 0);\n    if (b == MAP_FAILED) { perror(\"mmap b\"); goto out; }\n    r = close(fd);\n    fd = -1;\n    if (r == -1) { perror(\"close\"); goto out; }\n\n    /* 同一对象，只通过 a 初始化一次。 */\n    if (sem_init(&a->request, 1, 0) == -1) {\n        perror(\"request\"); goto out;\n    }\n    if (sem_init(&a->reply, 1, 0) == -1) {\n        perror(\"reply\"); goto drop_request;\n    }\n    pid_t child = fork();\n    if (child < 0) { perror(\"fork\"); goto drop_reply; }\n    if (child == 0) _exit(accumulate(b));\n\n    const int data[ROUNDS] = {6, -2, 9};\n    int status, i;\n    for (i = 0; i < ROUNDS; ++i) {\n        a->value = data[i];  /* 父进程先持有槽，再交给子进程 */\n        if (sem_post(&a->request) == -1 || take(&a->reply) == -1) {\n            perror(\"exchange\"); break;\n        }\n        result[i] = a->value;\n    }\n    pid_t p;\n    do {\n        p = waitpid(child, &status, 0);\n    } while (p == -1 && errno == EINTR);\n    if (p == -1) { perror(\"waitpid\"); goto out; }\n    ok = i == ROUNDS && WIFEXITED(status) && WEXITSTATUS(status) == 0;\n    if (!ok) fputs(\"incomplete exchange\\n\", stderr);\n\ndrop_reply:\n    if (sem_destroy(&a->reply) == -1) { perror(\"reply\"); ok = 0; }\ndrop_request:\n    if (sem_destroy(&a->request) == -1) { perror(\"request\"); ok = 0; }\nout:\n    if (fd >= 0) close(fd);\n    if (b != MAP_FAILED && munmap(b, sizeof *b) == -1) {\n        perror(\"munmap b\"); ok = 0;\n    }\n    if (a != MAP_FAILED && munmap(a, sizeof *a) == -1) {\n        perror(\"munmap a\"); ok = 0;\n    }\n    if (!ok) return 1;\n    printf(\"sums: %d %d %d\\n\", result[0], result[1], result[2]);\n    return 0;\n}",
+          "explanation": [
+            "父进程用 O_CREAT 和 O_EXCL 独占创建对象。同名对象已存在时只报错，不打开或删除它。创建成功就用 shm_unlink 去掉名字，因为本例通过 fork 继承映射，无须再按名打开。新对象长度为零，父进程先用 ftruncate 设置长度。",
+            "两次 mmap 把同一对象的同一段同时映射到不同虚拟地址。父子都继承这两处映射，父进程只用 a，子进程只用 b。双方访问相同偏移的字段，槽里没有需要对方解引用的私有指针。关闭 fd 后映射仍有效。",
+            "两个 sem_init 的第二个参数都是 1，允许进程间共享，第三个参数 0 是初始许可数。每个信号量只初始化一次。父进程每轮先交出槽，子进程在本地累加再交还。第一轮子进程写回 6，第二轮加上 −2 得到 4，第三轮再加 9 得到 13。即使子进程尚未开始等待，已发布的许可也会保留。",
+            "等待被 EINTR 打断时继续使用原截止时间。超时表示本次未及时取得许可，不能据此认定对方已退出。这里用 CLOCK_REALTIME，系统校时会影响实际等待时长。子进程退出会释放它的映射。父进程确认子进程退出后才销毁信号量，最后解除两处映射。名字已移除，对象在最后的引用释放后才能销毁。"
+          ],
+          "output": "sums: 6 4 13"
         }
       ]
     },
