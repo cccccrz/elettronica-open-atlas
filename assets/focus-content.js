@@ -1922,6 +1922,11 @@ window.ATLAS_FOCUS = {
               "number": "01.03.04",
               "title": "Python 的基本内置类型与名称绑定",
               "body": "Python 的值都是对象，对象有类型、值及身份。入门时常把 int（整数）、float（浮点数）、complex（复数）、bool（布尔值）和 str（字符串）称为基本或 primitive types；这不是语言中独立于对象的正式分类。None 是表示缺失值的唯一 NoneType 实例。Python 没有内置 char 类型，单个字符也是长度为 1 的 str；内置 int 不是固定 int8、int32 或 int64，而是支持任意精度、受可用内存限制。列表、元组、字典和集合也是内置对象类型。赋值执行时，名称绑定（name binding）到求得的对象。再次赋值可让同一名称指向另一类型的对象，不是把原对象的类型改变，也不是自动把一个值转换成另一类型。例如 sample = 12、saved = sample、sample = \"12\"，sample 现在绑定字符串，saved 仍绑定整数。type(sample) 和 type(saved) 可观察当前类型。这里的动态绑定是运行时名称重新绑定，不等同于面向对象的方法动态派发。"
+            },
+            {
+              "number": "01.03.05",
+              "title": "Python 名称作用域、global 与 nonlocal",
+              "body": "Python 在普通函数内读取名称时，通常按 Local（局部）、Enclosing（外层函数）、Global（当前模块）和 Builtins（内置）的顺序查找。在函数体内对某个名称赋值时，如果没有 global 或 nonlocal 声明，该名称通常在整个函数作用域中被视为局部；因此先读取它再赋值可能触发 UnboundLocalError，而不是自动使用同名全局变量。global 声明把该函数中的名称绑定指向当前模块；nonlocal 声明指定已有的外层函数绑定（找不到这样的绑定时是语法错误）。两者都是名称绑定规则，不是复制或共享对象的命令。读取外层或模块名称无需声明；通过名称调用列表 append 等方法修改已有可变对象也不重新绑定名称。函数可以优先通过参数和返回值传递状态；在并发程序中，即使名称指向共享对象，这些声明也不提供互斥或原子性。"
             }
           ],
           "example": "不用执行程序，判断 2 + 0.5、\"2\" + \"3\"、int(\"2\") + 3、2 + \"3\"、bool(\"0\") 的行为。",
@@ -1937,6 +1942,10 @@ window.ATLAS_FOCUS = {
             {
               "prompt": "依次执行 sample = 12、saved = sample、sample = \"12\"。type(sample).__name__、type(saved).__name__ 分别是什么？saved 的值变了吗？若执行 saved + sample 又怎样？",
               "solution": "分别是 'str'、'int'。saved 仍等于整数 12；重新绑定 sample 并未改变原整数对象。saved + sample 引发 TypeError；如果确实要做数值加法，先显式执行 saved + int(sample)，结果为 24。"
+            },
+            {
+              "prompt": "模块定义 limit = 5。函数 f 内执行 limit = 8 后返回 limit，但没有 global 声明。调用 f()、随后在模块层读取 limit，分别得到多少？若 f 改为先执行 limit = limit + 1，又会怎样？",
+              "solution": "8 和 5。f 中赋值引入局部绑定，未改变模块绑定。若用 limit = limit + 1，Python 将该名称判定为局部，但右侧读取发生于局部赋值之前，因此触发 UnboundLocalError；若确实要重绑模块 limit，需要在函数内先声明 global limit，或更清晰地接收参数并返回新值。"
             }
           ],
           "mistake": "动态类型不等于任意类型可以混合运算；注解也不自动执行输入校验。"
@@ -1992,6 +2001,19 @@ window.ATLAS_FOCUS = {
             "三条有效值为 0、127、255，平均值约为 127.33；f 字符串中的 .2f 只改变显示精度，不改变函数返回的数值。"
           ],
           "output": "Accepted: [0, 127, 255]\nRejected: [('bad', 'syntax'), ('256', 'range'), ('-1', 'range')]\nMean: 127.33"
+        },
+        {
+          "title": "编程示例：函数的局部绑定、模块绑定和闭包",
+          "language": "python",
+          "intro": "在同一 Python 模块中比较普通局部赋值、global 与 nonlocal，以及修改已有可变对象。这里仅演示名称绑定，不涉及线程同步。",
+          "code": "# 模块级名称\nlimit = 5\nsamples = []\n\ndef local_limit():\n    limit = 8               # 只改变局部名称\n    return limit\n\ndef bump_limit():\n    global limit            # 重新绑定当前模块名称\n    limit += 1\n    return limit\n\ndef make_counter():\n    count = 0\n    def step():\n        nonlocal count      # 重绑已有的外层函数名称\n        count += 1\n        return count\n    return step\n\ndef record(x):\n    samples.append(x)       # 改变列表内容，不重绑 samples\n\nprint(local_limit(), limit)\nprint(bump_limit(), limit)\ncounter = make_counter()\nprint(counter(), counter())\nrecord(7)\nprint(samples)",
+          "explanation": [
+            "local_limit 重新绑定自己的局部名称；模块 limit 仍为 5。",
+            "bump_limit 的 global 声明使 limit += 1 写回当前模块的绑定。",
+            "make_counter 返回闭包；每次执行 step，nonlocal count 都修改同一个外层函数的 count 绑定。",
+            "record 修改模块 samples 所引用的列表对象，但没有重新赋值 samples，所以无需 global。此类共享状态在并发场景仍要按需要同步。"
+          ],
+          "output": "8 5\n6 6\n1 2\n[7]"
         }
       ]
     },
