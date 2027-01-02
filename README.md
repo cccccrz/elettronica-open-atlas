@@ -29,7 +29,7 @@
 
 ## 本地阅读
 
-权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站使用固定发布源 [`publish`](https://github.com/cccccrz/elettronica-open-atlas/tree/publish)，已验证 R39 发布提交 [`581868e2e6dc3b3f6863976357ed57b2c1de7838`](https://github.com/cccccrz/elettronica-open-atlas/commit/581868e2e6dc3b3f6863976357ed57b2c1de7838)，包含 381 个可读知识点、86 个完整章节、701 个待建知识点。离线阅读请优先下载[该精确提交的 ZIP](https://github.com/cccccrz/elettronica-open-atlas/archive/581868e2e6dc3b3f6863976357ed57b2c1de7838.zip)，解压后直接在浏览器打开 `index.html`；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。`main` 的 ZIP 可能比正式站更新；历史 [R33](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33) 和 [R32](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32) 快照保留。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站使用固定发布源 [`publish`](https://github.com/cccccrz/elettronica-open-atlas/tree/publish)，已验证 R40 发布提交 [`7a96526d38b78522f2f0bb15bb2d2829481aeefe`](https://github.com/cccccrz/elettronica-open-atlas/commit/7a96526d38b78522f2f0bb15bb2d2829481aeefe)，包含 391 个可读知识点、88 个完整章节、691 个待建知识点。离线阅读请优先下载[该精确提交的 ZIP](https://github.com/cccccrz/elettronica-open-atlas/archive/7a96526d38b78522f2f0bb15bb2d2829481aeefe.zip)，解压后直接在浏览器打开 `index.html`；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。`main` 的 ZIP 可能比正式站更新；历史 [R33](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33) 和 [R32](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32) 快照保留。
 
 ## 参与贡献
 
