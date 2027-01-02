@@ -31,7 +31,7 @@ The project is under active development. The subject map is a roadmap, not a cla
 
 ## Read offline
 
-The authoritative collaboration baseline is `main`, containing reviewed content and project documentation. For the current verified publication branch and exact release commit, see the [Chinese README](README.md#本地阅读), which is kept up to date at each release. Download the verified release branch or the `main` ZIP snapshot, extract it, and open `index.html` in a browser. Math rendering, diagrams and interactive assets are bundled; no CDN, account, or online service is needed.
+The authoritative collaboration baseline is `main`, containing reviewed content and project documentation. The fixed publication source is `publish`. For the currently verified release commit and its immutable ZIP download, see the [Chinese README](README.md#本地阅读), which is kept up to date at each release. Extract the exact commit archive and open `index.html` in a browser. The `main` snapshot may be newer than the live site; historical release refs are retained. Math rendering, diagrams and interactive assets are bundled; no CDN, account, or online service is needed.
 
 ## Contribute
 

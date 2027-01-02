@@ -29,7 +29,7 @@
 
 ## 本地阅读
 
-权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站发布源为 [`release-focus-r33`](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33)，已验证发布提交 [`b2246d8dddd696cd2581ab2ff396aa4194356811`](https://github.com/cccccrz/elettronica-open-atlas/commit/b2246d8dddd696cd2581ab2ff396aa4194356811)。R33 已验证包含 335 个可读知识点、74 个完整章节、747 个待建知识点。下载该已验证发布分支或 `main` 快照的 ZIP 并解压，直接在浏览器打开 `index.html` 即可离线阅读；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站使用固定发布源 [`publish`](https://github.com/cccccrz/elettronica-open-atlas/tree/publish)，已验证 R34 发布提交 [`ea4a05cfad07c746c9160209a867795a0242b2e4`](https://github.com/cccccrz/elettronica-open-atlas/commit/ea4a05cfad07c746c9160209a867795a0242b2e4)，包含 343 个可读知识点、76 个完整章节、739 个待建知识点。离线阅读请优先下载[该精确提交的 ZIP](https://github.com/cccccrz/elettronica-open-atlas/archive/ea4a05cfad07c746c9160209a867795a0242b2e4.zip)，解压后直接在浏览器打开 `index.html`；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。`main` 的 ZIP 可能比正式站更新；历史 [R33](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33) 和 [R32](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32) 快照保留。
 
 ## 参与贡献
 
