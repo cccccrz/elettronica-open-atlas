@@ -665,6 +665,21 @@ window.ATLAS_FOCUS = {
             "sem_trywait 不阻塞。初始零个许可，子进程增加一个，父进程取走一个后又回到零。若在成功分支立刻再取一次，无其他投放时会失败并设置 errno 为 EAGAIN。这里用退出状态确认投放成功，许可本身不携带变量值。"
           ],
           "output": "local=0, permit taken"
+        },
+        {
+          "title": "编程示例：有空位，为什么还需要锁？",
+          "language": "c",
+          "intro": "把五条消息依次放进两个槽，消费者能按原顺序取完吗？主线程生产，另一个线程消费，共用一个有界缓冲区（bounded buffer）。在支持 POSIX 线程和匿名信号量的 Linux 上，将代码保存为 buffer.c，用 gcc -std=c11 -Wall -Wextra -pthread buffer.c -o buffer 编译，运行 ./buffer A B C D E。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <assert.h>\n#include <errno.h>\n#include <limits.h>\n#include <pthread.h>\n#include <semaphore.h>\n#include <stdio.h>\n#include <stdlib.h>\n\n#ifndef CAP\n#define CAP 2\n#endif\n_Static_assert(CAP > 0 && CAP <= SEM_VALUE_MAX, \"bad capacity\");\n\nstatic const char *slot[CAP];\nstatic size_t head, used, taken;\nstatic sem_t empty, full;\nstatic pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;\n\nstatic void check(int rc, const char *name) {\n    if (rc == 0) return;\n    if (rc != -1) errno = rc;  // pthread 直接返回错误号\n    perror(name);\n    _Exit(EXIT_FAILURE);\n}\n#define CHECK(call) check((call), #call)\n\nstatic void reserve(sem_t *s) {\n    int rc;\n    do {\n        rc = sem_wait(s);\n    } while (rc == -1 && errno == EINTR);\n    check(rc, \"sem_wait\");\n}\n\nstatic void put(const char *item) {\n    reserve(&empty);  // 等空位时不持锁\n    CHECK(pthread_mutex_lock(&lock));\n    assert(used < CAP);\n    slot[(head + used) % CAP] = item;\n    ++used;\n    CHECK(pthread_mutex_unlock(&lock));\n    CHECK(sem_post(&full));\n}\n\nstatic void *consume(void *unused) {\n    (void)unused;\n    for (;;) {\n        reserve(&full);\n        CHECK(pthread_mutex_lock(&lock));\n        assert(used > 0);\n        const char *item = slot[head];\n        head = (head + 1) % CAP;\n        --used;\n        CHECK(pthread_mutex_unlock(&lock));\n        CHECK(sem_post(&empty));  // 结束标记也归还空位\n        if (item == NULL) return NULL;\n        printf(\"take [%s]\\n\", item);\n        ++taken;\n    }\n}\n\nint main(int argc, char **argv) {\n    pthread_t worker;\n    CHECK(sem_init(&empty, 0, CAP));\n    CHECK(sem_init(&full, 0, 0));\n    CHECK(pthread_create(&worker, NULL, consume, NULL));\n    for (int i = 1; i < argc; ++i) put(argv[i]);\n    put(NULL);\n    CHECK(pthread_join(worker, NULL));\n    CHECK(sem_destroy(&empty));\n    CHECK(sem_destroy(&full));\n    CHECK(pthread_mutex_destroy(&lock));\n    printf(\"taken=%zu left=%zu\\n\", taken, used);\n    if (fflush(stdout) == EOF || ferror(stdout)) return EXIT_FAILURE;\n    return taken == (size_t)(argc - 1) && used == 0 ? 0 : 1;\n}\n",
+          "explanation": [
+            "empty 初始有 CAP 个空位许可，full 初始没有可读许可。sem_init 的第二个参数为 0，表示同一进程内的线程共享。生产者用 sem_wait 取得空位，写完才用 sem_post 发出可读许可。消费者取走可读许可，读完才归还空位。许可在转交途中，两个可用计数之和可以小于容量。",
+            "许可只管能否操作。生产者用队首 head 和占用数 used 推算队尾，消费者出队时也要更新这两个量。互斥锁让一次读写和位置更新完整进行。默认容量为 2，若 A、B 已经填满，取出 A 后，C 就写回原来放 A 的槽。",
+            "若消费者先拿锁再等 full，队列为空时，生产者就无法拿锁放入第一项。sem_wait 不会替线程释放互斥锁。队列满时，生产者持锁等 empty 也会造成同类死锁。",
+            "队列存放指向命令行参数的指针，字符串在程序运行期间保持有效且不改写，所以归还槽后仍可打印。最后一个空指针也排队，唯一的消费者取到它就退出。运行 ./buffer 时只传结束标记，运行 ./buffer \"\" 时还要取出一条空字符串。",
+            "默认容量下，生产者可能连放两项，也可能刚放一项就轮到消费者。在编译命令中加 -DCAP=1 后，每放一项都要等它被取走，才能再放。检查每条消息恰好取出一次、次序不变、taken 等于输入条数、left 为零。只有消费者逐项打印，输出不能还原线程调度顺序。",
+            "sem_wait 遇到 EINTR 才重试。信号量函数失败时返回 -1 并设置 errno，所用 pthread 函数直接返回错误号。同步失败时示例报告错误并结束整个进程，不尝试恢复。主线程在 pthread_join 成功后才销毁同步对象并读取消费者独写的 taken。"
+          ],
+          "output": "take [A]\ntake [B]\ntake [C]\ntake [D]\ntake [E]\ntaken=5 left=0\n"
         }
       ]
     },
