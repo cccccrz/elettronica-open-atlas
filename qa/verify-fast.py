@@ -46,6 +46,39 @@ def unique(items, name):
     return set(items)
 
 
+def validate_code_titles(pilot, focus, legacy):
+    """Match the reader's chapter-content precedence; route keys use exact titles."""
+    effective = {c['chapterId']: c for c in [pilot, *focus['chapters']]}
+    for c in legacy['chapters']:
+        # Existing chapters retain their original code list when legacy lessons merge in.
+        effective.setdefault(c['chapterId'], c)
+    groups = count = 0
+    for chapter_id, c in effective.items():
+        if 'codingExamples' not in c:
+            continue
+        examples = c['codingExamples']
+        require(isinstance(examples, list), f'codingExamples must be a list: {chapter_id}')
+        titles = []
+        for example in examples:
+            title = example.get('title') if isinstance(example, dict) else None
+            require(isinstance(title, str) and bool(title.strip()),
+                    f'coding example title must be a nonempty string: {chapter_id}')
+            # encodeURIComponent cannot route unpaired UTF-16 surrogates.
+            title.encode('utf-8')
+            titles.append(title)
+        unique(titles, f'coding example title in chapter {chapter_id}')
+        groups += bool(titles)
+        count += len(titles)
+    return {'code_groups': groups, 'coding_examples': count}
+
+
+def code_title_preflight(root):
+    focus = read_assignment(root, 'focus-content.js', 'ATLAS_FOCUS')
+    legacy = read_assignment(root, 'legacy-content.js', 'ATLAS_LEGACY_CONTENT')
+    pilot = read_assignment(root, 'pilot-content.js', 'ATLAS_PILOT')
+    return validate_code_titles(pilot, focus, legacy)
+
+
 def inventory(root):
     sources = [('focus-content.js', 'ATLAS_FOCUS'), ('legacy-content.js', 'ATLAS_LEGACY_CONTENT'),
                ('pilot-content.js', 'ATLAS_PILOT'), ('catalog.js', 'PUBLIC_LESSONS'), ('taxonomy.js', 'ATLAS_FULL')]
@@ -57,6 +90,7 @@ def inventory(root):
     numbering={t.get('existingId',t['id']):f'{ci:02}.{ti:02}' for d in taxonomy['domains'] for sub in d['subjects'] for ci,c in enumerate(sub['chapters'],1) for ti,t in enumerate(c['topics'],1)}
     require(len(locations) == len(canonical), 'canonical/existingId collision')
     catalog_ids = unique([x['id'] for x in catalog], 'catalog ID')
+    validate_code_titles(pilot, focus, legacy)
     author_chapters = [pilot, *focus['chapters'], *legacy['chapters']]
     unique([c['chapterId'] for c in focus['chapters']], 'focus chapter ID')
     unique([c['chapterId'] for c in legacy['chapters']], 'legacy chapter ID')
@@ -144,11 +178,14 @@ def validate(base, candidate, scope, expected_ids):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--base',type=Path,required=True);p.add_argument('--candidate',type=Path,required=True)
-    p.add_argument('--chapter',action='append',required=True);p.add_argument('--new-id',action='append',default=[])
+    p.add_argument('--base',type=Path);p.add_argument('--candidate',type=Path,required=True)
+    p.add_argument('--chapter',action='append');p.add_argument('--new-id',action='append',default=[])
+    p.add_argument('--code-titles-only',action='store_true',help='validate runnable-example route titles across the candidate, including mixed UI releases')
     a=p.parse_args();started=time.perf_counter()
+    if not a.code_titles_only and (a.base is None or not a.chapter):
+        p.error('--base and --chapter are required unless --code-titles-only is used')
     try:
-        result=validate(a.base,a.candidate,set(a.chapter),set(a.new_id))
+        result=code_title_preflight(a.candidate) if a.code_titles_only else validate(a.base,a.candidate,set(a.chapter),set(a.new_id))
     except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as e:
         print(json.dumps({'status':'FAIL','detail':str(e)},ensure_ascii=False));return 1
     print(json.dumps({'status':'PASS','seconds':round(time.perf_counter()-started,4),**result},ensure_ascii=False));return 0

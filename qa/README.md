@@ -17,6 +17,17 @@ python qa/verify-fast.py --base /path/to/verified-base --candidate /path/to/cand
 
 The guard compares the entire extracted tree, excluding only `.git`, and accepts changes only to the two content-only paths named above. It is not a general-purpose validator, and does not check mathematical correctness, licensing/privacy, rendering, browser interactions, code execution, or deployment. Review the **entire Git diff** separately, including non-runtime files. Never disable a required assertion merely to obtain a green result. Individual content reviewers must still independently recalculate affected examples, check sources, and exercise the actual reader. Desktop-first visual checks at affected desktop widths, a representative mobile smoke test (readability, essential controls and no horizontal page overflow), integration regressions, and live exact-SHA manifest verification remain mandatory at their existing gates. Expand mobile testing for mobile-specific changes or detected regressions; do not lower mathematical, correctness, privacy or accessibility requirements. Use full QA if scope is ambiguous, shared code changes, data model changes, an old check fails, or a guard cannot run.
 
+## 编程示例导航预检 / Code-example navigation preflight
+
+现有编程示例以章节 ID 和原始标题生成独立链接。同章标题必须为非空字符串且精确唯一；不同章允许同名。没有示例的章节仍不显示空组。已有标题尽量稳定，长期分享使用章节 /code 链接，而不是依赖题名。This guard also runs in the content-only inventory. For mixed UI/content candidates and every changed example list, run the standalone preflight on the exact candidate (it does not replace full browser QA):
+
+```sh
+python qa/verify-fast.py --candidate /path/to/candidate --code-titles-only
+python qa/test_code_titles.py
+```
+
+Title-only validation does not require adding programming examples. Ordinary worked examples and QA-only scripts are not included. Do not change published content or routes merely to satisfy tests; synthetic cases remain in this test file.
+
 ## Reproducible pilot / 可复现实测
 
 Use R32’s exact post-release integration baseline `fe4f3bf75e5ae9c38338b818c50843a8f0b2020b` (runtime same as verified R32 release `85127ab7a6c27550e536b26052831a47cb95558a`) and reviewed R33 integration `b2246d8dddd696cd2581ab2ff396aa4194356811` (this is a candidate commit; publication is a separate fact). Download each exact public snapshot independently and verify hashes; do not rely on moving branch names. Run `python qa/test_verify_fast.py --base /path/to/R32 --candidate /path/to/R33` for a known passing transition plus deliberately invalid variants (temporary copies only). The script is specifically tied to this historical pilot, not a way to set arbitrary future expected counts. It does not publish or edit inputs.
