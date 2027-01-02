@@ -16366,6 +16366,226 @@ window.ATLAS_FOCUS = {
           "diagram": "fe-manifold"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "data-processing-batch",
+      "chapterTitle": "批处理与大规模计算",
+      "intro": "沿分区任务、按键聚合、网络交换三步理解大规模批计算。原创业务示例以多分区传感器数据为线索，使用明确的计算与传输简化模型。",
+      "lessons": [
+        {
+          "id": "data-processing-batch-batch",
+          "title": "批处理、分区与数据并行",
+          "english": "Batch processing, partitioning and data parallelism",
+          "number": "03.01",
+          "definition": "**批处理**（Batch processing）在确定的输入范围内执行一组数据转换，通常在完成整个批次或其中某一阶段时产出结果。它常用于有限文件、日志快照或定期统计；输入是否有界与是否一次全部载入内存是不同问题。",
+          "formula": "\\[D=\\bigcup_{i=1}^{P}D_i\\]\\[D_i\\cap D_j=\\varnothing\\quad(i\\ne j)\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "分区将一个数据集拆成任务",
+              "body": "**分区**（Partition）是按约定分配的数据子集。假设输入记录的身份可区分，每条记录恰属于一个分区，则上面的不相交并集描述同一批数据。值相同的两条不同记录仍是两条，不意味着去重。文件切块、范围划分、散列键分区等可用于分配；切分必须保留可解析的记录边界和必要的元数据。**数据并行**（Data parallelism）在不同数据分区执行相同的运算，多个任务的局部结果可按后续规则合并。分区数不必等于工作节点数；一个节点可先后或并行执行多个任务。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "从局部聚合到阶段同步",
+              "body": "以统计各区域的传感器读数为例，先读取分区并验证记录，再对每个分区汇总和与计数，之后合并同一业务键的中间结果。计算总和时每个局部和可直接相加；计算总均值要合并和及计数，不能把各分区均值不加权平均，除非各分区计数相等。阶段之间有数据依赖；下游任务是否必须等待所有上游任务结束，取决于框架执行模式及依赖关系，不能由“批处理”三个字推断。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "失败重试与副作用的边界",
+              "body": "**重试**（Retry）让失败任务在满足输入与执行约束时再次执行。若任务是确定性纯计算，以同一输入重算能够得到相同结果；系统仍需要避免把旧尝试与新尝试重复计入聚合。**幂等性**（Idempotency）是重复同一操作与执行一次产生相同规定的可观察效果。例如按批次ID原子地替换同一结果，而不是每次追加一条报告。向外部服务发送通知等副作用不因任务可重算就自动幂等；要通过提交协议、事务、去重键或其他正确设计处理重复与部分写入。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "分区 A 有3个读数2、4、6，分区 B 有1个读数10。求完整批次平均值；若 A 任务结果因重试被错误地重复计入一次，会得到什么错误结果？",
+              "solution": "A 和12计数3，B 和10计数1；正确均值\\((12+10)/(3+1)=5.5\\)。不加权平均两个局部均值会得到\\((4+10)/2=7\\)，错误。若把A重复计入，则和34计数7，均值\\(34/7\\approx4.857\\)，同样错误。任务重试应确保同一分区的逻辑结果只计一次，外部输出另需提交约定。"
+            }
+          ],
+          "example": "分区 A 有3个读数2、4、6，分区 B 有1个读数10。求完整批次平均值；若 A 任务结果因重试被错误地重复计入一次，会得到什么错误结果？",
+          "mistake": "分区不是复制；复制用于冗余不应被当作额外输入。局部计算正确也不一定保证最终合并结果正确。",
+          "diagram": "batch-partition"
+        },
+        {
+          "id": "data-processing-batch-mapreduce",
+          "title": "MapReduce、Shuffle 与聚合",
+          "english": "MapReduce, shuffle and aggregation",
+          "number": "03.02",
+          "definition": "**MapReduce** 是一种将分区上的映射（Map）、按键重新组织中间数据（Shuffle）与归约（Reduce）组合的大规模计算模式。中间键用于决定数据如何汇合，不必等同于原始存储分区或记录的主键。",
+          "formula": "\\[\\operatorname{map}(r)\\to(k,v)\\]\\[\\operatorname{reduce}(k,V_k)\\to o_k\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "Map 将记录转成可按键组合的中间结果",
+              "body": "一条原始记录可以生成零个、一个或多个中间键值对，取决于业务规则。例如把一条包含传感器区域和温度的有效记录映射为(区域, 温度)；非法记录可按声明策略拒绝或记录，而不是默默改变样本。映射在各输入分区执行，输出可能尚未按最终业务键全局组织。\\(V_k\\)表示所有分区产生的同一个键的值集合（保留记录的重复性，即多重集合）；\\(o_k\\)为此键的输出示意。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "Shuffle 将相同键送到同一逻辑归约任务",
+              "body": "**Shuffle** 根据分区规则重新组织中间记录，使每个键的全部相关值分配给同一逻辑归约任务。实现往往涉及序列化、排序或分组、网络传输及本地写读；不是简单地交换两个数组。散列分区可按键的哈希映射到归约分区，多个键可能落在同一分区。若某热门键占大量记录，单任务负载可能远超其他任务，产生**数据倾斜**（Data skew）。单纯增加分区数通常不能自动拆分同一热门键。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "局部预聚合要满足代数条件",
+              "body": "**Combiner**（局部合并器）可先在映射端合并同键中间值，以减少传输。但具体框架可跳过、重复调用或按不同分组调用；合并表示必须闭合，最终含义不能依赖是否预合并或分组/顺序。加法、计数等常用合并满足所需结合性和交换性（数学精确算术下；浮点加法顺序会影响舍入）。均值本身不能直接合并，应使用(和,计数)，逐分量加，再计算整体均值。若业务依赖值的精确顺序或归约不是可安全分解的运算，不应直接把最终归约函数拿来作 combiner。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "分区1包含(A,2)、(B,8)、(A,4)，分区2包含(B,6)、(A,9)。分别写出按键局部和、经过 Shuffle 后的分组及最终平均值。若使用安全的局部(和,计数)合并，传输的中间记录数如何变化？",
+              "solution": "局部1：A=(6,2)、B=(8,1)；局部2：A=(9,1)、B=(6,1)。不预聚合时 Shuffle 把A的2、4、9归为一组，把B的8、6归为另一组；平均值A为\\(15/3=5\\)、B为\\(14/2=7\\)。预聚合后传输4个中间(和,计数)记录而非5个原始键值记录，逻辑最终结果相同；记录数变少并不必然意味着字节数同样下降，因为记录表示变大。"
+            }
+          ],
+          "example": "分区1包含(A,2)、(B,8)、(A,4)，分区2包含(B,6)、(A,9)。分别写出按键局部和、经过 Shuffle 后的分组及最终平均值。若使用安全的局部(和,计数)合并，传输的中间记录数如何变化？",
+          "mistake": "Combiner 不是必选的业务步骤；不能依赖它执行恰好一次，也不能把任意总体聚合直接用作局部合并。",
+          "diagram": "batch-mapreduce"
+        },
+        {
+          "id": "data-processing-batch-data-locality",
+          "title": "数据局部性与分布式处理成本",
+          "english": "Data locality and distributed processing cost",
+          "number": "03.03",
+          "definition": "**数据局部性**（Data locality）指尽可能在靠近数据存储位置的工作节点执行任务，以减少远程读取和网络传输。分布式计算成本不仅是 CPU 运算，还包括存储 I/O、序列化、中间数据交换、任务调度、等待和数据倾斜。",
+          "formula": "\\[t_{net}\\ge\\frac{V_{net}}{B_{net}}\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "本地读取与跨节点传输区别",
+              "body": "在简化模型中，\\(V_{net}\\)为通过某已指定网络瓶颈的传输数据量，\\(B_{net}>0\\)为该瓶颈可达到的最大有效传输速率（单位应统一，例如 MB、MB/s）。忽略额外协议与等待，传输所需时间至少为上式；若存在多个并行链路，不可以用全部流量除以单条链路速率直接声称集群总时间。靠近存储调度可降低输入读取流量，但等待某个繁忙节点可能抵消收益；实际还受数据复制、缓存及资源可用性影响。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "重新分区可能引入新的数据移动",
+              "body": "即使所有 Map 都本地读取，Shuffle 仍可能把相同键的记录跨节点聚合。**重新分区**（Repartitioning）改变记录所属分区的规则；若现有分布与目标键布局不一致，可能需要大规模移动数据。图表示两节点本地输入处理之后，同一个业务键的部分结果要跨节点发送给指定归约任务。安全预聚合、避免无谓重分区、选择合适键分布是减少移动的方式；不能为了局部性破坏正确分组。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "倾斜和临界路径决定实际完成时间",
+              "body": "举例同一阶段两个任务分别耗时4秒和12秒，若从同一时刻开始能并行运行且下游必须等待二者，阶段完成时间由12秒任务决定，不是总工作时间16秒，也不是平均8秒。若输入/计算在多个阶段重叠，不能简单相加每项估算；有必要先画依赖路径并确认瓶颈。热门键可能需特别拆分成可局部合并的子键，再进行最终归约；此法要求聚合可安全组合，且不能忽略额外交换和负载拆分成本。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两种调度处理同样的输入：方案 A 远程读取60 MB，跨节点 Shuffle 需要40 MB；方案 B 实现本地读取，Shuffle 仍需40 MB。假设两阶段串行、通过同一有效速率20 MB/s的唯一网络瓶颈，除此无其他流量，忽略其他成本。求网络时间下界与差值。",
+              "solution": "A 的网络流量100 MB，下界5秒；B 流量40 MB，下界2秒，网络时间下界减少3秒。这里假设各阶段在同一网络瓶颈串行且速率可达；实际端到端耗时还受本地读取、CPU、任务等待、调度及可能重叠的影响，不能由这两个下界直接保证完整任务提速2.5倍。"
+            }
+          ],
+          "example": "两种调度处理同样的输入：方案 A 远程读取60 MB，跨节点 Shuffle 需要40 MB；方案 B 实现本地读取，Shuffle 仍需40 MB。假设两阶段串行、通过同一有效速率20 MB/s的唯一网络瓶颈，除此无其他流量，忽略其他成本。求网络时间下界与差值。",
+          "mistake": "数据靠近计算节点不意味着没有 Shuffle；不能把某条链路的带宽当成整个集群所有路径的统一独立带宽。",
+          "diagram": "batch-locality"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "parallel-accelerators",
+      "chapterTitle": "GPU 与异构计算",
+      "intro": "从线程执行模式到存储搬运，再到异构计算核与归约，通过明示参数的理论模型理解性能代价，不把示意计算误认为设备实测。",
+      "lessons": [
+        {
+          "id": "parallel-accelerators-simt",
+          "title": "SIMT、线程束与调度",
+          "english": "SIMT, execution groups and scheduling",
+          "number": "04.01",
+          "definition": "**单指令多线程**（Single instruction, multiple threads, SIMT）给程序员提供许多逻辑线程，每个线程可拥有自己的索引、寄存器状态和条件分支；硬件常把一组线程的当前指令成批发射给多个执行通道。组大小和具体控制、调度策略由硬件架构及编程模型确定。",
+          "formula": "\\[\\eta_{lane}=\\frac{\\text{有效通道指令数}}{\\text{发射通道槽数}}\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "SIMT 与 SIMD 的联系与区别",
+              "body": "SIMD 是一条向量指令处理多个数据元素，通常直接体现向量宽度和掩码。SIMT 在程序表示上将计算写成独立线程，硬件可将线程映射到 SIMD 式执行资源。多个线程执行相同控制路径且访问模式合适时，能够并行利用执行通道；不意味着每个逻辑线程都有永久独占的物理处理器。某些 GPU 将同组线程称 warp 或 wavefront，宽度并非所有设备统一。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "分支发散怎样浪费通道",
+              "body": "**分支发散**（Divergence）指同一执行组中的线程选择不同控制路径。简化的串行掩码执行模型中，硬件先发射一条路径的指令，只激活对应线程，然后执行另一条路径。对相同指令代价和固定组宽 W，沿各路径累加实际有效通道数，除以全部发射指令数乘 W，可得到通道槽利用率。实际硬件可能支持更灵活的线程调度、掩码、重汇合或编译变换；该比率不是直接测得的运行时间。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "调度、占用率与利用率",
+              "body": "硬件通常维持多个驻留线程组，在某组等待内存等事件时选择其他就绪组发射，以隐藏部分延迟。**占用率**（Occupancy）常定义为某执行单元上驻留线程组数相对硬件允许最大值的比例，实际限制可能来自寄存器、片上共享存储、线程组大小等。较高占用率不保证计算资源利用率或吞吐量高：分支发散、内存停顿、依赖和指令类型仍可能造成瓶颈。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "假设一个抽象8通道执行组中，3个线程走分支 A（每线程2条指令），5个线程走分支 B（每线程4条指令）。采用完全串行两路径掩码模型，求分支区间的有效通道指令数和通道槽利用率。",
+              "solution": "路径 A 有\\(3\\cdot2=6\\)个有效通道指令，B 有\\(5\\cdot4=20\\)个，共26。发射2+4=6条组指令，每条提供8个通道槽，合计48。故\\(\\eta_{lane}=26/48\\)，即\\(13/24\\approx54.17\\%\\)。这个比例仅针对示意分支区间且假定两条路径指令代价相同；不能据此推断某具体 GPU 的实际速度提升、占用率或总运行时间。"
+            }
+          ],
+          "example": "假设一个抽象8通道执行组中，3个线程走分支 A（每线程2条指令），5个线程走分支 B（每线程4条指令）。采用完全串行两路径掩码模型，求分支区间的有效通道指令数和通道槽利用率。",
+          "mistake": "不要把逻辑线程数量当作独立硬件核心数；通道槽利用率、驻留占用率和实际吞吐量是不同指标。",
+          "diagram": "gpu-simt"
+        },
+        {
+          "id": "parallel-accelerators-memory",
+          "title": "GPU 存储层次与数据搬运",
+          "english": "GPU memory hierarchy and data movement",
+          "number": "04.02",
+          "definition": "**存储访问合并**（Memory coalescing）是将同一执行组访问相近地址的内存操作合并为较少的物理事务。GPU 的寄存器、片上共享或缓存层、设备主存及主机内存之间，延迟、带宽、容量和访问范围不同，数据搬运可能成为主要瓶颈。",
+          "formula": "\\[\\eta_{mem}=\\frac{B_{useful}}{B_{traffic}}\\]\\[t\\ge\\frac{B_{traffic}}{R_{traffic}}\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "不同存储层的职责",
+              "body": "寄存器通常保存线程私有临时量；片上共享存储（不同平台命名不同）允许同一工作组协作复用数据，也需要适当同步避免数据竞争。缓存自动保留近期数据，设备主存容量较大但访问较远。主机与设备间传输还受互连链路、数据驻留和内存模型影响；统一地址空间并不保证所有数据传输都免费或瞬时完成。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "用地址模式估计访问事务",
+              "body": "采用一个明确的教学模型：8个线程同时读取各4字节，内存系统以对齐32字节段为单位传输，一条请求所涉及的每个段各搬运32字节；忽略缓存、重用、广播及其他请求。连续对齐地址0、4、…、28位于一个段，只需1个事务；步长32字节的地址0、32、…、224分布到8个段，需要8个事务。真实事务粒度和合并规则随设备、访问大小、对齐与缓存状态变化。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "有效数据带宽与实际流量",
+              "body": "令\\(B_{useful}\\)为应用真正需要的字节数，\\(B_{traffic}\\)为该层实际搬运字节数，\\(R_{traffic}\\)为可用物理传输速率，则在理想饱和且无其他开销时有效带宽上界为\\(\\eta_{mem}R_{traffic}\\)。这个估计必须选明存储层和流量定义；缓存命中或跨组数据复用会使主存实际流量不同，写事务及对齐也需要单独核算。可通过改变数据布局、连续访问、分块复用改善局部性，但需要验证同步和额外资源代价。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "上述8线程、每次4字节、32字节对齐段模型中，比较连续和步长32字节访问的流量、效率。若该层流量带宽上限为320 GB/s，求理想有效带宽上界。",
+              "solution": "两种模式都需32字节有效数据。连续模式只搬运32字节，效率100%，有效带宽上界320 GB/s。步长模式搬运\\(8\\cdot32=256\\)字节，效率\\(32/256=1/8=12.5\\%\\)，有效带宽上界40 GB/s（假定该访问模式仍能饱和相同流量带宽）。这里 GB=10⁹字节；硬件并非必然达到这个理论上限。"
+            }
+          ],
+          "example": "上述8线程、每次4字节、32字节对齐段模型中，比较连续和步长32字节访问的流量、效率。若该层流量带宽上限为320 GB/s，求理想有效带宽上界。",
+          "mistake": "不要将有效字节数直接当主存流量；合并模式有利也不能凭理论带宽替代真实性能测量。",
+          "diagram": "gpu-memory"
+        },
+        {
+          "id": "parallel-accelerators-kernel",
+          "title": "计算核、工作划分与归约",
+          "english": "Kernels, work partitioning and reduction",
+          "number": "04.03",
+          "definition": "**计算核**（Kernel）是由设备并行执行的功能单元，通常通过多个工作项/线程和工作组覆盖任务数据。**归约**（Reduction）使用可组合的运算将多个输入聚合成少量结果；并行设计不仅考虑计算，还要考虑数据移动、同步和启动成本。",
+          "formula": "\\[T_G=T_{launch}+T_{transfer}+T_{compute}\\]\\[S=T_C/T_G\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "任务划分与结果合并",
+              "body": "逐元素变换可让第 i 个逻辑线程处理第 i 个元素，并检查索引是否越界；多个线程写同一结果必须避免数据竞争。求和归约可采用二叉树：8项先合成4项，再合成2项，最后1项，共7次加法、理想依赖深度3；真实工作组内同步、跨组阶段和部分结果写回会增加成本。浮点加法不严格可结合，改变求和树可能改变舍入结果，不能默认与串行逐项求和逐位一致。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "异构端到端时间与盈亏平衡",
+              "body": "简化串行时间模型中，主机初始化设备任务有固定启动成本，主机/设备传输与计算都计入端到端时间；若有分块、异步流或复制与计算重叠，实际关键路径不再是简单相加。设备驻留数据或多次复用可摊薄搬运成本。对单个任务应先比较同一工作量、同样输出质量且同样边界定义的 CPU/GPU 时间，而非只比较设备核执行时长。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "理论时间与测量边界",
+              "body": "设每元素 CPU 时间 c、设备计算时间 g、每元素合计传输字节 b、有效传输速率 R，固定启动 L。在线性、无重叠假设下\\(T_C=Nc\\)，\\(T_G=L+N(g+b/R)\\)。若\\(c>g+b/R\\)，GPU 可能在\\(N>L/(c-g-b/R)\\)时更快；否则该模型中没有正盈亏平衡点。实际性能还涉及数据规模、并发度、缓存、功耗、调度与重复运行的测量波动；理论值只能作为决策初估。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "逐元素任务每项 CPU 需5 ns，设备计算0.5 ns；输入4字节、输出4字节，合计以16 GB/s串行传输，固定核启动20 μs；忽略其他开销。求盈亏平衡及 N=1000、100000 时的两类时间和后一种加速比。",
+              "solution": "传输每项\\(8/(16\\cdot10^9)=0.5\\) ns，总设备可变成本1 ns/项。\\(20000\\,\\mathrm{ns}/(5-1)\\,\\mathrm{ns}=5000\\)项，两类相等；超过5000项理论设备更快。N=1000：CPU 5 μs，设备20+1=21 μs；N=100000：CPU 500 μs，设备20+50+50=120 μs，理论加速\\(500/120=25/6\\approx4.17\\)。这里无传输与计算重叠，不是 GPU 实测。"
+            }
+          ],
+          "example": "逐元素任务每项 CPU 需5 ns，设备计算0.5 ns；输入4字节、输出4字节，合计以16 GB/s串行传输，固定核启动20 μs；忽略其他开销。求盈亏平衡及 N=1000、100000 时的两类时间和后一种加速比。",
+          "mistake": "加速比需明确是否包含主机传输、启动和同步；归约数学等价不意味着浮点结果必然逐位相同。",
+          "diagram": "gpu-kernel"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -17720,6 +17940,30 @@ window.ATLAS_FOCUS = {
     "fe-manifold": {
       "caption": "给定 U 形轨迹图，蓝实线每边1；两端之间红虚线代表可能误连的欧氏捷径，并非正确图中的边。下方一维中心化坐标完整保留蓝路径的图距离。",
       "body": "<line x1=\"49\" y1=\"92\" x2=\"49\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"49\" y1=\"38\" x2=\"103\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"103\" y1=\"38\" x2=\"103\" y2=\"92\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"49\" y1=\"92\" x2=\"103\" y2=\"92\" stroke=\"#a3312c\" stroke-width=\"1.8\" stroke-dasharray=\"5 4\"/><circle cx=\"49\" cy=\"92\" r=\"4\" fill=\"#075e92\"/><text x=\"49\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P0</text><circle cx=\"49\" cy=\"38\" r=\"4\" fill=\"#075e92\"/><text x=\"49\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P1</text><circle cx=\"103\" cy=\"38\" r=\"4\" fill=\"#075e92\"/><text x=\"103\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P2</text><circle cx=\"103\" cy=\"92\" r=\"4\" fill=\"#075e92\"/><text x=\"103\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P3</text><text x=\"171\" y=\"43\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">蓝：路径长 3</text><text x=\"171\" y=\"81\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">红：捷径 1</text><line x1=\"44\" y1=\"134\" x2=\"286\" y2=\"134\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"60\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"60\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1.5</text><circle cx=\"130\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"130\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−0.5</text><circle cx=\"200\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"200\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><circle cx=\"270\" cy=\"134\" r=\"4\" fill=\"#087065\"/><text x=\"270\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.5</text>"
+    },
+    "batch-partition": {
+      "caption": "分区局部聚合的完整 trace：每个分区先输出(和,计数)，再逐分量合并为(22,4)，最终均值5.5。不能直接把两分区的均值平均。",
+      "body": "<rect x=\"8\" y=\"9\" width=\"147\" height=\"41\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"9\" width=\"147\" height=\"41\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"81\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A: 2, 4, 6</text><text x=\"248\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B: 10</text><line x1=\"81\" y1=\"50\" x2=\"81\" y2=\"73\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"77.0,67.2 81,73 85.0,67.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><line x1=\"248\" y1=\"50\" x2=\"248\" y2=\"73\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"244.0,67.2 248,73 252.0,67.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><rect x=\"8\" y=\"73\" width=\"147\" height=\"39\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"73\" width=\"147\" height=\"39\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"81\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">(12, 3)</text><text x=\"248\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">(10, 1)</text><line x1=\"81\" y1=\"112\" x2=\"130\" y2=\"134\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"123.1,135.2 130,134 126.3,128.0\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><line x1=\"248\" y1=\"112\" x2=\"200\" y2=\"134\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"203.6,128.0 200,134 206.9,135.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><rect x=\"100\" y=\"134\" width=\"130\" height=\"37\" rx=\"3\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"165\" y=\"158\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">(22, 4)</text>"
+    },
+    "batch-mapreduce": {
+      "caption": "局部合并后四个中间记录按业务键汇合。蓝线为A、绿线为B；每个归约输出(和,计数)，A均值5、B均值7。每条线表示记录的逻辑归属，并非物理网络拓扑。",
+      "body": "<text x=\"81\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">分区1局部</text><text x=\"248\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">分区2局部</text><rect x=\"4\" y=\"36\" width=\"76\" height=\"36\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"42\" y=\"60\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A (6,2)</text><rect x=\"86\" y=\"36\" width=\"76\" height=\"36\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"124\" y=\"60\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B (8,1)</text><rect x=\"168\" y=\"36\" width=\"76\" height=\"36\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"206\" y=\"60\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A (9,1)</text><rect x=\"250\" y=\"36\" width=\"76\" height=\"36\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"288\" y=\"60\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B (6,1)</text><line x1=\"42\" y1=\"72\" x2=\"48\" y2=\"137\" stroke=\"#075e92\" stroke-width=\"1.8\"/><polyline points=\"43.5,131.6 48,137 51.4,130.9\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"1.8\"/><line x1=\"206\" y1=\"72\" x2=\"111\" y2=\"137\" stroke=\"#075e92\" stroke-width=\"1.8\"/><polyline points=\"113.5,130.5 111,137 118.0,137.0\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"1.8\"/><line x1=\"124\" y1=\"72\" x2=\"212\" y2=\"137\" stroke=\"#087065\" stroke-width=\"1.8\"/><polyline points=\"205.0,136.7 212,137 209.7,130.4\" fill=\"none\" stroke=\"#087065\" stroke-width=\"1.8\"/><line x1=\"288\" y1=\"72\" x2=\"279\" y2=\"137\" stroke=\"#087065\" stroke-width=\"1.8\"/><polyline points=\"275.9,130.7 279,137 283.7,131.8\" fill=\"none\" stroke=\"#087065\" stroke-width=\"1.8\"/><rect x=\"8\" y=\"137\" width=\"147\" height=\"34\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"137\" width=\"147\" height=\"34\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"81\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A (15,3)</text><text x=\"248\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B (14,2)</text>"
+    },
+    "batch-locality": {
+      "caption": "局部 Map 不必远程读取原始数据，但后续业务键的相关结果仍可能跨节点交换（橙色斜线）；灰线表示留在本地的中间结果。",
+      "body": "<rect x=\"8\" y=\"9\" width=\"147\" height=\"41\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"9\" width=\"147\" height=\"41\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"81\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">节点1数据</text><text x=\"248\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">节点2数据</text><line x1=\"81\" y1=\"50\" x2=\"81\" y2=\"74\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"77.0,68.2 81,74 85.0,68.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><line x1=\"248\" y1=\"50\" x2=\"248\" y2=\"74\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"244.0,68.2 248,74 252.0,68.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><rect x=\"8\" y=\"74\" width=\"147\" height=\"39\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"74\" width=\"147\" height=\"39\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"81\" y=\"99\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">本地 Map</text><text x=\"248\" y=\"99\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">本地 Map</text><line x1=\"52\" y1=\"113\" x2=\"52\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"48.0,131.2 52,137 56.0,131.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><line x1=\"278\" y1=\"113\" x2=\"278\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.8\"/><polyline points=\"274.0,131.2 278,137 282.0,131.2\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"1.8\"/><line x1=\"120\" y1=\"113\" x2=\"200\" y2=\"137\" stroke=\"#923b25\" stroke-width=\"1.8\"/><polyline points=\"193.3,139.1 200,137 195.6,131.6\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"1.8\"/><line x1=\"210\" y1=\"113\" x2=\"130\" y2=\"137\" stroke=\"#923b25\" stroke-width=\"1.8\"/><polyline points=\"134.4,131.6 130,137 136.7,139.1\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"1.8\"/><rect x=\"8\" y=\"137\" width=\"147\" height=\"34\" rx=\"3\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><rect x=\"175\" y=\"137\" width=\"147\" height=\"34\" rx=\"3\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"81\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">归约1</text><text x=\"248\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">归约2</text>"
+    },
+    "gpu-simt": {
+      "caption": "抽象8通道组的两条串行掩码路径。A激活前三个通道，每条组指令有3个有效槽；B激活后五个通道。灰格为未激活，✓ 代表有效槽。",
+      "body": "<text x=\"10\" y=\"26\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">通道</text><text x=\"10\" y=\"77\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">A</text><text x=\"10\" y=\"126\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">B</text><text x=\"65\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"51\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><rect x=\"51\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"65\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"65\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"98\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"84\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><rect x=\"84\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"98\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"98\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"131\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"117\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><rect x=\"117\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"131\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"131\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"164\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><rect x=\"150\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"150\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"164\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"164\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"197\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"183\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"183\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"197\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"197\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"230\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><rect x=\"216\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"216\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"230\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"230\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"263\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6</text><rect x=\"249\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"249\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"263\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"263\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"296\" y=\"26\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">7</text><rect x=\"282\" y=\"44\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"282\" y=\"94\" width=\"28\" height=\"44\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"296\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">—</text><text x=\"296\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">✓</text><text x=\"165\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A：2条；B：4条</text>"
+    },
+    "gpu-memory": {
+      "caption": "上方八个4字节读请求共享一个32字节段；下方分散在八个不同段，绿色为实际需要的4字节，其余灰色为此模型额外流量。两行各自横向示意，非同一物理地址比例。",
+      "body": "<text x=\"10\" y=\"23\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">连续：1 个段</text><rect x=\"35\" y=\"34\" width=\"256\" height=\"28\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"67\" y1=\"34\" x2=\"67\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"99\" y1=\"34\" x2=\"99\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"131\" y1=\"34\" x2=\"131\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"163\" y1=\"34\" x2=\"163\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"195\" y1=\"34\" x2=\"195\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"227\" y1=\"34\" x2=\"227\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"259\" y1=\"34\" x2=\"259\" y2=\"62\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"165\" y=\"84\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">有效 32 B / 搬运 32 B</text><text x=\"10\" y=\"107\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">步长：8 个段</text><rect x=\"35\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"35\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"67\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"67\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"99\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"99\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"131\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"131\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"163\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"163\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"195\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"195\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"227\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"227\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"259\" y=\"117\" width=\"28\" height=\"26\" rx=\"3\" fill=\"#edf1f5\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"259\" y=\"117\" width=\"3.5\" height=\"26\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"165\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">有效 32 B / 搬运 256 B</text>"
+    },
+    "gpu-kernel": {
+      "caption": "十万元素的端到端时间模型，共用横轴。CPU 500 μs；设备侧包含启动20 μs、串行传输50 μs、计算50 μs，总120 μs。不是实际设备测量。",
+      "body": "<text x=\"18\" y=\"39\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">CPU</text><rect x=\"74\" y=\"19\" width=\"240\" height=\"30\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"194\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">500 μs</text><text x=\"18\" y=\"85\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">GPU</text><rect x=\"74\" y=\"65\" width=\"9.6\" height=\"29\" rx=\"3\" fill=\"#f8dedb\" stroke=\"#a3312c\" stroke-width=\"1.5\"/><rect x=\"83.6\" y=\"65\" width=\"24\" height=\"29\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"107.6\" y=\"65\" width=\"24\" height=\"29\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"184\" y=\"87\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">120 μs</text><line x1=\"74\" y1=\"105\" x2=\"314\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"74\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"314\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">500</text><text x=\"10\" y=\"148\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">红：启动 20；灰：搬运 50</text><text x=\"10\" y=\"170\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">绿：计算 50（均为 μs）</text>"
     }
   }
 };
