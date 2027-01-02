@@ -63,7 +63,7 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
 if(canonical.size!==cards.length)throw Error("Canonical lesson coverage mismatch");
 const all=summarize({id:"all",title:"全部知识点",english:"All topics",kind:"all",children:roots});
 const topicNode=id=>canonical.get(id)||planned.get(id);
-let pendingTreeFocus=null,currentSubtopic=null;
+let pendingTreeFocus=null,currentSubtopic=null,pendingTreeReveal=null;
 const visible=n=>devMode||n.kind==="subtopic"||n.kind==="topic"||(n.kind!=="planned"&&n.ids?.size>0);
 const visibleChildren=n=>(n.subtopics||n.children||[]).filter(visible);
 const branchKeys=()=>[...nodes.keys(),...pilotById.keys()].filter(id=>nodes.has(id)?visible(nodes.get(id)):canonical.get(id)?.subtopics?.length);
@@ -86,13 +86,14 @@ const targetFor=(n,cls)=>n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==
 function navLink(n,cls=""){const a=el("a",cls,labelOf(n));a.href=targetFor(n,cls);a.dataset.nav=n.id;return a;}
 function setMobileOpen(open){
  $("sidebar").classList.toggle("mobile-open",open);$("nav-toggle").setAttribute("aria-expanded",String(open));$("nav-toggle").setAttribute("aria-label",open?"关闭目录":"打开目录");$("nav-toggle").title=open?"关闭目录":"打开目录";
+ if(open)revealSelectedTreeRow();
 }
 function setSidebarCollapsed(closed){
  sidebarCollapsed=closed;
  $("layout").classList.toggle("sidebar-collapsed",closed);
  $("show-sidebar").setAttribute("aria-expanded",String(!closed));
  $("hide-sidebar").setAttribute("aria-expanded",String(!closed));
- if(closed)$("show-sidebar").focus();else $("hide-sidebar").focus();
+ if(closed)$("show-sidebar").focus();else {$("hide-sidebar").focus();revealSelectedTreeRow();}
 }
 function updateTreeTools(){
  const keys=branchKeys(),allOpen=keys.length>0&&keys.every(id=>expanded.has(id));
@@ -157,11 +158,23 @@ function renderChildren(n,children,depth){
  }
  if(devMode&&!visibleChildren(n).length)children.append(el("div","tree-planned","知识点待建设"));
 }
+// Routes reveal their canonical selection after rebuilding the tree. Scroll
+// only the tree container; defer while a mobile drawer/desktop rail is hidden.
+function revealSelectedTreeRow(){
+ if(!pendingTreeReveal)return;
+ const scroller=$("tree-scroll");
+ if(!scroller.clientHeight||!scroller.getClientRects().length)return;
+ const row=[...$("categories").querySelectorAll('[aria-current="page"],[aria-current="location"]')].find(x=>x.dataset.nav===pendingTreeReveal);
+ if(!row){pendingTreeReveal=null;return;}
+ const view=scroller.getBoundingClientRect(),item=row.getBoundingClientRect();
+ if(item.top<view.top+4||item.bottom>view.bottom-4)scroller.scrollTop+=(item.top+item.height/2)-(view.top+scroller.clientHeight/2);
+ pendingTreeReveal=null;
+}
 function renderNav(){
  const nav=$("categories"),scroller=$("tree-scroll"),old=scroller.scrollTop;
  const a=wireLink(navLink(all,"all-link"),all);if(devMode)a.append(el("span","tree-count",cards.length+"/"+(cards.length+planned.size)));
  if(!currentTopic&&scope.id==="all")a.setAttribute("aria-current","page");
- nav.replaceChildren(a,...roots.filter(visible).map(x=>makeBranch(x)));scroller.scrollTop=old;updateTreeTools();
+ nav.replaceChildren(a,...roots.filter(visible).map(x=>makeBranch(x)));scroller.scrollTop=old;updateTreeTools();revealSelectedTreeRow();
  if(pendingTreeFocus){const button=nav.querySelector('[data-nav="'+pendingTreeFocus+'"]');pendingTreeFocus=null;if(button)button.focus({preventScroll:true});}
 }
 const diagrams = {
@@ -214,7 +227,7 @@ const portalDomainVisuals={
 const svgNS="http://www.w3.org/2000/svg";
 function portalSvg(tag,attrs={},label=""){const node=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(label)node.textContent=label;return node;}
 function showPortal(){
- scope=all;currentTopic=null;currentChapter=null;currentSubtopic=null;lastBrowseHash="#overview";
+ scope=all;currentTopic=null;currentChapter=null;currentSubtopic=null;pendingTreeReveal=null;lastBrowseHash="#overview";
  $("portal").hidden=false;$("layout").classList.add("portal-active");$("browse").hidden=true;$("reader").hidden=true;$("reader").replaceChildren();
  $("portal-query").value="";document.querySelector(".brand").setAttribute("aria-current","page");document.querySelector(".home-link").setAttribute("aria-current","false");
  document.title="电子工程知识图谱 · Elettronica";setMobileOpen(false);setHeroPlaying(false);window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
@@ -354,7 +367,7 @@ function appendLessonCore(body,c,inline=false){
 }
 function showLesson(id){
  currentChapter=null;currentSubtopic=null;const c=byId.get(id);if(!c){jump("#");return;}
- currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(canonical.get(id));renderNav();
+ currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(canonical.get(id));pendingTreeReveal=id;renderNav();
  $("browse").hidden=true;
  const reader=$("reader");reader.hidden=false;reader.replaceChildren();
  const path=topicPath(c),root=path[0],crumb=el("div","reader-crumb");
@@ -404,7 +417,7 @@ function showChapter(ch,section=null,part=null){
  const keepTreeFocus=!!pendingTreeFocus;
  currentChapter=ch.id;currentTopic=section?.id||null;currentSubtopic=part;
  document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");
- expandPath(section||ch);if(part)expanded.add(section.id);renderNav();$("browse").hidden=true;
+ expandPath(section||ch);if(part)expanded.add(section.id);pendingTreeReveal=(part||section||ch).id;renderNav();$("browse").hidden=true;
  const reader=$("reader");reader.hidden=false;reader.replaceChildren();
  const path=ancestors(ch),crumb=el("div","reader-crumb");
  const back=el("button","","← 返回二级方向");back.type="button";back.onclick=()=>jump(nodeHash(ch.parent));crumb.append(back);
@@ -440,7 +453,7 @@ function showChapter(ch,section=null,part=null){
 }
 function showPlanned(id){
  currentChapter=null;currentSubtopic=null;const t=planned.get(id);if(!t){jump("#");return;}
- currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(t);renderNav();
+ currentTopic=id;document.querySelector(".brand").setAttribute("aria-current","false");document.querySelector(".home-link").setAttribute("aria-current","page");expandPath(t);pendingTreeReveal=id;renderNav();
  $("browse").hidden=true;const reader=$("reader");reader.hidden=false;reader.replaceChildren();
  const path=ancestors(t),crumb=el("div","reader-crumb"),back=el("button","","← 返回章节");back.type="button";back.onclick=()=>jump(nodeHash(t.parent));crumb.append(back);
  for(const n of path.slice(0,-1)){crumb.append(wireLink(navLink(n,"crumb-link"),n),el("span","","/"));}crumb.append(el("span","",labelOf(t)));
@@ -459,13 +472,13 @@ function route(){
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id)){if(devMode)showPlanned(id);else jump("#overview");}else showLesson(id);return;}
  const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
  const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);if(n&&!visible(n)&&n.kind!=="domain"){jump("#overview");return;}scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
- expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
+ expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);pendingTreeReveal=(part||section||scope).id;renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}pendingTreeReveal=scope===all?null:scope.id;renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }
 $("nav-toggle").addEventListener("click",()=>{if(!$("portal").hidden){jump("#overview",{close:false,focus:false});setMobileOpen(true);return;}setMobileOpen($("nav-toggle").getAttribute("aria-expanded")!=="true");});
-$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;for(const id of branchKeys())expanded.add(id);renderNav();$("expand-tree").focus();});
-$("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;expanded.clear();renderNav();$("collapse-tree").focus();});
+$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;for(const id of branchKeys())expanded.add(id);renderNav();$("expand-tree").focus();});
+$("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;expanded.clear();renderNav();$("collapse-tree").focus();});
 $("hide-sidebar").addEventListener("click",()=>setSidebarCollapsed(true));
 $("show-sidebar").addEventListener("click",()=>setSidebarCollapsed(false));
 $("query").addEventListener("input",()=>{search=$("query").value;$("tree-query").value=search;renderBrowse();});
