@@ -15493,20 +15493,6 @@ window.ATLAS_FOCUS = {
           "mistake": "加法要先对齐二进制小数点，乘法小数位数相加；不能用只保留低位替代正确缩放或舍入。",
           "diagram": "representation-fixed-grid"
         }
-      ],
-      "codingExamples": [
-        {
-          "title": "编程示例：位宽标志与饱和定点编码",
-          "language": "python",
-          "intro": "完整代码保存为 representation_demo.py，使用 Python 3 运行 python representation_demo.py。例子采用4位补码、2位小数，使用标准库 Fraction 精确计算十进制字符串，避免二进制浮点刚好处在舍入边界的误差。",
-          "code": "from fractions import Fraction\n\n\ndef signed(bits, n):\n    # 将 n 位无符号位型解释为二进制补码。\n    if n < 1 or not 0 <= bits < 2**n:\n        raise ValueError('位宽或位型非法')\n    return bits - 2**n if bits >= 2**(n-1) else bits\n\n\ndef add_bits(a, b, n):\n    # a、b 已是 n 位无符号位型；完整和保留进位。\n    x, y = signed(a, n), signed(b, n)\n    full = a + b\n    result = full % 2**n\n    carry = full >= 2**n\n    # 两个同号操作数变成异号结果，发生有符号溢出。\n    z = signed(result, n)\n    overflow = (x >= 0) == (y >= 0) and (z >= 0) != (x >= 0)\n    return result, carry, overflow\n\n\ndef encode(x, n, f):\n    # n 位总字长、f 位小数，使用精确有理数。\n    if not 0 <= f < n:\n        raise ValueError('小数位数非法')\n    raw = round(Fraction(x) * 2**f)  # 最近偶数舍入\n    lo, hi = -2**(n-1), 2**(n-1)-1\n    clamped = min(hi, max(lo, raw))  # 饱和而非回绕\n    return clamped % 2**n\n\n\ndef decode(bits, n, f):\n    if not 0 <= f < n:\n        raise ValueError('小数位数非法')\n    return Fraction(signed(bits, n), 2**f)\n\n\nif __name__ == '__main__':\n    for a, b in [(7, 3), (15, 1)]:\n        r, c, v = add_bits(a, b, 4)\n        print(f'{a:04b} + {b:04b} = {r:04b}, C={int(c)}, V={int(v)}')\n    for x in ['1.125', '-1.375', '2.5', '-3']:\n        bits = encode(x, 4, 2)\n        print(f'{x} -> {bits:04b} -> {decode(bits, 4, 2)}')\n",
-          "explanation": [
-            "有符号解释函数只接受合法位型。add_bits 计算完整无符号和及进位，同时用同号输入异号输出独立判断补码溢出。Python 整数本身不限固定字长，因此显式模运算很重要。",
-            "encode 将输入放大到目标整数格点，round(Fraction(...)) 采用最近偶数规则，然后夹到4位补码范围；最后编码位型。decode 反向缩放得到精确分数。",
-            "该实现是教学软件模型，不是 HDL 或真实器件仿真；实际硬件需定义操作宽度、舍入、饱和与时序。实测覆盖全部256个4位加法组合、全部16个可表示数、6个舍入/饱和边界及3个非法位型。"
-          ],
-          "output": "0111 + 0011 = 1010, C=0, V=1\n1111 + 0001 = 0000, C=1, V=0\n1.125 -> 0100 -> 1\n-1.375 -> 1010 -> -3/2\n2.5 -> 0111 -> 7/4\n-3 -> 1000 -> -2\n"
-        }
       ]
     },
     {
@@ -15616,21 +15602,6 @@ window.ATLAS_FOCUS = {
           "example": "将完全指定函数\\(F=\\bar C+AB\\)分别实现为仅用 NAND 和仅用 NOR 的网络。",
           "mistake": "同一信号接到两个输入可以反相，但直接级联 NAND 或 NOR 并不等价于多输入 NAND 或 NOR。",
           "diagram": "be-gates"
-        }
-      ],
-      "codingExamples": [
-        {
-          "title": "编程示例：逐行验证卡诺图化简与 NAND/NOR 等价",
-          "language": "python",
-          "intro": "保存为 boolean_demo.py，运行 python3 boolean_demo.py。只使用 Python 标准库 itertools；将三变量全部八行列出，并区分完整规范和修改为无关项的七行规范。",
-          "code": "from itertools import product\n\nONES = {0, 2, 4, 6, 7}\nDONT_CARE = {5}\n\n\ndef nand(a, b):\n    return not (a and b)\n\n\ndef nor(a, b):\n    return not (a or b)\n\n\ndef simplified(a, b, c):\n    return (not c) or (a and b)\n\n\ndef nand_only(a, b, c):\n    # F = C' + AB = (C · (AB)')'\n    return nand(c, nand(a, b))\n\n\ndef nor_only(a, b, c):\n    # F = (C' + A)(C' + B)\n    nc = nor(c, c)\n    return nor(nor(nc, a), nor(nc, b))\n\n\nprint(\"ABC ref SOP NAND NOR DC\")\nfor a, b, c in product((False, True), repeat=3):\n    # A 为最高位，C 为最低位。\n    index = 4 * a + 2 * b + c\n    ref = index in ONES\n    s = simplified(a, b, c)\n    n1 = nand_only(a, b, c)\n    n2 = nor_only(a, b, c)\n    relaxed = (not c) or a\n    assert ref == s == n1 == n2\n    # 无关行允许选择 0 或 1；其余行不得改变。\n    if index not in DONT_CARE:\n        assert relaxed == ref\n    print(f\"{int(a)}{int(b)}{int(c)}  \"\n          f\"{int(ref)}   {int(s)}   {int(n1)}    \"\n          f\"{int(n2)}   {int(relaxed)}\")\n\nprint(\"PASS: all 8 rows; DC: 7 specified rows\")",
-          "explanation": [
-            "product 枚举所有布尔组合；按 A 高位、C 低位算整数下标，用 ONES 集合直接生成独立参考真值，而不是用简化式验证自身。",
-            "simplified、nand_only、nor_only 对每个输入都应与参考真值相等；assert 覆盖全部八行（请正常运行 Python，不使用禁用 assert 的 -O 参数）。",
-            "DC 列使用放宽后的 F_X。只有行101允许改变，其他七行必须与原参考一致。行101从0变成1不是新规范的错误。",
-            "本例实际执行并通过；只是理想布尔功能的穷举验证，不是 HDL 仿真或真实电路时序验证。"
-          ],
-          "output": "ABC ref SOP NAND NOR DC\n000  1   1   1    1   1\n001  0   0   0    0   0\n010  1   1   1    1   1\n011  0   0   0    0   0\n100  1   1   1    1   1\n101  0   0   0    0   1\n110  1   1   1    1   1\n111  1   1   1    1   1\nPASS: all 8 rows; DC: 7 specified rows"
         }
       ]
     }
