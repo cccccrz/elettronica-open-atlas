@@ -63,10 +63,31 @@ const roots=window.ATLAS_FULL.domains.map(raw=>{
 if(canonical.size!==cards.length)throw Error("Canonical lesson coverage mismatch");
 const all=summarize({id:"all",title:"全部知识点",english:"All topics",kind:"all",children:roots});
 const topicNode=id=>canonical.get(id)||planned.get(id);
+// Navigation only: keep programming examples outside the taxonomy and counts.
+// The source has no example IDs. A chapter + exact title survives reordering.
+const codeGroups=new Map();
+for(const [id,content] of chapterContentById){
+ const chapter=nodes.get(id),examples=content.codingExamples;
+ if(!chapter?.direct.size||!Array.isArray(examples)||!examples.length)continue;
+ const group={kind:"code-group",id:"code:"+id,title:"编程示例",parent:chapter};
+ group.children=examples.map(demo=>({
+  kind:"code",parent:group,id:group.id+":"+encodeURIComponent(demo.title),title:demo.title,demo
+ }));
+ if(new Set(group.children.map(x=>x.id)).size!==examples.length)throw Error("Duplicate code title in "+id);
+ codeGroups.set(group.id,group);
+}
+const treeTopic=id=>topicNode(id)||codeGroups.get(id);
+const codeHash=group=>"#chapter/"+group.parent.id+"/code";
 let pendingTreeFocus=null,currentSubtopic=null,pendingTreeReveal=null;
 const visible=n=>devMode||n.kind==="subtopic"||n.kind==="topic"||(n.kind!=="planned"&&n.ids?.size>0);
-const visibleChildren=n=>(n.subtopics||n.children||[]).filter(visible);
-const branchKeys=()=>[...nodes.keys(),...pilotById.keys()].filter(id=>nodes.has(id)?visible(nodes.get(id)):canonical.get(id)?.subtopics?.length);
+function visibleChildren(n){
+ if(n.kind==="code-group")return n.children;
+ const children=(n.subtopics||n.children||[]).filter(visible);
+ const group=n.kind==="chapter"&&codeGroups.get("code:"+n.id);
+ if(group)children.push(group);
+ return children;
+}
+const branchKeys=()=>[...nodes.keys(),...pilotById.keys()].filter(id=>nodes.has(id)?visible(nodes.get(id)):canonical.get(id)?.subtopics?.length).concat([...codeGroups.keys()]);
 let scope=all,lastBrowseHash="",lastCard=null,currentTopic=null,search="",focusMain=false,sidebarCollapsed=false,currentChapter=null;
 const ancestors = n=>{let a=[];while(n){a.unshift(n);n=n.parent;}return a};
 const topicPath = c=>ancestors(canonical.get(c.id));
@@ -82,7 +103,8 @@ const nodeMatches=(n,q)=>searchMatch(ancestors(n).map(x=>x.title),q);
 function expandPath(n){for(const x of ancestors(n)){if(x.kind!=="topic"&&x.kind!=="planned"&&x.kind!=="all")expanded.add(x.id);}}
 const sectionHash=n=>"#chapter/"+n.parent.id+"/section/"+n.id;
 const subtopicHash=n=>sectionHash(n.parent)+"/subtopic/"+n.number;
-const targetFor=(n,cls)=>n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==="topic"||n.kind==="planned")&&(cls.includes("tree-topic")||cls.includes("chapter-section"))?sectionHash(n):nodeHash(n);
+const targetFor=(n,cls)=>n.kind==="code"?codeHash(n.parent)+"/"+encodeURIComponent(n.title):
+ n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==="topic"||n.kind==="planned")&&(cls.includes("tree-topic")||cls.includes("chapter-section"))?sectionHash(n):nodeHash(n);
 function navLink(n,cls=""){const a=el("a",cls,labelOf(n));a.href=targetFor(n,cls);a.dataset.nav=n.id;return a;}
 function setMobileOpen(open){
  $("sidebar").classList.toggle("mobile-open",open);$("nav-toggle").setAttribute("aria-expanded",String(open));$("nav-toggle").setAttribute("aria-label",open?"关闭目录":"打开目录");$("nav-toggle").title=open?"关闭目录":"打开目录";
@@ -114,7 +136,7 @@ function jump(hash,opts={}){
  if(location.hash===hash || (!location.hash&&hash==="#"))route();
  else location.hash=hash==="#"?"":hash;
 }
-function wireLink(a,n){a.addEventListener("click",ev=>{if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||ev.button!==0)return;ev.preventDefault();jump(targetFor(n,a.className),{card:n.kind==="topic"?n.id:null,clear:n.kind!=="topic"&&n.kind!=="planned"&&n.kind!=="subtopic"});});return a;}
+function wireLink(a,n){a.addEventListener("click",ev=>{if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||ev.button!==0)return;ev.preventDefault();jump(targetFor(n,a.className),{card:n.kind==="topic"?n.id:null,clear:n.kind!=="topic"&&n.kind!=="planned"&&n.kind!=="subtopic"&&n.kind!=="code"});});return a;}
 function setBranchOpen(n,toggle,next){
  const children=$(toggle.getAttribute("aria-controls"));
  if(next)expanded.add(n.id);else expanded.delete(n.id);
@@ -132,10 +154,13 @@ function makeBranch(n,depth=0){
  const icon=el("span","tree-chevron");icon.innerHTML=treeChevron(open);
  const title=el("span","tree-branch-label",labelOf(n));
  toggle.append(icon,title);
- if(n.kind==="topic"){if(devMode){const count=el("span","tree-count subtopic-count",String(n.subtopics.length));count.title="本节子主题 "+n.subtopics.length;toggle.append(count);}}
+ if(n.kind==="code-group"){
+  const badge=el("span","tree-code-icon","</>");badge.setAttribute("aria-hidden","true");toggle.append(badge);
+ }
+ else if(n.kind==="topic"){if(devMode){const count=el("span","tree-count subtopic-count",String(n.subtopics.length));count.title="本节子主题 "+n.subtopics.length;toggle.append(count);}}
  else if(devMode){const count=el("span","tree-count"+(n.direct.size?"":" planned"),countText(n));count.title=countLong(n);toggle.append(count);if(n.kind==="chapter"&&n.direct.size>0&&!n.plans.size){toggle.append(el("small","tree-complete","已完成"));}}
  toggle.setAttribute("aria-label",(open?"收起":"展开")+labelOf(n));toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-controls",children.id);
- const activePath=ancestors(currentSubtopic|| (currentTopic?topicNode(currentTopic):scope));
+ const activePath=ancestors(currentSubtopic|| (currentTopic?treeTopic(currentTopic):scope));
  if((!currentTopic&&scope.id===n.id)||(currentTopic===n.id&&!currentSubtopic))toggle.setAttribute("aria-current","page");else if(activePath.includes(n))toggle.classList.toggle("active-ancestor",true);
  children.hidden=!open;
  toggle.addEventListener("click",()=>{
@@ -143,7 +168,7 @@ function makeBranch(n,depth=0){
   setBranchOpen(n,toggle,next);
   if(!next)reading?.fold(n.id);
   // Expanding opens the matching chapter/subject; closing only affects the tree.
-  if(next){pendingTreeFocus=n.id;jump(n.kind==="topic"?sectionHash(n):nodeHash(n),{close:false,focus:false});}
+  if(next){pendingTreeFocus=n.id;jump(n.kind==="code-group"?codeHash(n):n.kind==="topic"?sectionHash(n):nodeHash(n),{close:false,focus:false});}
  });
  row.append(toggle);box.append(row,children);
  if(open)renderChildren(n,children,depth);
@@ -152,7 +177,12 @@ function makeBranch(n,depth=0){
 function renderChildren(n,children,depth){
  children.replaceChildren();
  for(const child of visibleChildren(n)){
-  if(child.kind==="subtopic"){const a=wireLink(navLink(child,"tree-subtopic"),child);a.style.setProperty("--depth",String(depth+1));if(currentSubtopic===child)a.setAttribute("aria-current","location");children.append(a);continue;}
+  if(child.kind==="subtopic"||child.kind==="code"){
+   const cls=child.kind==="code"?"tree-subtopic tree-code-example":"tree-subtopic";
+   const a=wireLink(navLink(child,cls),child);a.style.setProperty("--depth",String(depth+1));
+   if(currentSubtopic===child)a.setAttribute("aria-current","location");
+   children.append(a);continue;
+  }
   if(child.subtopics?.length){children.append(makeBranch(child,depth+1));continue;}
   if(child.kind!=="topic"&&child.kind!=="planned"){children.append(makeBranch(child,depth+1));continue;}
   const leaf=wireLink(navLink(child,child.kind==="planned"?"tree-topic tree-planned-topic":"tree-topic"),child);
@@ -401,15 +431,27 @@ function showLesson(id){
 }
 function focusChapterSection(section,keepTreeFocus=false,part=null){
  const reader=$("reader"),old=reader.querySelector(".subsection-current"),oldPart=reader.querySelector(".subtopic-current");if(old)old.classList.toggle("subsection-current",false);if(oldPart)oldPart.classList.toggle("subtopic-current",false);
- if(section){const selected=reader.querySelector('[data-topic="'+section.id+'"]');if(selected){selected.classList.toggle("subsection-current",true);const target=part?reader.querySelector('[data-subtopic="'+part.id+'"]')||selected:selected;if(part)target.classList.toggle("subtopic-current",true);if(!keepTreeFocus)target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}
+ reader.querySelector(".code-current")?.classList.remove("code-current");
+ if(section?.kind==="code-group"){
+  const target=$((part||section).id);
+  target.classList.add("code-current");
+  if(!keepTreeFocus)target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start"});
+ }
+ else if(section){const selected=reader.querySelector('[data-topic="'+section.id+'"]');if(selected){selected.classList.toggle("subsection-current",true);const target=part?reader.querySelector('[data-subtopic="'+part.id+'"]')||selected:selected;if(part)target.classList.toggle("subtopic-current",true);if(!keepTreeFocus)target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}
  else{window.scrollTo(0,0);if(!keepTreeFocus)reader.focus({preventScroll:true});}
  focusMain=false;
 }
-function appendChapterCodeExamples(body,examples){
- if(!Array.isArray(examples)||!examples.length)return;
- const section=el("section","chapter-code-examples");section.append(el("h2","","章末编程示例"));
- for(const demo of examples){
-  const article=el("article","chapter-code-example");article.append(el("h3","",demo.title));
+function appendChapterCodeExamples(body,group){
+ if(!group)return;
+ function anchor(element,node){
+  element.id=node.id;element.tabIndex=-1;element.style.scrollMarginTop="88px";element.style.outlineOffset="4px";
+  return element;
+ }
+ const section=anchor(el("section","chapter-code-examples"),group);section.append(el("h2","","章末编程示例"));
+ for(const item of group.children){
+  const demo=item.demo;
+  const article=anchor(el("article","chapter-code-example"),item);article.append(el("h3","",demo.title));
   if(demo.intro)article.append(el("p","",demo.intro));
   const pre=el("pre","chapter-code-source"),code=el("code","",demo.code);pre.tabIndex=0;pre.setAttribute("aria-label",demo.title+" · "+demo.language);pre.append(code);article.append(pre);
   if(Array.isArray(demo.explanation)){const list=el("ol","chapter-code-explanation");for(const item of demo.explanation)list.append(el("li","",item));article.append(list);}
@@ -443,7 +485,7 @@ function showChapter(ch,section=null,part=null){
   else{ if(!pilotById.has(t.id))sub.append(el("p","en",t.c.english));appendLessonCore(sub,t.c,true);if(ch.id===pilotContent.chapterId&&!labMounted&&window.ATLAS_PILOT_DEMOS?.["probability-distribution-lab"]){sub.append(window.ATLAS_PILOT_DEMOS["probability-distribution-lab"]());labMounted=true;} }
   body.append(sub);
  }
- appendChapterCodeExamples(body,authoredChapter?.codingExamples);
+ appendChapterCodeExamples(body,codeGroups.get("code:"+ch.id));
  if(ch.children.some(n=>n.alias)){
   const links=el("section","related");links.append(el("h2","","跨学科关联入口"),el("p","relation-note","以下已有基础讲义从其他学科引用，不计作本章新正文。"));
   for(const t of ch.children.filter(n=>n.alias)){const a=wireLink(navLink(t),t);a.append(el("small","","↗ 基础正文"));links.append(a);}body.append(links);
@@ -488,8 +530,10 @@ function followReader(){
   element,topic:chapter?topicNode(element.dataset.topic):single,
   parts:[...element.querySelectorAll(":scope > .pilot-explanation[data-subtopic]")].reverse()
  }));
+ const group=chapter&&codeGroups.get("code:"+chapter.id);
+ const articles=group&&group.children.map(item=>({item,element:$(item.id)})).reverse();
  const closed=new Set();
- let active=currentSubtopic||topicNode(currentTopic)||root;
+ let active=currentSubtopic||treeTopic(currentTopic)||root;
  function mark(reveal){
   const nav=$("categories"),old=nav.querySelector("[aria-current]")?.dataset.nav;
   for(const item of nav.querySelectorAll("[aria-current],.active-ancestor,.related-current")){
@@ -502,7 +546,7 @@ function followReader(){
    if(!next)break;
    if(row)row.classList.add("active-ancestor");
    row=next;
-   if(node.kind==="topic"&&active.kind==="subtopic"&&!expanded.has(node.id)&&!closed.has(node.id)){
+   if(node===active.parent&&(active.kind==="subtopic"||active.kind==="code")&&!expanded.has(node.id)&&!closed.has(node.id)){
     setBranchOpen(node,row,true);
    }
   }
@@ -517,10 +561,16 @@ function followReader(){
   // The mobile drawer temporarily covers the text, not the reading line.
   const line=bar.getBoundingClientRect().bottom+Math.min(56,innerHeight*.08);
   const end=scrollY+innerHeight>=document.documentElement.scrollHeight-1;
+  if(group){
+   const rect=$(group.id).getBoundingClientRect();
+   if(rect.bottom<=line)return chapter;
+   if(end)return articles[0].item;
+   if(rect.top<=line)return articles.find(a=>a.element.getBoundingClientRect().top<=line)?.item||group;
+  }
   const block=end?blocks[0]:blocks.find(b=>b.element.getBoundingClientRect().top<=line);
   if(!block)return root;
-  // A part ends at its own boundary. Examples, demos and chapter code
-  // must not inherit the last subheading or become navigation targets.
+  // Ordinary worked examples and demos stay with the enclosing topic.
+  // They must not inherit the last subheading or become navigation targets.
   const part=block.parts[0]?.getBoundingClientRect().bottom>line
    ?block.parts.find(el=>el.getBoundingClientRect().top<=line):null;
   return subtopicByKey.get(part?.dataset.subtopic)||block.topic;
@@ -558,9 +608,27 @@ function renderRoute(){
  if(!hash||hash==="#"){showPortal();return;}
  $("portal").hidden=true;$("layout").classList.remove("portal-active");
  if(hash.startsWith("#topic/")){const id=hash.slice(7);if(planned.has(id)){if(devMode)showPlanned(id);else jump("#overview");}else showLesson(id);return;}
- const m=hash.match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
+ const codePath=hash.match(/^(#chapter\/[a-z0-9-]+)\/code(?:\/(.*))?$/);
+ const m=(codePath?codePath[1]:hash).match(/^#(domain|field|chapter)\/([a-z0-9-]+)(?:\/section\/([a-z0-9-]+)(?:\/subtopic\/([0-9.]+))?)?$/);
  const legacy=m&&m[1]==="chapter"&&(window.ATLAS_LEGACY_ROUTES||{})[m[2]];const n=m&&nodes.get(legacy?legacy[1]:m[2]);if(n&&!visible(n)&&n.kind!=="domain"){jump("#overview");return;}scope=n&&n.kind===(legacy?legacy[0]:m[1])?n:all;
- expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){let section=m&&m[3]?topicNode(m[3]):null;if(section&&!visible(section)){jump("#overview");return;}if(section&&section.parent!==scope)section=null;const part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);pendingTreeReveal=(part||section||scope).id;renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;}pendingTreeReveal=scope===all?null:scope.id;renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
+ expandPath(scope);lastBrowseHash=scope===all?(hash==="#learning-start"?"#learning-start":"#overview"):nodeHash(scope);if(scope.kind==="chapter"){
+  let section=m[3]?topicNode(m[3]):null;
+  if(section&&!visible(section)){jump("#overview");return;}
+  if(section&&section.parent!==scope)section=null;
+  let part=section&&m[4]?subtopicByKey.get(section.id+":"+m[4])||null:null;
+  if(codePath){
+   section=codeGroups.get("code:"+scope.id)||null;
+   if(section&&codePath[2]){
+    // Unknown or malformed titles fall back to the group, never another article.
+    try{
+     const title=decodeURIComponent(codePath[2]);
+     part=section.children.find(item=>item.title===title)||null;
+    }catch{part=null;}
+   }
+  }
+  if(currentChapter===scope.id&&!$("reader").hidden){const keepTreeFocus=!!pendingTreeFocus;currentTopic=section?.id||null;currentSubtopic=part;expandPath(section||scope);if(part)expanded.add(section.id);pendingTreeReveal=(part||section||scope).id;renderNav();focusChapterSection(section,keepTreeFocus,part);}else showChapter(scope,section,part);return;
+ }
+ pendingTreeReveal=scope===all?null:scope.id;renderBrowse();if(hash==="#learning-start"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&window.matchMedia("(min-width:731px)").matches)setHeroPlaying(true);
  if(lastCard){const a=$("results").querySelector('[data-topic="'+lastCard+'"]');if(a){a.focus({preventScroll:true});a.scrollIntoView({block:"center"});focusMain=false;return;}}
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }
