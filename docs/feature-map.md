@@ -14,6 +14,7 @@
 | 实验 ATL-05 | `#learning-start` 相位示例，`#chapter/probability-families` 分布例 | `#hero-phase`、`#hero-phase-value` 实际参数与数值/图变化、边界及复位；分布参数、函数及结果独立复算，故障需明确异常处理 |
 | 连续卷积重叠实验 ATL-05 | `#chapter/signal-systems-time-convolution/section/signal-systems-time-convolution-continuous-convolution` | `[data-demo="continuous-convolution"]` 唯一实例；时间滑块 −1…3 s、默认和复位0.5 s；边界0/2输出0、峰值1输出1；阴影、交点、三角形输出及数值同步，键盘/触摸、固定布局、章内深链接和已有实验回归。实际物理手机及屏幕阅读器仍待测试。 |
 | 采样混叠实验 ATL-05 | `#chapter/mixed-signal-sampling-quantization/section/mixed-signal-sampling-quantization-anti-alias-front-end` | `[data-demo="aliasing"]` 唯一实例；采样率1 kHz，零初相100/900/1100 Hz预设产生相同11个样点；默认/复位900 Hz、滑块0…1500 Hz及Nyquist边界；独立原波形/基带曲线、数据和折叠频率同步，区分混叠和量化；键盘/触摸、固定布局、其他实验回归。实际物理手机及屏幕阅读器仍待测试。 |
+| 卡诺图分组实验 ATL-05 | `#chapter/digital-electronics-boolean/section/digital-electronics-boolean-karnaugh` | `[data-demo="kmap-group"]` 唯一实例；固定三变量真值表、格雷列序00/01/11/10，m5可选无关项；选择单组检查首尾环绕、2的幂矩形、不能选必需0且至少含一必需1，实时显示保留文字；默认/复位环绕四格对应C反，开启X后底行四格对应A；键盘/触摸、固定布局、其他实验回归。只判断单组，不自动生成最简覆盖；实际物理手机及屏幕阅读器仍待测试。 |
 | 离线/开放 ATL-06 | 解压确切提交→本地打开 `index.html`; 共建入口 | 离线真实浏览器不产生必要外部资源请求；只读文档/原始公开引用合法，读者无需账户，贡献链接存在 |
 | 发布 ATL-07/08 | Git `main`、`publish`、Actions及公开URL | 精确 approved SHA、普通FF、实际成功部署、匿名 index/运行资源哈希、主要新旧深链；历史引用保留。任务结束给出 owner、merge/release、保留或已验证清理理由 |
 
