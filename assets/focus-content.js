@@ -15824,6 +15824,294 @@ window.ATLAS_FOCUS = {
           "diagram": "seq-fsm"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "dsp-time-frequency",
+      "chapterTitle": "时频分析与拓展方法",
+      "intro": "在既有 DFT、数字滤波和多速率处理基础上，学习不同时间尺度上的频率信息、小波和倒谱，并用可核实指标评价实际处理效果。",
+      "lessons": [
+        {
+          "id": "dsp-time-frequency-stft",
+          "title": "STFT、谱图及时间频率分辨率",
+          "english": "STFT, spectrogram and time-frequency resolution",
+          "number": "07.01",
+          "definition": "**短时傅里叶变换**（Short-time Fourier transform, STFT）将信号分为局部加窗帧，分别测量它们的频率成分。**谱图**（Spectrogram）将时间帧及频率位置上的频谱强度用颜色或亮度表示，便于观察随时间改变的频率结构。",
+          "formula": "\\[x_m[n]=x[mH+n]w[n]\\]\\[X[m,k]=\\sum_{n=0}^{L-1}x_m[n]e^{-j2\\pi kn/N_{FFT}}\\]",
+          "sections": [
+            {
+              "number": "07.01.01",
+              "title": "帧、窗、帧移与频率坐标",
+              "body": "取采样率\\(f_s\\)，窗口长度 L，帧移 H（均以采样点计），FFT 长度\\(N_{FFT}\\ge L\\)，不足部分补零。本文用帧内局部索引 n，mH是起始样本，帧中心时间为\\((mH+(L-1)/2)/f_s\\)，频率格为\\(k f_s/N_{FFT}\\)，大于 Nyquist 的索引可按负频率解释。谱图常使用\\(|X[m,k]|^2\\)或其对数；若要估计物理功率谱密度，需额外考虑窗能量、采样率和单双边归一化。本文例为未归一化平方模。"
+            },
+            {
+              "number": "07.01.02",
+              "title": "观察时长与可分辨频率",
+              "body": "窗口越长，通常越容易区分接近的稳定频率（主瓣较窄），但短时变化被平均在较长帧中。窗口越短，时间定位较好，频率主瓣更宽。不同窗函数有主瓣/旁瓣取舍，详见 DFT 与频谱分析。FFT 补零会插值频谱采样格，不能代替更长观测改善实际频率分辨能力。帧移 H 决定时间采样间隔，不直接决定窗的时间扩展；增加重叠也不自动提高独立时间分辨率。"
+            },
+            {
+              "number": "07.01.03",
+              "title": "谱图解释与幅度缩放",
+              "body": "实信号的正负频率成对；常显示非负频率。时间轴要明确帧起点或中心，颜色轴要明确是幅度、功率还是 dB。功率相对 dB 使用\\(10\\log_{10}(P/P_0)\\)，幅度相对 dB 用\\(20\\log_{10}(A/A_0)\\)，并为零值设置显示下限。跨不同窗长或窗型比较，应统一幅度/能量归一化，否则颜色差可能来自窗而非输入。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "采样率8 kHz，连续两段各8点的实余弦，第一段频率1 kHz，第二段3 kHz，均相位从零起。用8点矩形窗、H=8、FFT长度8分析，求非负频率峰位置和平方模。",
+              "solution": "频率格间距\\(8000/8=1000\\,\\mathrm{Hz}\\)。第一帧恰好是频率格1的余弦，第二帧是格3。由 DFT 的复指数正交性，单位幅度实余弦在正负对应频点各有幅度\\(8/2=4\\)，平方模16。故非负谱图在帧1的1 kHz及帧2的3 kHz分别出现峰16；负频对应格7和5也有峰。窗口覆盖1 ms，帧移1 ms，不能判断帧内更细的变化时刻。"
+            }
+          ],
+          "example": "采样率8 kHz，连续两段各8点的实余弦，第一段频率1 kHz，第二段3 kHz，均相位从零起。用8点矩形窗、H=8、FFT长度8分析，求非负频率峰位置和平方模。",
+          "mistake": "FFT 频率格间距不是一般意义上的可分辨频率差；谱图也不是未加说明即可比较物理功率的坐标。",
+          "diagram": "dsp-tf-stft"
+        },
+        {
+          "id": "dsp-time-frequency-wavelet",
+          "title": "小波与多分辨率分析概念",
+          "english": "Wavelets and multiresolution analysis",
+          "number": "07.02",
+          "definition": "**小波变换**（Wavelet transform）用具有局部时间分布的分析函数在不同尺度和位置观察信号。相比固定窗口 STFT，小波尺度改变分析函数的时间宽度与频率选择范围，可用较短尺度描述快速变化、较长尺度描述缓慢结构。",
+          "formula": "\\[a_i=\\frac{x[2i]+x[2i+1]}{\\sqrt2}\\]\\[d_i=\\frac{x[2i]-x[2i+1]}{\\sqrt2}\\]",
+          "sections": [
+            {
+              "number": "07.02.01",
+              "title": "尺度、平移与频率解释",
+              "body": "连续小波变换（CWT）的一个常见能量归一化定义为\\(W(a,b)=\\int x(t)\\overline{\\psi_{a,b}(t)}dt\\)，其中\\(\\psi_{a,b}(t)=a^{-1/2}\\psi((t-b)/a)\\)，尺度\\(a>0\\)，位置 b。对常用具有中心频率的小波，小尺度对应较快变化和较高伪频率；尺度到实际频率的映射依母小波定义、采样率与归一化约定，并不等同 FFT 频率格。"
+            },
+            {
+              "number": "07.02.02",
+              "title": "离散 Haar 分解与重建",
+              "body": "离散小波变换（DWT）常以低通/高通分析滤波器及抽取实现多分辨率。Haar 两点正交变换的近似系数 a 与细节 d 如上；逆变换为\\[x[2i]=\\frac{a_i+d_i}{\\sqrt2}\\]\\[x[2i+1]=\\frac{a_i-d_i}{\\sqrt2}.\\]可继续分解近似系数，得到更粗尺度。这里是偶数长度、无额外边界扩展的成对 Haar 例；真实信号的边界策略与滤波器长度会影响结果。"
+            },
+            {
+              "number": "07.02.03",
+              "title": "多分辨率不是任意精度的免费午餐",
+              "body": "正交 Haar 变换在本例保留总平方能量；近似描述局部平均（带归一化），细节描述相邻差。细节系数较小可用于压缩或阈值去噪，但真正的短暂事件也可能出现在细节内。一般 CWT 系数不应套用正交 DWT 的简单能量求和，重建需要适合的变换和条件。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "对\\(x=[2,2,0,4]\\)做两层正交 Haar 分解，求各层系数、验证能量并重建最后一对样本。",
+              "solution": "第一层近似\\(a=[2\\sqrt2,2\\sqrt2]\\)，细节\\(d=[0,-2\\sqrt2]\\)。第二层近似为\\(a_2=4\\)，细节\\(d_2=0\\)。原能量\\(4+4+0+16=24\\)，最终系数能量\\(4^2+0^2+0^2+(-2\\sqrt2)^2=24\\)。由最后一对的\\(a_i=2\\sqrt2,d_i=-2\\sqrt2\\)，逆变换得\\(x[2]=0,x[3]=4\\)。"
+            }
+          ],
+          "example": "对\\(x=[2,2,0,4]\\)做两层正交 Haar 分解，求各层系数、验证能量并重建最后一对样本。",
+          "mistake": "尺度不是统一线性频率轴；细节不等于噪声，丢弃细节前要检查目标信号是否被破坏。",
+          "diagram": "dsp-tf-wavelet"
+        },
+        {
+          "id": "dsp-time-frequency-cepstrum",
+          "title": "倒谱及周期结构分析",
+          "english": "Cepstrum and periodic structure",
+          "number": "07.03",
+          "definition": "**实倒谱**（Real cepstrum）对频谱幅度取自然对数，再做逆傅里叶变换，将频域中的周期性起伏转换成类似时间延迟的坐标，称倒频率（Quefrency）。它有助于观察回声和谐波间距等结构，而非普通的时域波形恢复。",
+          "formula": "\\[c[n]=\\operatorname{IDFT}\\{\\ln|X[k]|\\}[n]\\]",
+          "sections": [
+            {
+              "number": "07.03.01",
+              "title": "从频谱乘积到对数加法",
+              "body": "对于卷积模型\\(x=s*h\\)，频域有\\(X=SH\\)。若各频点幅度非零，则\\(\\ln|X|=\\ln|S|+\\ln|H|\\)，故其实倒谱相加。频谱零点导致对数发散，工程实现常用正数下限后取对数；这会改变严格线性关系。这里仅用实倒谱（忽略相位），不混同需要相位展开的复倒谱。"
+            },
+            {
+              "number": "07.03.02",
+              "title": "回声延迟对应倒谱位置",
+              "body": "考察理想离散回波\\(h[n]=\\delta[n]+\\alpha\\delta[n-D]\\)，整数延迟\\(D>0\\)、实数\\(|\\alpha|<1\\)。\\(H(e^{j\\Omega})=1+\\alpha e^{-j\\Omega D}\\)。对\\(\\ln(1+z)\\)使用收敛幂级数并取实部，得到\\[A_r=\\frac{(-1)^{r+1}\\alpha^r}{r}\\]\\[\\ln|H|=\\sum_{r=1}^\\infty A_r\\cos(r\\Omega D).\\]连续 DTFT 的逆变换意义下，倒谱在\\(\\pm rD\\)处出现成对系数；第一对值为\\(\\alpha/2\\)。有限长度 DFT 倒谱有周期环绕及采样误差，应避免把理想无限傅里叶系数当成精确有限谱结果。"
+            },
+            {
+              "number": "07.03.03",
+              "title": "语音或设备周期的解释边界",
+              "body": "若谱峰具有近似恒定频率间隔，倒谱可能在相应周期处产生峰值。倒频率用样本数描述时，换算秒需除以采样率。源谱自身也可能存在周期结构，窗口、噪声、多个回声和谱零点会影响峰值；不能只凭某个峰就唯一确定物理回声，也不能由实倒谱重建丢失的任意相位。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "已知单位脉冲及其延迟8样本、幅度0.5的回声，采样率8 kHz。求理想实倒谱第一对峰的位置和系数，以及对应延迟。",
+              "solution": "\\(D=8,\\alpha=0.5\\)，故第一对倒谱系数在\\(n=\\pm8\\)，值\\(\\alpha/2=0.25\\)。第二对位于\\(\\pm16\\)，系数\\(-\\alpha^2/4=-0.0625\\)。正延迟对应\\(8/8000=0.001\\,\\mathrm s=1\\,\\mathrm{ms}\\)。其他高阶项随\\(|\\alpha|^r/r\\)衰减；有限 FFT 中仍需检查环绕及实际信号背景。"
+            }
+          ],
+          "example": "已知单位脉冲及其延迟8样本、幅度0.5的回声，采样率8 kHz。求理想实倒谱第一对峰的位置和系数，以及对应延迟。",
+          "mistake": "倒谱峰的横坐标不是频率 Hz；存在频谱周期不代表物理回声唯一，也不保证实倒谱可以恢复原相位。",
+          "diagram": "dsp-tf-cep"
+        },
+        {
+          "id": "dsp-time-frequency-applications",
+          "title": "音频、图像及传感信号的 DSP 处理与验证",
+          "english": "DSP processing and verification for audio, images and sensors",
+          "number": "07.04",
+          "definition": "**数字信号处理验证**（DSP verification）要求先定义信号来源、目标与质量指标，再选择变换域和处理策略，最后用独立参考检查有效信号是否被保留。仅观察滤波后信号更平滑不足以证明结果更准确。",
+          "formula": "\\[\\mathrm{RMSE}=\\sqrt{\\frac1N\\sum_{n=0}^{N-1}e[n]^2}\\]\\[e[n]=\\hat s[n]-s[n]\\]",
+          "sections": [
+            {
+              "number": "07.04.01",
+              "title": "处理域与目标匹配",
+              "body": "音频场景中，STFT 可定位局部频率干扰，但修改谱幅度后需考虑相位、逆 STFT 及窗口重叠合成条件（如有效重叠权重非零）。图像可用二维卷积或可分离小波观察边缘、纹理和低频结构；平滑能降噪，也可能模糊边缘。传感器数据常受采样、漂移、高频噪声和短时事件共同影响；去直流、滤波或重采样前应明确有效频带和抗混叠条件。"
+            },
+            {
+              "number": "07.04.02",
+              "title": "先规定指标和边界",
+              "body": "有已知真实参考时，可对齐时间并计算均方根误差 RMSE、峰值误差、信号频带保留等。没有真值时，可用校准信号、独立传感器或任务指标评估，不能把未知真值当作已知。实际音频的可辨识性、图像边缘、传感器峰值和延迟都可能重要。滤波前后比较需用同一评价区间与归一化，剔除启动阶段要明示。"
+            },
+            {
+              "number": "07.04.03",
+              "title": "检查噪声以外的代价",
+              "body": "两点移动平均\\(\\hat s[n]=(x[n]+x[n-1])/2\\)对交替高频分量抵消，但引入半样本的线性相位群延迟（通带非零响应内），并削弱快速变化。在阶跃从0升至1的首个样本，输出为0.5而非1。对于控制或检测信号，应评估允许延迟及阈值检测影响，不能在参考对齐时故意隐藏真实系统延迟。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某恒定传感器真值为1 V，记录六个样本1.2、0.8、1.2、0.8、1.2、0.8 V。只对 n=1…5 的共同区间比较原始值与两点移动平均，计算 RMSE；再考虑真实阶跃的首样本。",
+              "solution": "原始误差为\\(+0.2\\)或\\(-0.2\\) V，在共同五点的平方均为0.04，因此 RMSE=0.2 V。相邻两点平均均为1 V，RMSE=0。第0个样本不参加，因没有前一样本。若真实输入从0突然跳到1，且上一个样本为0，则滤波首样本为\\((1+0)/2=0.5\\)，误差−0.5 V。降噪改善是针对这个已知恒定输入和确定性交替噪声的结果，不可普遍推广。"
+            }
+          ],
+          "example": "某恒定传感器真值为1 V，记录六个样本1.2、0.8、1.2、0.8、1.2、0.8 V。只对 n=1…5 的共同区间比较原始值与两点移动平均，计算 RMSE；再考虑真实阶跃的首样本。",
+          "mistake": "RMSE 很低不表示所有局部事件都得到保留；必须明确参考、对齐、边界及真实时间延迟。",
+          "diagram": "dsp-tf-app"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "digital-electronics-synchronous-timing",
+      "chapterTitle": "同步时序与时钟域",
+      "intro": "由既有05.01的建立、保持条件出发，理解实际时钟边沿相对变化、亚稳态、跨域数据协议及独立复位释放。以下均为基础教学模型，不替代器件时序参数与完整设计签核。",
+      "lessons": [
+        {
+          "id": "digital-electronics-synchronous-timing-skew-jitter",
+          "title": "时钟偏斜、抖动与时序路径",
+          "english": "Clock skew, jitter and timing paths",
+          "number": "05.02",
+          "definition": "**时钟偏斜**（Clock skew）表示相关时钟边沿抵达不同寄存器的时间差；**时钟抖动**（Clock jitter）表示边沿到达时间相对于参考理想时序的变化。二者都会影响发射端数据传播与捕获端采样之间的可用时间，但不能不分符号地统一当成一个延迟值。",
+          "formula": "\\[s=t_{cap}-t_{launch}\\]\\[T+s\\ge d_{\\max}+t_{su}+U_{su}\\]\\[d_{\\min}\\ge s+t_h+U_h\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "建立与保持采用同一偏斜符号",
+              "body": "承接05.01的无偏斜模型。假设同一时钟、同类边沿、一周期寄存器路径，\\(s\\)定义为同名边沿的捕获端到达时间减发射端到达时间，正值表示捕获端较晚。\\(T\\)为周期，\\(d_{\\max}\\)和\\(d_{\\min}\\)分别包含发射寄存器时钟到输出延迟与组合路径最大、最小延迟；\\(t_{su},t_h\\)为捕获寄存器的建立与保持要求。\\(U_{su},U_h\\ge0\\)是各检查独立采用的保守时钟不确定度。假设名义偏斜恒定且不确定度已按相对边沿最差偏移计入，不重复计数。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "从边沿时间推导裕量",
+              "body": "把发射边沿设为时间零，同名捕获边沿在\\(s\\)，下一捕获边沿在\\(T+s\\)。最晚数据必须在下一捕获边沿之前留建立时间和不确定度；最早新数据必须晚于同名捕获边沿加保持要求和不确定度。定义时序裕量（Timing slack）为可接受界限与实际到达之间的有符号余量：\\[S_{su}=T+s-d_{\\max}-t_{su}-U_{su}\\]\\[S_h=d_{\\min}-s-t_h-U_h\\]非负表示该简化模型对应约束满足，负值表示违例。正偏斜放宽建立但收紧保持；负偏斜相反。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "周期和不确定度不能混为一谈",
+              "body": "周期变动、相位误差、时钟树不同路径以及其他因素可能造成相对边沿差；实际时序分析按建立/保持、角落、路径和相关性分别确定界限。随机抖动不应简单把两个 RMS 数相加当作绝对最坏值。这里不展开完整 STA（Static timing analysis，静态时序分析）或真实时钟模型，图也只展示名义边沿相对位置。降低频率只会直接放宽下一周期建立检查，不会直接延后同一边沿的保持界限。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "同一周期路径 T=10 ns，捕获端名义比发射端晚1 ns；最大数据路径8 ns、最小1.4 ns；建立0.8 ns、保持0.3 ns，建立不确定度0.4 ns、保持不确定度0.2 ns。分别判断裕量。",
+              "solution": "正偏斜\\(s=1\\) ns。建立裕量\\(10+1-8-0.8-0.4=1.8\\) ns，为正；保持裕量\\(1.4-1-0.3-0.2=-0.1\\) ns，违例。即使周期增为12 ns，保持式仍为−0.1 ns；必须分析最小路径、时钟偏斜及不确定度等原因。"
+            }
+          ],
+          "example": "同一周期路径 T=10 ns，捕获端名义比发射端晚1 ns；最大数据路径8 ns、最小1.4 ns；建立0.8 ns、保持0.3 ns，建立不确定度0.4 ns、保持不确定度0.2 ns。分别判断裕量。",
+          "mistake": "正偏斜并非总是有利；不要把下一周期边沿用于保持检查。",
+          "diagram": "timing-skew"
+        },
+        {
+          "id": "digital-electronics-synchronous-timing-metastability",
+          "title": "亚稳态及同步器",
+          "english": "Metastability and synchronizers",
+          "number": "05.03",
+          "definition": "**亚稳态**（Metastability）是触发器在采样附近受到不满足内部判决条件的输入时，可能暂时未进入稳定逻辑状态的现象。它不是稳定的第三种逻辑值，最终解析时间和采样结果可能不确定。跨时钟或异步输入尤其需要考虑这种概率性风险。",
+          "formula": "\\[\\mathrm{MTBF}\\approx\\frac{e^{T_{res}/\\tau}}{K f_{clk} f_{data}}\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "两级同步器提供额外解析时间",
+              "body": "异步输入无法保证相对于接收边沿满足建立和保持要求。**两级触发器同步器**（Two-flop synchronizer）串接两个由同一接收时钟驱动的寄存器，第一阶段可能亚稳，第二阶段通常在下一边沿再采样，使第一阶段有更多时间解析；不能据此保证概率为零。第一阶段输出仅供后级同步器，不应分叉用于其他逻辑，也避免在两级之间插入会降低可用解析时间的组合路径。图中波浪标记不确定解析过程，非精确电压波形。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "平均故障间隔是统计模型",
+              "body": "**平均故障间隔**（Mean time between failures, MTBF）表示规定故障定义及平稳条件下故障率的倒数（代表长时间统计平均，而非下一次故障的倒计时）。一种常见经验形式见上式：\\(T_{res}\\)为实际可用解析时间，\\(\\tau\\)为特征时间常数，\\(K\\)为拟合常数（此形式量纲为时间），\\(f_{clk}\\)为接收时钟频率，\\(f_{data}\\)为异步输入有效变化率。模型依赖实际触发器、温度、供电、实现与事件统计假设，仅用于说明趋势；本章不给任何器件的实际 MTBF。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "增加解析时间的收益与代价",
+              "body": "若上述模型的\\(K,\\tau,f_{clk},f_{data}\\)保持不变，则解析时间增加\\(\\Delta T\\)使 MTBF 乘以\\(e^{\\Delta T/\\tau}\\)。实际解析时间小于简单周期，需扣除首级时钟到输出、路径和次级建立要求等时间预算，并考虑实现采用的拟合定义。增加同步级数通常增加延迟，不一定满足脉冲采集、吞吐量或多位一致性。两级同步器适合稳定足够久的单比特电平，并不证明快速事件不丢失。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "假设两个实现仅可用解析时间不同，经验模型的其他参数都相同，τ=0.1 ns，第二个实现比第一个增加0.5 ns解析时间。估算 MTBF 倍率并说明是否能保证永无失效。",
+              "solution": "倍率为\\(e^{0.5/0.1}=e^5\\approx148.4\\)。这只是给定模型下的相对倍率，未提供实际器件的拟合参数或绝对 MTBF，也不能保证失效概率为零；增加同步级数还要检查额外延迟和事件协议。"
+            }
+          ],
+          "example": "假设两个实现仅可用解析时间不同，经验模型的其他参数都相同，τ=0.1 ns，第二个实现比第一个增加0.5 ns解析时间。估算 MTBF 倍率并说明是否能保证永无失效。",
+          "mistake": "不能把亚稳态当作确定持续一周期的逻辑 X，也不能把两级同步器当作完全消除失效的证明。",
+          "diagram": "timing-metastable"
+        },
+        {
+          "id": "digital-electronics-synchronous-timing-cdc",
+          "title": "时钟域跨越、握手及异步 FIFO",
+          "english": "Clock domain crossing, handshake and asynchronous FIFO",
+          "number": "05.04",
+          "definition": "**时钟域跨越**（Clock domain crossing, CDC）是把信号从一个时钟域传到另一个时钟域。如果无法依赖两域边沿之间的已知时序关系，就需要同步和明确的数据传输协议；解决亚稳态风险不自动解决事件丢失或字的一致性。",
+          "formula": "\\[\\text{请求}\\to\\text{接收}\\to\\text{确认}\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "电平、脉冲和多比特数据要分类",
+              "body": "缓慢变化并保持足够久的单比特电平可使用接收域同步器，仍有概率残余风险。窄脉冲可能完全落在两个接收边沿之间，即使没有亚稳态也可能被漏采。单独为多位总线的每一位加同步器不能保证同拍字一致，因为各位解析及传播时间可能不同；例如二进制由0111切到1000，有可能采到不属于两个稳定码的组合。应按信号含义选择协议，不把所有信号当成电平。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "握手传输保证何时允许改变数据",
+              "body": "**握手**（Handshake）通过控制信号确认传输进度。常见四相单次协议：源域先准备并保持数据，再将请求置1；目的域同步请求并在数据稳定窗口内捕获，返回确认1；源域同步确认后将请求清0（此后才允许释放该次数据）；目的域同步请求清零后将确认清0；源域看到确认清零后才开始下一次同类传输。请求与确认两个方向分别同步，数据路径还必须满足稳定时间和约束，不能仅凭握手文字就保证物理时序。图中展示的是协议逻辑顺序，不代表所有阶段用相同周期。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "异步 FIFO 解耦持续数据流",
+              "body": "**异步先进先出队列**（Asynchronous FIFO）用独立写入、读出时钟和存储缓冲来传送数据；写端管理满状态，读端管理空状态。常见二进制本地指针用于地址，跨域同步经 Gray 编码的指针（相邻计数值只改变1位；典型为2的幂深度的环形FIFO，带额外回绕位）。接收端用同步后的对方指针判断可用范围，本地状态可能保守延迟。Gray 码并非免时序约束：要保证跨域各位到达偏差受限，并正确实现同步、满空判据与复位；任意多位工作数据不能因此直接一位一同步。实际 FIFO 的完整功能、时序及复位需专门验证。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "一个源域请求脉冲只在1 ns到3 ns为1，目的域采样边沿为0、5、10 ns。理想无延迟采样能否检测它？若每次事件都要可靠交付且源域允许等待，给出更合适的传输方式。",
+              "solution": "三个采样时刻都落在脉冲外，观测均为0，所以即使没有亚稳态也可能漏掉事件；直接两级同步不能恢复未采到的脉冲。更合适的是把该事件编码为保持的请求电平，经目的域同步捕获并返回确认；源域等待确认、完成握手后才发下一笔。若事件不能等待或需高吞吐，必须设计带缓冲的协议并满足容量和时序条件。"
+            }
+          ],
+          "example": "一个源域请求脉冲只在1 ns到3 ns为1，目的域采样边沿为0、5、10 ns。理想无延迟采样能否检测它？若每次事件都要可靠交付且源域允许等待，给出更合适的传输方式。",
+          "mistake": "握手及异步FIFO降低跨域风险，不同于对任意异步脉冲简单延长一拍，也不代表所有通信无限吞吐。",
+          "diagram": "timing-handshake"
+        },
+        {
+          "id": "digital-electronics-synchronous-timing-reset",
+          "title": "同步/异步复位与释放时序",
+          "english": "Synchronous/asynchronous reset and release timing",
+          "number": "05.05",
+          "definition": "**同步复位**（Synchronous reset）在时钟有效边沿更新寄存器为复位状态；**异步复位**（Asynchronous reset）可不等待时钟边沿就强制寄存器复位。复位释放与普通数据采样一样涉及时间条件，不能因为拉低了统一复位信号就假设所有时钟域同时安全开始工作。",
+          "formula": "\\[\\text{外部复位}\\to\\text{各域独立释放}\\]",
+          "sections": [
+            {
+              "number": "05.05.01",
+              "title": "断言与释放分别考虑",
+              "body": "断言（Assertion）表示进入复位，释放（Deassertion）表示退出复位，与信号有效高还是有效低无关。同步复位需要时钟持续运行并满足普通采样要求；异步复位可在时钟停止时进入复位，但释放边沿仍需要满足器件的**恢复时间**（Recovery time）及**移除时间**（Removal time）约束，分别类似下一有效边沿之前及有效边沿之后的稳定时间要求。违反约束可能造成状态不一致或亚稳态；具体时间及极性来自器件约定。"
+            },
+            {
+              "number": "05.05.02",
+              "title": "异步断言、同步释放的常见结构",
+              "body": "以低有效复位为例：外部复位拉低时，将同一域两个同步寄存器异步清零，末级输出也低，维持域复位。外部拉高表示允许释放，此时首级输入常数1，在接收时钟边沿逐级传播，末级输出在适当边沿变高。一旦复位重新断言，两级立即按异步复位约定清零。该结构既能在无时钟时断言，又让释放受本域时钟控制，但不保证完全消除亚稳态，不等同于所有寄存器的恢复/移除检查天然满足；时钟、复位树、最小脉宽及分发延迟仍需约束。"
+            },
+            {
+              "number": "05.05.03",
+              "title": "跨域复位和协议初始化",
+              "body": "每个独立时钟域应有自己的同步释放路径；即使共享外部复位，实际各域可在不同绝对时刻退出复位。跨域接口可要求双方复位完成状态到达后再启用传输。异步FIFO、握手等模块还应规定启动、单侧复位、已在途数据及重新初始化的处理。异步断言同步释放是一种常见低有效结构，并非所有设计必须选它；选择应考虑电源/时钟启动条件、目标寄存器与系统协议。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "外部低有效复位在2 ns释放；域A时钟有效边沿0、4、8 ns，域B边沿0、6、12 ns。假设两域都使用两级低有效复位释放同步器、初态清零、无路径延迟且无亚稳态。各域复位释放最早何时到达末级？",
+              "solution": "域A在4 ns首级采到1，8 ns末级输出1；域B在6 ns首级采到1，12 ns末级输出1。因此两个域分别在8 ns、12 ns释放（本图使用理想零延迟逻辑变化，不是实际寄存器到达时间）。真实设计还需考虑传播延迟、同步器概率性解析及恢复/移除约束；若需双方就绪，协议必须等待各自状态被安全传递。"
+            }
+          ],
+          "example": "外部低有效复位在2 ns释放；域A时钟有效边沿0、4、8 ns，域B边沿0、6、12 ns。假设两域都使用两级低有效复位释放同步器、初态清零、无路径延迟且无亚稳态。各域复位释放最早何时到达末级？",
+          "mistake": "外部释放时刻和各域同步释放时刻不同；不可将同一个末级同步器输出不加分析地用于独立时钟域。",
+          "diagram": "timing-reset"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -17118,6 +17406,38 @@ window.ATLAS_FOCUS = {
     "seq-fsm": {
       "caption": "Moore 转移表涵盖三状态及两输入。最右列是当前状态输出，输入0均转 S0。Mealy 的检测输出只在旧 E1 且输入为1时有效，下一状态直接记当前采样位。",
       "body": "<text x=\"47\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Moore</text><text x=\"132\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入0</text><text x=\"212\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入1</text><text x=\"292\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出</text><rect x=\"8\" y=\"35\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"132\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S1</text><text x=\"292\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"8\" y=\"68\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S1</text><text x=\"132\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"292\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"8\" y=\"101\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"132\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"292\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"165\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Mealy：旧 E1 且输入 1 → 1</text>"
+    },
+    "dsp-tf-stft": {
+      "caption": "算例非负频谱图的五个频率行，两个8点帧。深蓝平方模16、浅色0；第一帧1 kHz、第二帧3 kHz具有峰值。",
+      "body": "<text x=\"11\" y=\"19\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">kHz</text><text x=\"270\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">平方模</text><rect x=\"235\" y=\"37\" width=\"18\" height=\"18\" rx=\"3\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"281\" y=\"52\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">16</text><rect x=\"235\" y=\"70\" width=\"18\" height=\"18\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"281\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"40\" y=\"148\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"60\" y=\"132\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"140\" y=\"132\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"40\" y=\"125\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"60\" y=\"109\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#075e92\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"140\" y=\"109\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"40\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"60\" y=\"86\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"140\" y=\"86\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"40\" y=\"79\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><rect x=\"60\" y=\"63\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"140\" y=\"63\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#075e92\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"40\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"60\" y=\"40\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><rect x=\"140\" y=\"40\" width=\"80\" height=\"23\" rx=\"3\" fill=\"#e7edf4\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"100\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">帧1</text><text x=\"180\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">帧2</text>"
+    },
+    "dsp-tf-wavelet": {
+      "caption": "对四样本按两对做归一化 Haar 分解，首层近似均为2√2、细节为0与−2√2。仅将两个近似继续分解，得到次层近似4和细节0。",
+      "body": "<text x=\"32\" y=\"23\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">样本</text><text x=\"32\" y=\"75\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">首层</text><text x=\"32\" y=\"129\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">次层</text><rect x=\"67\" y=\"7\" width=\"44\" height=\"31\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"89\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"125\" y=\"7\" width=\"44\" height=\"31\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"147\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"183\" y=\"7\" width=\"44\" height=\"31\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"205\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"241\" y=\"7\" width=\"44\" height=\"31\" rx=\"3\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"263\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><rect x=\"78\" y=\"53\" width=\"80\" height=\"30\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"118\" y=\"75\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2√2</text><rect x=\"194\" y=\"53\" width=\"80\" height=\"30\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"234\" y=\"75\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2√2</text><text x=\"118\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">d=0</text><text x=\"234\" y=\"102\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">d=−2√2</text><line x1=\"80\" y1=\"83\" x2=\"80\" y2=\"113\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"272\" y1=\"83\" x2=\"272\" y2=\"113\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"80\" y1=\"113\" x2=\"176\" y2=\"113\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"272\" y1=\"113\" x2=\"176\" y2=\"113\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"176\" y1=\"113\" x2=\"176\" y2=\"119\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"127\" y=\"119\" width=\"98\" height=\"31\" rx=\"3\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"176\" y=\"141\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">a₂=4</text><text x=\"176\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">d₂=0</text>"
+    },
+    "dsp-tf-cep": {
+      "caption": "理想回波实倒谱的前两对系数：在±8处为0.25，在±16处为−0.0625。按相同比例绘制，未显示其余更高阶项。",
+      "body": "<line x1=\"25\" y1=\"92\" x2=\"305\" y2=\"92\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"20\" x2=\"165\" y2=\"143\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"165\" y=\"17\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">c[n]</text><text x=\"305\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text><line x1=\"100\" y1=\"92\" x2=\"100\" y2=\"37\" stroke=\"#075e92\" stroke-width=\"2.4\"/><circle cx=\"100\" cy=\"37\" r=\"3\" fill=\"#075e92\"/><line x1=\"230\" y1=\"92\" x2=\"230\" y2=\"37\" stroke=\"#075e92\" stroke-width=\"2.4\"/><circle cx=\"230\" cy=\"37\" r=\"3\" fill=\"#075e92\"/><line x1=\"35\" y1=\"92\" x2=\"35\" y2=\"106\" stroke=\"#087065\" stroke-width=\"2.4\"/><circle cx=\"35\" cy=\"106\" r=\"3\" fill=\"#087065\"/><line x1=\"295\" y1=\"92\" x2=\"295\" y2=\"106\" stroke=\"#087065\" stroke-width=\"2.4\"/><circle cx=\"295\" cy=\"106\" r=\"3\" fill=\"#087065\"/><text x=\"100\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.25</text><text x=\"230\" y=\"29\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.25</text><text x=\"35\" y=\"136\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−16</text><text x=\"100\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−8</text><text x=\"165\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"230\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">8</text><text x=\"295\" y=\"136\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">16</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">±16：−0.0625</text>"
+    },
+    "dsp-tf-app": {
+      "caption": "恒定参考1 V加交替±0.2 V误差。蓝线连接原始样本，绿色显示 n=1…5 的两点平均输出；n=0无前样本，未定义。线段仅助于看离散变化。",
+      "body": "<line x1=\"41\" y1=\"83\" x2=\"280\" y2=\"83\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"50\" y1=\"131\" x2=\"50\" y2=\"30\" stroke=\"#627d97\" stroke-width=\"1.5\"/><path d=\"M50 53 L93 113 L136 53 L179 113 L222 53 L265 113\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.3\"/><line x1=\"93\" y1=\"83\" x2=\"265\" y2=\"83\" stroke=\"#087065\" stroke-width=\"3\"/><text x=\"50\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"93\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"136\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"179\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"222\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"265\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><text x=\"28\" y=\"57\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.2</text><text x=\"28\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.0</text><text x=\"28\" y=\"117\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.8</text><text x=\"150\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">蓝：原始样本</text><text x=\"178\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">绿：两点平均</text><text x=\"299\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text>"
+    },
+    "timing-skew": {
+      "caption": "示例发射/捕获每周期10 ns，捕获上升边沿晚1 ns。同名捕获边沿在1 ns，下一周期捕获边沿11 ns。波形高低宽度仅示意，不影响边沿推导。",
+      "body": "<text x=\"32\" y=\"40\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">发射</text><text x=\"32\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">捕获</text><line x1=\"75\" y1=\"10\" x2=\"75\" y2=\"137\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><line x1=\"95\" y1=\"10\" x2=\"95\" y2=\"137\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><line x1=\"275\" y1=\"10\" x2=\"275\" y2=\"137\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><line x1=\"295\" y1=\"10\" x2=\"295\" y2=\"137\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><polyline points=\"58,48 75,48 75,21 125,21 125,48 275,48 275,21 315,21\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><polyline points=\"58,97 95,97 95,70 145,70 145,97 295,97 295,70 315,70\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><text x=\"75\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"95\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"270\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"302\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">11</text><text x=\"34\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ns</text><text x=\"165\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">捕获晚 1 ns</text>"
+    },
+    "timing-metastable": {
+      "caption": "两级同步器的可能轨迹：首级在第一接收边沿进入不确定解析过程（橙色折线为符号示意），在第二边沿前解析为1，次级此时采到1。本图仅表示一种成功情形，不承诺每次都按时解析。",
+      "body": "<rect x=\"95\" y=\"14\" width=\"106\" height=\"38\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"148\" y=\"39\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">首级 FF</text><rect x=\"216\" y=\"14\" width=\"106\" height=\"38\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"269\" y=\"39\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">次级 FF</text><line x1=\"8\" y1=\"33\" x2=\"95\" y2=\"33\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"49\" y=\"25\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">异步</text><line x1=\"201\" y1=\"33\" x2=\"216\" y2=\"33\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"43\" y=\"83\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">时钟</text><text x=\"43\" y=\"121\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">首级</text><text x=\"43\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">次级</text><polyline points=\"90,89 115,89 115,68 155,68 155,89 227,89 227,68 268,68 268,89 320,89\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><line x1=\"115\" y1=\"89\" x2=\"115\" y2=\"171\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><line x1=\"227\" y1=\"89\" x2=\"227\" y2=\"171\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><polyline points=\"90,127 115,127 125,109 136,125 148,109 160,119 176,106 320,106\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2.5\"/><polyline points=\"90,166 227,166 227,145 320,145\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/>"
+    },
+    "timing-handshake": {
+      "caption": "四相请求/确认协议的逻辑顺序：发送方保持数据到收到确认；两个控制信号均需在其接收域同步。纵向仅表示先后，不代表真实传播延迟或同步周期。",
+      "body": "<text x=\"65\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">源域</text><text x=\"267\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">目的域</text><line x1=\"65\" y1=\"29\" x2=\"65\" y2=\"167\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"267\" y1=\"29\" x2=\"267\" y2=\"167\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"65\" y1=\"42\" x2=\"267\" y2=\"42\" stroke=\"#075e92\" stroke-width=\"1.8\"/><polyline points=\"260,37 267,42 260,47\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><text x=\"166\" y=\"36\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">请求置1</text><line x1=\"267\" y1=\"81\" x2=\"65\" y2=\"81\" stroke=\"#087065\" stroke-width=\"1.8\"/><polyline points=\"72,76 65,81 72,86\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><text x=\"166\" y=\"75\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">确认置1</text><line x1=\"65\" y1=\"120\" x2=\"267\" y2=\"120\" stroke=\"#075e92\" stroke-width=\"1.8\"/><polyline points=\"260,115 267,120 260,125\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><text x=\"166\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">请求清0</text><line x1=\"267\" y1=\"159\" x2=\"65\" y2=\"159\" stroke=\"#087065\" stroke-width=\"1.8\"/><polyline points=\"72,154 65,159 72,164\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><text x=\"166\" y=\"153\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">确认清0</text>"
+    },
+    "timing-reset": {
+      "caption": "低有效复位的示例：外部2 ns释放，域A于4、8 ns采样后末级8 ns释放；域B于6、12 ns采样后末级12 ns释放。点标识采样边沿，波形约定低为复位断言、高为释放；忽略实际传播时间和亚稳态。",
+      "body": "<text x=\"32\" y=\"27\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">外部</text><text x=\"32\" y=\"72\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">域 A</text><text x=\"32\" y=\"117\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">域 B</text><line x1=\"80\" y1=\"7\" x2=\"80\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"80\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"116\" y1=\"7\" x2=\"116\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"116\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"152\" y1=\"7\" x2=\"152\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"152\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><line x1=\"188\" y1=\"7\" x2=\"188\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"188\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6</text><line x1=\"224\" y1=\"7\" x2=\"224\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"224\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">8</text><line x1=\"296\" y1=\"7\" x2=\"296\" y2=\"136\" stroke=\"#c7d7e4\" stroke-width=\"1.5\"/><text x=\"296\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">12</text><text x=\"40\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ns</text><polyline points=\"80,39 116,39 116,16 314,16\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><polyline points=\"80,84 224,84 224,61 314,61\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><polyline points=\"80,129 296,129 296,106 314,106\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2.5\"/><circle cx=\"152\" cy=\"84\" r=\"3\" fill=\"#17334F\"/><circle cx=\"224\" cy=\"84\" r=\"3\" fill=\"#17334F\"/><circle cx=\"188\" cy=\"129\" r=\"3\" fill=\"#17334F\"/><circle cx=\"296\" cy=\"129\" r=\"3\" fill=\"#17334F\"/>"
     }
   }
 };
