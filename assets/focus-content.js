@@ -624,6 +624,19 @@ window.ATLAS_FOCUS = {
             "先写数据，再设置谓词并通知，最后释放锁；消费者结束后 main 通过 pthread_join 确认其退出，才销毁同步对象。程序只演示一次交接；扩展到循环或多消费者时须另行设计谓词和通知策略。"
           ],
           "output": "Consumed: 42"
+        },
+        {
+          "title": "编程示例：Python 信号量与条件变量为何不同",
+          "language": "python",
+          "intro": "将以下完整代码保存为 semaphore_condition_demo.py，使用 Python 3 运行 python semaphore_condition_demo.py。例子只使用标准库，在单线程中按固定顺序观察存储许可、通知与共享谓词的区别；不是并发执行或时序性能仿真。实际运行结果见下方。",
+          "code": "from threading import Semaphore, Condition\n\n# 信号量保存许可；没有等待者时 release 也会增加计数。\nsem = Semaphore(0)\nsem.release()\nprint('信号量第一次:', sem.acquire(blocking=False))\nprint('信号量第二次:', sem.acquire(blocking=False))\n\n# 条件变量不保存通知；持锁通知是合法操作。\ncv = Condition()\nready = False\nwith cv:\n    cv.notify()  # 此时没有等待者，通知不会被保存\n    print('只有通知:', cv.wait_for(lambda: ready, timeout=0))\n\n# 共享谓词的状态可以保存，检查成立后无需继续等待。\nwith cv:\n    ready = True\n    cv.notify()\n    print('谓词成立:', cv.wait_for(lambda: ready, timeout=0))\n",
+          "explanation": [
+            "Semaphore(0) 初始没有许可；release() 即使没有等待者也增加一个许可，第一次非阻塞 acquire(blocking=False) 取走许可并返回 True，第二次没有许可返回 False。实际线程若使用默认阻塞 acquire()，没有许可时可能等待。",
+            "Condition.notify() 必须持有该条件变量关联的锁。本例通知时没有等待者，因此通知不会保存；ready 仍为 False，wait_for(..., timeout=0) 检查后立即返回 False，不代表实际线程等待了某个时长。",
+            "将共享谓词 ready 改为 True（持锁），之后 wait_for 直接观察到成立并返回 True。真正的阻塞等待使用 wait() 或 wait_for()，必要时释放关联锁，醒来后重新取得锁并检查谓词；notify() 本身不释放锁，也不是 wait_for 返回成功的保证。",
+            "这是 Python threading API 的示意。上一个 C 示例使用 POSIX pthread_mutex/pthread_cond 接口，具体函数名称和超时返回约定不同，但保护共享状态、重新检查谓词的原理一致。"
+          ],
+          "output": "信号量第一次: True\n信号量第二次: False\n只有通知: False\n谓词成立: True\n"
         }
       ]
     },
