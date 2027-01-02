@@ -928,6 +928,64 @@ window.ATLAS_FOCUS = {
           "example": "某流套接字应用使用4字节长度头和12字节载荷。头用明确约定的网络字节序表示数据长度，不含头部。接收方第一次读2字节，第二次读8字节，第三次读6字节，三次共16字节。何时能解析头？何时能得到完整帧？求有效载荷比例。",
           "mistake": "流套接字不是按 send 调用次数分消息；数据报边界与可靠性应区分。mmap 共享区域并不等于任意进程可以安全并发写，也不保证共享地址相同。不能用仅适用于线程共享的默认同步设置保护跨进程共享区。",
           "diagram": "os-ipc-socket-shm"
+        },
+        {
+          "id": "os-concurrency-ipc-signals",
+          "title": "Linux 与 POSIX 信号的递送与排队",
+          "english": "Linux and POSIX signals, delivery and queuing",
+          "number": "03.04",
+          "definition": "服务忙着写日志时，配置文件连续改了三次。通知进程重读配置，是否一定会让它处理三次？**信号**（signal）是操作系统向进程或线程报告事件的机制。下面以 Linux 实现为例。要判断能收到几次，先分清通知何时产生、由谁接收，以及同一种通知能否排队。",
+          "formula": "在 Linux 单线程进程中，假设同号信号起初没有待决，始终阻塞且未忽略。连续向此进程成功发送 \\(n\\) 次，期间不取走。记标准信号 SIGUSR1 和已成功入队的同号实时信号在各自实验中的待决项数为 \\(P_{\\mathrm{std}}\\) 和 \\(P_{\\mathrm{rt}}\\)。\\[P_{\\mathrm{std}}=\\min(1,n)\\]\\[P_{\\mathrm{rt}}=n\\]一旦中途取走，须从取走后的状态继续计算。",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "从产生到递送，谁收到通知",
+              "body": "事件触发信号并确定目标，这一步叫**产生**（generation）。它可以早于接收者执行任何处理代码。CPU 执行某条指令触发的同步异常可能让内核向出错线程产生信号，例如非法访存可能引起 SIGSEGV。终端中断键则可异步地向前台进程组发送 SIGINT，与接收者正在执行哪条指令无关。同一个信号名也可能由程序主动发送，单凭名字不能断定来源。**递送**（delivery）指系统实际采取相应处置。从产生起，到递送、同步取走或丢弃之前，信号处于**待决**（pending）状态。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "进程目标与线程目标",
+              "body": "对正的进程标识符（PID），kill(pid, sig) 在权限允许时向指定进程发送信号。函数名中的 kill 并不保证进程终止，信号编号为 \\(0\\) 时只检查目标与权限。进程定向的信号若要调用处理函数，只需选一个未阻塞它的线程，不能假定总由主线程执行。pthread_kill 指定本进程中的线程，raise 则指向调用线程。线程定向也不意味着只影响该线程，若采用终止进程的默认动作，其他线程也会结束。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "共用处置，各自阻塞",
+              "body": "同一进程的线程共享每种信号的**处置**（disposition）。对允许改变处置的信号，用 sigaction 可选择默认动作 SIG_DFL、忽略 SIG_IGN 或安装**信号处理函数**（signal handler）。被捕获的信号递送时，接收线程转去执行这个函数。指定 SA_SIGINFO 可让处理函数通过 siginfo_t 取得附加信息。默认动作因信号而异，例如 SIGTERM 默认终止进程，SIGKILL 强制终止进程，SIGSTOP 停止执行，SIGCONT 可使已停止的进程继续。SIGKILL 与 SIGSTOP 既不能捕获或忽略，也不能阻塞。"
+            },
+            {
+              "number": "03.04.04",
+              "title": "暂缓处理与丢弃通知",
+              "body": "每个线程有自己的**信号掩码**（signal mask）。对 SIGUSR1 这类通知，阻塞会推迟递送，线程仍可用 sigwait 从已阻塞的集合中同步取走待决信号。改为忽略则会丢弃该信号已有的待决实例，不能指望之后再取回。单线程程序可用 sigprocmask，多线程程序用 pthread_sigmask。sigpending 可查看进程与调用线程待决编号的并集。若要让专用线程同步接收进程通知，可在创建其他线程前先阻塞相应信号，让新线程继承掩码，再由接收线程等待。不要用这一办法处理实际访存故障引起的 SIGSEGV，阻塞这类同步故障信号会导致未定义行为。"
+            },
+            {
+              "number": "03.04.05",
+              "title": "合并、先后次序与排队上限",
+              "body": "在 Linux 上，某个标准信号已在同一目标的待决集合里时，再来同号信号不会累加次数。若第一次已被取走，下一次仍能重新待决。不同标准信号的递送次序没有通用保证。**实时信号**（real-time signal）可排队，同号按发送先后取出。同一队列中多个不同实时编号同时待决且均可选时，较小编号优先。标准与实时信号混合待决时，POSIX 未规定哪类优先，Linux 在同一待决队列中通常先选标准信号。这些选择规则不保证处理截止时间。"
+            },
+            {
+              "number": "03.04.06",
+              "title": "何时改用管道",
+              "body": "要提醒服务重新读取配置，几次变更合并成一次通知往往足够。若必须保留每条采样记录，可按 03.02 的办法用管道写入带边界约定的字节流。Linux 的 sigqueue 可以给实时信号附一个整数，例如记录号，但队列有上限，资源不足时可能返回错误 EAGAIN。跨进程传递一个地址也不会复制地址指向的内容。实时编号用 SIGRTMIN 和 SIGRTMAX 确定，不写死平台上的数字。"
+            },
+            {
+              "number": "03.04.07",
+              "title": "处理函数里能做什么",
+              "body": "处理函数可能打断一次尚未完成的库调用。此时再次调用 printf、malloc 或尝试获取被打断代码持有的互斥锁，都可能破坏状态或卡住。仅使用明确保证**异步信号安全**（async-signal-safe）的操作。单线程程序可以让处理函数只给 volatile sig_atomic_t 标志赋值，返回后由正常流程检查并处理。标志只表示有事发生，不能当作可靠计数器或线程间同步。若处理函数可能改变 errno，进入时保存、返回前恢复。需要打印或复杂处理时，可改用同步等待，避免先检查标志再单独休眠而错过唤醒。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "一个 Linux 单线程进程先阻塞 SIGUSR1，处置为默认，起初没有待决信号。合作进程先连续发送 \\(3\\) 次 SIGUSR1，接收者用 sigwait 取走一次。随后再发 \\(2\\) 次。最后还能取几次？若五次都改为用 sigqueue 成功排入同号实时信号，值依次为 \\(1\\) 到 \\(5\\)，结果如何？",
+              "solution": "第一批标准信号合并为一个，取走后该位清空。第二批又把同一位设为待决，故最后还能取 \\(1\\) 次，两批共取 \\(2\\) 次。实时信号第一批排入 \\(3\\) 项，取走最早一项后还剩 \\(2\\) 项，再排入 \\(2\\) 项，最后可取 \\(3-1+2=4\\) 次。若用 sigwaitinfo 读取附值，剩余顺序为 \\(2,3,4,5\\)。"
+            },
+            {
+              "prompt": "某服务的主线程阻塞了 SIGUSR1，已存在的工作线程没有阻塞它。处置仍为默认。另一进程向该服务的 PID 发出 SIGUSR1。主线程稍后调用 sigwait，能保证收到吗？",
+              "solution": "不能。工作线程仍可接收这条进程定向信号，SIGUSR1 的默认动作会终止整个进程。应在通知可能发出之前让所有相关线程都阻塞它，再约定一个线程同步接收。若改由服务内部的线程用 pthread_kill 指向该工作线程，主线程也不能替它取走这条线程定向信号。"
+            }
+          ],
+          "example": "一个 Linux 单线程进程先阻塞 SIGUSR1，处置为默认，起初没有待决信号。合作进程先连续发送 \\(3\\) 次 SIGUSR1，接收者用 sigwait 取走一次。随后再发 \\(2\\) 次。最后还能取几次？若五次都改为用 sigqueue 成功排入同号实时信号，值依次为 \\(1\\) 到 \\(5\\)，结果如何？",
+          "mistake": "发送成功不代表接收者已处理。sigpending 只能告诉调用线程哪些编号待决，无法从中读出同号实时信号排了几项。若没有新的信号，针对已取空集合再调用 sigwait 可能一直等待。",
+          "diagram": "os-ipc-signal-pending"
         }
       ],
       "codingExamples": [
@@ -944,6 +1002,19 @@ window.ATLAS_FOCUS = {
             "编译：cc -std=c11 -Wall -Wextra -Wpedantic pipe_demo.c -o pipe_demo，运行：./pipe_demo。程序演示常规阻塞管道的短消息传输；若所有读端关闭，写入还可能触发 SIGPIPE，生产程序需根据错误恢复策略处理此信号。"
           ],
           "output": "hello, pipe\n"
+        },
+        {
+          "title": "编程示例：各发三次，能取回几次？",
+          "language": "c",
+          "intro": "在 Linux 上用一个单线程进程向自身发送两种通知，排除其他接收线程的影响。将源码保存为 signals.c，用 gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -pthread signals.c -o signals 编译，再运行 ./signals。假设没有其他发送者，且有足够的实时信号排队资源。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <pthread.h>\n#include <signal.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <time.h>\n#include <unistd.h>\n\nstatic void check(int rc, const char *name) {\n    if (rc == 0) return;\n    if (rc != -1) errno = rc;  // pthread_sigmask 返回错误号\n    perror(name);\n    exit(EXIT_FAILURE);\n}\n#define CHECK(call) check((call), #call)\n\nint main(void) {\n    int rt = SIGRTMIN;\n    sigset_t set;\n    CHECK(sigemptyset(&set));\n    CHECK(sigaddset(&set, SIGUSR1));\n    CHECK(sigaddset(&set, rt));\n    CHECK(pthread_sigmask(SIG_BLOCK, &set, NULL));\n\n    // 已阻塞，清除可能继承的忽略处置。\n    struct sigaction act = {.sa_handler = SIG_DFL};\n    CHECK(sigemptyset(&act.sa_mask));\n    CHECK(sigaction(SIGUSR1, &act, NULL));\n    CHECK(sigaction(rt, &act, NULL));\n\n    for (int i = 1; i <= 3; ++i) {\n        union sigval v = {.sival_int = i};\n        CHECK(kill(getpid(), SIGUSR1));\n        CHECK(sigqueue(getpid(), rt, v));\n    }\n\n    int standard = 0, queued = 0;\n    const struct timespec now = {0, 0};\n    // 最多六次发送，再留一次检查是否已取空。\n    for (int i = 0; i < 7; ++i) {\n        siginfo_t info;\n        int s = sigtimedwait(&set, &info, &now);\n        if (s == -1 && errno == EAGAIN) break;\n        if (s == -1) { perror(\"sigtimedwait\"); return 1; }\n        if (s == SIGUSR1) {\n            ++standard;\n        } else if (s == rt && info.si_code == SI_QUEUE) {\n            int value = info.si_value.sival_int;\n            printf(\"RT value=%d\\n\", value);\n            if (value != ++queued) return 1;\n        } else return 1;\n    }\n    printf(\"SIGUSR1=%d RT=%d\\n\", standard, queued);\n    return standard == 1 && queued == 3 ? 0 : 1;\n}\n",
+          "explanation": [
+            "先阻塞两种信号，再把可能继承的忽略处置改回默认。这样它们能保持待决，不会在发送时触发默认终止。这个独立进程取完就退出，不在退出前解除阻塞。",
+            "每轮都用 kill 发送 SIGUSR1，用 sigqueue 向同一个 PID 发送带序号的实时信号。这里使用 Linux 的实时信号排队行为。移植时要核对目标系统的保证，POSIX 对未设置 SA_SIGINFO 的 sigqueue 不保证逐项排队并保留附值。",
+            "全部发送结束后，sigtimedwait 每次取走一项。超时设为零，没有可取项就立即以 EAGAIN 返回，循环随即结束。这里的 EAGAIN 表示暂时没有通知，与发送时队列资源不足的含义不同。",
+            "打印发生在普通执行流程中。只核对同号实时信号的值和两类计数，最后一行是汇总，不表示标准信号最后才被取走。"
+          ],
+          "output": "RT value=1\nRT value=2\nRT value=3\nSIGUSR1=1 RT=3\n"
         }
       ]
     },
@@ -17192,6 +17263,10 @@ window.ATLAS_FOCUS = {
     "os-ipc-pipe-fds": {
       "caption": "先创建同一管道再 fork 后的父写子读路径；双方关闭未使用的描述符。EOF 与写端引用和缓冲剩余数据有关。",
       "body": "<defs><marker id=\"ipc-pipe-arrow\" markerWidth=\"7\" markerHeight=\"7\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0 0L6 3L0 6Z\" fill=\"#607d9c\"/></marker></defs><rect x=\"10\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"45.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">父进程</text><rect x=\"250\" y=\"12\" width=\"70\" height=\"42\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8ba6bf\"/><text x=\"285.0\" y=\"37.0\" text-anchor=\"middle\" font-size=\"13\">子进程</text><text x=\"165\" y=\"13\" text-anchor=\"middle\" font-size=\"13\">内核管道</text><rect x=\"115\" y=\"22\" width=\"100\" height=\"32\" rx=\"7\" fill=\"#dceee4\" stroke=\"#8ba6bf\"/><text x=\"165.0\" y=\"42.0\" text-anchor=\"middle\" font-size=\"13\">缓冲字节</text><path class=\"axis\" d=\"M80 38L115 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><path class=\"axis\" d=\"M215 38L250 38\" marker-end=\"url(#ipc-pipe-arrow)\"/><text x=\"96\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[1]</text><text x=\"233\" y=\"65\" text-anchor=\"middle\" font-size=\"12\">fd[0]</text><text x=\"45\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭读端</text><text x=\"285\" y=\"83\" text-anchor=\"middle\" font-size=\"13\">关闭写端</text><text x=\"165\" y=\"104\" text-anchor=\"middle\" font-size=\"14\">父进程写完后关闭写端</text><path d=\"M98 112H232\" stroke=\"#90a4b8\" stroke-dasharray=\"4 3\"/><text x=\"165\" y=\"135\" text-anchor=\"middle\" font-size=\"14\">数据排空 + 所有写端关闭</text><text x=\"165\" y=\"158\" text-anchor=\"middle\" font-size=\"15\">read 返回 0（EOF）</text>"
+    },
+    "os-ipc-signal-pending": {
+      "caption": "Linux 上的两组独立实验，从左到右读每一步结束后的待决状态。上排只标记是否有 SIGUSR1，下排按取出顺序列出同号实时信号的附值。",
+      "body": "<text x=\"165\" y=\"20\" text-anchor=\"middle\" style=\"font-size:17px\">先阻塞，再连续发送，最后取一次</text><text x=\"112\" y=\"51\" text-anchor=\"middle\" style=\"font-size:17px\">发 1</text><text x=\"174\" y=\"51\" text-anchor=\"middle\" style=\"font-size:17px\">发 2</text><text x=\"236\" y=\"51\" text-anchor=\"middle\" style=\"font-size:17px\">发 3</text><text x=\"298\" y=\"51\" text-anchor=\"middle\" style=\"font-size:17px\">取一次</text><text x=\"40\" y=\"88\" text-anchor=\"middle\" style=\"font-size:17px\">SIGUSR1</text><rect x=\"83\" y=\"62\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#e5efff\" stroke=\"#769aca\"/><text x=\"112\" y=\"88\" text-anchor=\"middle\" style=\"font-size:17px\">有</text><rect x=\"145\" y=\"62\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#e5efff\" stroke=\"#769aca\"/><text x=\"174\" y=\"88\" text-anchor=\"middle\" style=\"font-size:17px\">有</text><rect x=\"207\" y=\"62\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#e5efff\" stroke=\"#769aca\"/><text x=\"236\" y=\"88\" text-anchor=\"middle\" style=\"font-size:17px\">有</text><rect x=\"269\" y=\"62\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#e5efff\" stroke=\"#769aca\"/><text x=\"298\" y=\"88\" text-anchor=\"middle\" style=\"font-size:17px\">无</text><text x=\"40\" y=\"140\" text-anchor=\"middle\" style=\"font-size:17px\">实时队列</text><rect x=\"83\" y=\"114\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#dff4ed\" stroke=\"#569a87\"/><text x=\"112\" y=\"140\" text-anchor=\"middle\" style=\"font-size:17px\">1</text><rect x=\"145\" y=\"114\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#dff4ed\" stroke=\"#569a87\"/><text x=\"174\" y=\"140\" text-anchor=\"middle\" style=\"font-size:17px\">1,2</text><rect x=\"207\" y=\"114\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#dff4ed\" stroke=\"#569a87\"/><text x=\"236\" y=\"140\" text-anchor=\"middle\" style=\"font-size:17px\">1,2,3</text><rect x=\"269\" y=\"114\" width=\"58\" height=\"41\" rx=\"6\" fill=\"#dff4ed\" stroke=\"#569a87\"/><text x=\"298\" y=\"140\" text-anchor=\"middle\" style=\"font-size:17px\">2,3</text>"
     },
     "os-ipc-socket-shm": {
       "caption": "上：套接字通过通信端点双向交换；下：共享缓冲区通过同步协调数据生产、消费和再次写入。箭头表示逻辑数据流。",
