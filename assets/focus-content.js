@@ -12969,6 +12969,300 @@ window.ATLAS_FOCUS = {
           "diagram": "syst-initial"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-signals",
+      "chapterTitle": "连续与离散信号",
+      "intro": "从信号的时间与幅值表示出发，掌握基本构件、时轴运算以及工程分类，为系统响应、卷积和频域分析建立共同语言。",
+      "lessons": [
+        {
+          "id": "signal-systems-signals-signal-representation",
+          "title": "连续时间与离散时间信号、单位和索引",
+          "english": "Continuous-time and discrete-time signals",
+          "number": "01.01",
+          "definition": "**信号**（Signal）是随一个或多个自变量变化、用来承载信息的量。这里主要讨论一维时间信号：**连续时间信号**（Continuous-time signal）记作\\(x(t)\\)，时间\\(t\\)取实数；**离散时间信号**（Discrete-time signal）记作\\(x[n]\\)，索引\\(n\\)取整数。连续/离散描述定义域，并不直接说明幅值是否连续。",
+          "formula": "\\[t\\in\\mathbb R,\\quad n\\in\\mathbb Z\\]\\[x[n]=x_c(nT_s),\\quad T_s=1/f_s\\]",
+          "sections": [
+            {
+              "number": "01.01.01",
+              "title": "样本记录时间，而不是连续曲线",
+              "body": "测量电压时，\\(x_c(t)\\)的幅值单位可以是伏特，\\(t\\)通常以秒计。若以固定采样周期\\(T_s>0\\)读取电压，第\\(n\\)个样本发生在\\(nT_s\\)；采样频率\\(f_s\\)单位赫兹。样本不必是整数， ADC 量化是另一种操作，才把幅值限制在有限或离散等级。若索引零对应物理时间\\(t_0\\)，应写\\(x[n]=x_c(t_0+nT_s)\\)。"
+            },
+            {
+              "number": "01.01.02",
+              "title": "从曲线到离散图",
+              "body": "连续时间图可在任意实数时刻查询普通函数值；离散图只在整数索引画样本点或竖线，点间空白并不是额外的零值。图中连续信号在\\(t=0,0.5,1,1.5\\)秒取值，离散记录只保留四个样本。仅有样本而无额外假设，一般不能唯一还原连续信号；采样与重建条件见“采样和量化”。"
+            },
+            {
+              "number": "01.01.03",
+              "title": "索引不是物理时间",
+              "body": "若某记录标有\\(x[4]\\)，它表示第四个索引位置（以零为起点时是第五个样本），不是四秒。不同采样率的同一索引可能对应不同物理时刻。也可用离散索引表示空间帧或事件顺序，不必每次都来自均匀采样。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "以\\(T_s=0.25\\,\\mathrm{s}\\)采样\\(x_c(t)=2t+1\\)伏（\\(t\\)按秒数值代入）。求\\(f_s\\)、前三个非负样本和\\(x[3]\\)对应时刻。",
+              "solution": "\\(f_s=1/0.25=4\\,\\mathrm{Hz}\\)。代入\\(t=n/4\\)得\\(x[n]=n/2+1\\)伏。因此\\(x[0]=1\\)、\\(x[1]=1.5\\)、\\(x[2]=2\\)伏。索引3对应\\(t=3/4\\,\\mathrm{s}\\)，\\(x[3]=2.5\\)伏。"
+            }
+          ],
+          "example": "以\\(T_s=0.25\\,\\mathrm{s}\\)采样\\(x_c(t)=2t+1\\)伏（\\(t\\)按秒数值代入）。求\\(f_s\\)、前三个非负样本和\\(x[3]\\)对应时刻。",
+          "mistake": "离散时间不等于数字量化，连接样本点的折线也不是原连续信号本身。",
+          "diagram": "signals-sample-grid"
+        },
+        {
+          "id": "signal-systems-signals-elementary-signals",
+          "title": "阶跃、冲激、指数与正弦工程表示",
+          "english": "Step, impulse, exponential and sinusoidal signals",
+          "number": "01.02",
+          "definition": "**单位阶跃**（Unit step）描述从关闭到开启的理想变化；**单位冲激**（Unit impulse）描述一个索引处的单位样本，或连续时间中的单位面积理想激励。二者是表示信号的基本构件，不能把连续冲激当作普通有限高度的函数。",
+          "formula": "\\[u(t)=0\\ (t<0),\\quad u(t)=1\\ (t>0)\\]\\[u[n]=0\\ (n<0),\\quad u[n]=1\\ (n\\ge0)\\]\\[\\delta[n]=u[n]-u[n-1]\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "阶跃相减构成有限区间",
+              "body": "连续时间阶跃在\\(t=0\\)处可依场景约定；本章涉及普通积分时单点值不影响结果。两次跳变相减能选出有限区间，例如\\(u(t-1)-u(t-3)\\)在\\(1<t<3\\)为1，其余非跳点为0。离散的\\(u[n-1]-u[n-3]\\)精确选出\\(n=1,2\\)两个索引，\\(n=3\\)已经为零。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "不用“无限大”给冲激赋函数值",
+              "body": "离散\\(\\delta[n]\\)在\\(n=0\\)等于1、其他索引为零。连续的狄拉克冲激\\(\\delta(t)\\)是分布，对平滑测试函数\\(\\phi\\)有抽样关系\\[\\int_{-\\infty}^{\\infty}\\delta(t-a)\\phi(t)\\,dt=\\phi(a).\\]其单位面积而非高度为1，在秒为时间单位时量纲为每秒。分布意义下\\(du/dt=\\delta(t)\\)。本节图中的箭头表示面积，不表示冲激高度；离散冲激则具有普通样本值，可像上一节的离散样本图那样画实点。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "指数衰减与正弦振荡",
+              "body": "连续指数\\(Ae^{\\alpha t}\\)（实\\(\\alpha\\)单位为每秒）在\\(\\alpha<0\\)时随正时间衰减；若强调只在开关后存在，应乘\\(u(t)\\)。离散指数\\(Ar^n\\)对非负索引在\\(|r|<1\\)时趋于零（\\(r=0,n=0\\)可单独指定初值）。连续正弦\\[x(t)=A\\cos(2\\pi f_0t+\\varphi)\\]其中\\(A\\)为幅值、\\(f_0\\)以赫兹计、相位\\(\\varphi\\)以弧度计。离散正弦\\(x[n]=A\\cos(\\Omega_0 n+\\varphi)\\)使用弧度/样本的角频率\\(\\Omega_0\\)，它不是赫兹；均匀采样时\\(\\Omega_0=2\\pi f_0T_s\\)。欧拉公式\\(e^{j\\theta}=\\cos\\theta+j\\sin\\theta\\)还允许用复指数表示振幅不变的旋转；结合实指数可表示衰减振荡，例如\\(e^{-t}\\cos(2\\pi t)\\)是\\(e^{(-1+j2\\pi)t}\\)的实部（时间按秒数值代入）。离散角频率加上\\(2\\pi k\\)不会改变任何整数样本（\\(k\\)为整数），连续角频率并不具备这种等价。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "将\\(x[n]=4(u[n-1]-u[n-3])\\)写出非零样本，并求\\(\\sum_{n=-\\infty}^{\\infty}x[n]\\delta[n-2]\\)。",
+              "solution": "阶跃差仅在\\(n=1,2\\)等于1，因此\\(x[1]=x[2]=4\\)，其他为零。移位冲激仅在\\(n=2\\)等于1，求和仅留下\\(x[2]=4\\)。这与连续冲激的抽样思想相似，但离散求和与分布积分不能混为一谈。"
+            }
+          ],
+          "example": "将\\(x[n]=4(u[n-1]-u[n-3])\\)写出非零样本，并求\\(\\sum_{n=-\\infty}^{\\infty}x[n]\\delta[n-2]\\)。",
+          "mistake": "不要给连续冲激赋一个普通样本值，也不要把离散角频率直接写成赫兹。",
+          "diagram": "signals-step-impulse"
+        },
+        {
+          "id": "signal-systems-signals-time-operations",
+          "title": "时移、反转、尺度变换及分段信号",
+          "english": "Time shift, reversal and scaling",
+          "number": "01.03",
+          "definition": "**时间变换**（Time transformation）通过改变自变量来重新安排信号发生的时刻；幅值变换则改变信号纵轴。先将新时刻映射回原信号，才能正确处理时移、反转与压缩。",
+          "formula": "\\[y(t)=x(at+b),\\quad a\\ne0\\]\\[t=(\\tau-b)/a\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "平移与反转方向",
+              "body": "若原信号事件发生在\\(\\tau_0\\)，则\\(x(t-d)\\)的事件出现在\\(t=\\tau_0+d\\)（\\(d>0\\)为延迟）；\\(x(t+d)\\)则提前。\\(x(-t)\\)把事件映射到\\(-\\tau_0\\)，是时间反转。离散对应关系仅在整数平移及索引反转下直接成立。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "用不等式解区间，不猜运算顺序",
+              "body": "若\\(x(\\tau)\\)在\\(L\\le\\tau<U\\)非零，令\\(\\tau=at+b\\)。当\\(a>0\\)时新范围为\\((L-b)/a\\le t<(U-b)/a\\)；当\\(a<0\\)时除负数令不等号反向，得到\\((U-b)/a<t\\le(L-b)/a\\)。\\(|a|>1\\)压缩时间跨度，\\(0<|a|<1\\)拉伸；符号为负同时反转。图以区间\\([1,3)\\)变成\\((-1,0]\\)的\\(y(t)=x(1-2t)\\)为例，开闭点随原边界映射。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "离散变换保持整数样本",
+              "body": "若\\(a,b\\)为整数，则\\(x[an+b]\\)对所有整数\\(n\\)有定义；\\(|a|>1\\)仅挑选一些原样本，可能丢失信息。\\(x[n/2]\\)对奇数索引访问未定义位置，不能直接当作连续式的拉伸。若要二倍上采样，可以定义偶数索引取原样本、奇数索引补零（或另行定义插值），两种操作不一样。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "原信号\\(x(t)=t\\)当\\(1\\le t<3\\)，其余为0。求\\(y(t)=x(1-2t)\\)的分段公式并算\\(y(-0.5),y(0),y(-1)\\)。",
+              "solution": "由\\(1\\le1-2t<3\\)得\\(t\\le0\\)且\\(t>-1\\)。在线段\\(-1<t\\le0\\)上\\(y(t)=1-2t\\)，其余为0。代入得\\(y(-0.5)=2\\)，\\(y(0)=1\\)，\\(y(-1)=0\\)（左端开点）。图中蓝线与绿线的幅值相同，但时轴位置和宽度改变。"
+            }
+          ],
+          "example": "原信号\\(x(t)=t\\)当\\(1\\le t<3\\)，其余为0。求\\(y(t)=x(1-2t)\\)的分段公式并算\\(y(-0.5),y(0),y(-1)\\)。",
+          "mistake": "不能把 x(1−2t) 看成先随意移动一点再反转；先解自变量等式和原定义域。",
+          "diagram": "signals-reversed-window"
+        },
+        {
+          "id": "signal-systems-signals-signal-classification",
+          "title": "周期、奇偶、能量与平均功率",
+          "english": "Periodicity, parity, energy and average power",
+          "number": "01.04",
+          "definition": "**周期信号**（Periodic signal）存在正的时间平移使全部信号值不变；**偶信号**（Even signal）关于原点镜像不变，**奇信号**（Odd signal）关于原点镜像变号。能量和平均功率则衡量平方幅值在全时间或长时间平均的大小，与奇偶性、周期性是不同的分类。",
+          "formula": "\\[x(t+T)=x(t),\\quad T>0\\]\\[x[n+N]=x[n],\\quad N\\in\\mathbb Z_{>0}\\]\\[x_e(t)=\\tfrac{x(t)+x(-t)}2\\]\\[x_o(t)=\\tfrac{x(t)-x(-t)}2\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "周期不等于振荡次数",
+              "body": "若存在最小正周期，则称基本周期。非恒定连续正弦在\\(f_0\\ne0\\)时基本周期为\\(1/|f_0|\\)；恒定连续信号任意正时间都是周期，没有最小正周期。离散非退化复指数\\(e^{j\\Omega_0n}\\)具有整数周期，当且仅当存在正整数\\(N\\)及整数\\(k\\)满足\\(\\Omega_0N=2\\pi k\\)，即\\(\\Omega_0/(2\\pi)\\)有理。离散实正弦先检查是否退化成常量或零序列，否则用同样的频率条件。比如\\(\\Omega_0=3\\pi/4\\)给出最小\\(N=8\\)，因为\\(3N/8\\)必须为整数。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "奇偶分解可用于任意信号",
+              "body": "偶部满足\\(x_e(-t)=x_e(t)\\)，奇部满足\\(x_o(-t)=-x_o(t)\\)，二者相加恰好重建\\(x(t)\\)。离散情形把\\(t\\)换成\\(n\\)即可。奇信号在原点取零（若定义了有限值），但反过来不成立。例如\\(x(t)=1+t\\)分成偶部1与奇部\\(t\\)，本身既非奇也非偶。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "平方幅值的累计与长期平均",
+              "body": "下式用于普通平方可积局部信号或相应离散样本（不直接平方狄拉克分布）。\\[E_c=\\int_{-\\infty}^{\\infty}|x(t)|^2\\,dt\\]\\[P_c=\\lim_{L\\to\\infty}\\frac{1}{2L}\\int_{-L}^{L}|x(t)|^2\\,dt\\]\\[E_d=\\sum_{n=-\\infty}^{\\infty}|x[n]|^2\\]\\[P_d=\\lim_{K\\to\\infty}\\frac{1}{2K+1}\\sum_{n=-K}^{K}|x[n]|^2\\]平均功率公式须检查极限存在。能量信号满足\\(0<E<\\infty\\)，于是\\(P=0\\)；功率信号满足\\(0<P<\\infty\\)，于是\\(E=\\infty\\)。零信号的能量、功率均为零，增长信号（例如\\(x[n]=n\\)）可两者皆非。这里是归一化平方量；对电压接电阻\\(R\\)，物理功率还需除以\\(R\\)。"
+            },
+            {
+              "number": "01.04.04",
+              "title": "读图把有限累计与非零平均区分开",
+              "body": "对局部平方可积且有有限正周期\\(T\\)的普通连续信号，平均功率等于任一整周期的平方积分除以\\(T\\)。离散周期\\(N\\)则是一个周期的平方样本和除以\\(N\\)。例如序列反复取\\(1,0,-1,0\\)，一个周期\\(N=4\\)的平均平方为\\((1+0+1+0)/4=1/2\\)，无限重复使总能量发散。图对比幅值2、宽2秒的脉冲与恒值2，前者全时能量8（伏平方秒）、平均功率0，后者平均平方4（伏平方）、能量发散。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "求连续脉冲\\(x(t)=2\\)当\\(0\\le t<2\\)，其他0的能量和平均功率；再求\\(z(t)=3\\cos(2\\pi t)\\)的基本周期、平均功率和能量。",
+              "solution": "脉冲\\(E=\\int_0^2 4\\,dt=8\\)，有限，因此\\(0\\le P\\le\\lim_{L\\to\\infty}8/(2L)=0\\)，是能量信号。正弦基本周期1秒。用\\(\\cos^2\\theta=(1+\\cos2\\theta)/2\\)可知一个整周期内二倍角项积分为零，故\\(P=9/2\\)。重复无穷周期使能量发散，是功率信号。"
+            }
+          ],
+          "example": "求连续脉冲\\(x(t)=2\\)当\\(0\\le t<2\\)，其他0的能量和平均功率；再求\\(z(t)=3\\cos(2\\pi t)\\)的基本周期、平均功率和能量。",
+          "mistake": "周期性不意味着能量有限，零能量/零功率的零信号不属于正能量或正功率分类；分布冲激的平方不能直接代入这些普通信号公式。",
+          "diagram": "signals-energy-power"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-interconnections",
+      "chapterTitle": "系统互连与工程模型",
+      "chapterNo": "06",
+      "intro": "由串并联和反馈连接建立等效输入输出模型，使用状态空间描述内部状态，再理解连续—数字接口与测量辨识的边界。",
+      "lessons": [
+        {
+          "id": "signal-systems-interconnections-cascade-parallel",
+          "number": "06.01",
+          "title": "串联、并联及反馈系统的等效",
+          "english": "Cascade, parallel and feedback interconnections",
+          "definition": "**系统互连**（System interconnection）把若干输入输出模块连接成一个等效系统。串联是前一块的输出送入后一块；并联是相同输入经过不同路径后相加；反馈则将输出的一部分返回输入比较点。以下假定模块为标量 LTI、零初始状态、互连良定，系统函数运算在相应公共收敛区域内成立。",
+          "formula": "\\[H_{\\rm cas}=H_2H_1\\]\\[H_{\\rm par}=H_1+H_2\\]\\[H_{\\rm fb}=\\frac{G}{1+GF}\\]",
+          "sections": [
+            {
+              "number": "06.01.01",
+              "title": "串联与并联从实际连接求等效",
+              "body": "对于串联（Cascade），若中间信号为 \\(V=H_1X\\)，则 \\(Y=H_2V=H_2H_1X\\)。普通冲激响应满足 \\(h_{\\rm cas}=h_2*h_1\\)；在卷积及交换律适用时，两个标量 LTI 模块交换顺序的零状态外部响应相同，但中间信号和实际实现未必相同，多通道矩阵系统函数也不能随意交换。并联（Parallel）则为 \\(Y=H_1X+H_2X\\)，等效响应相加。如果两条路径接在减法节点，则第二项应取负号。"
+            },
+            {
+              "number": "06.01.02",
+              "title": "从反馈环路方程推导分母",
+              "body": "对负反馈（Negative feedback），设反馈块为 \\(F\\)、前向块为 \\(G\\)，比较点 \\(E=X-FY\\)。于是 \\(Y=GE\\)，代入并移项得到 \\[(1+GF)Y=GX.\\] 在分母不为零的点可求比值；所得有理式仍须确定实际收敛域及稳定性。若是正反馈，比较点改为 \\(E=X+FY\\)，分母变为 \\(1-GF\\)。若模块有直接通路，必须保证瞬时代数约束存在唯一解，否则不能直接将公式当成有效系统。"
+            },
+            {
+              "number": "06.01.03",
+              "title": "等效外部响应不代表内部行为相同",
+              "body": "串联或反馈计算可能出现极零消去，使等效外部系统函数看似更简单。内部状态或中间信号仍可能保留被消掉的模态。特别是反馈的分母由闭合环路决定，前向和反馈块各自稳定也不足以保证互连稳定。这里只推导输入输出关系；控制系统建模及稳定性章节进一步处理反馈设计与内部稳定。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两个因果一阶块 \\(H_1(s)=1/(s+1)\\)、\\(H_2(s)=2/(s+2)\\)。求串联与并联等效，并将 \\(H_1\\) 作为前向块、常数反馈 \\(F=2\\) 构成负反馈时的等效和直流增益。",
+              "solution": "串联为 \\(2/((s+1)(s+2))\\)，并联为 \\((3s+4)/((s+1)(s+2))\\)。负反馈为 \\[\\frac{1/(s+1)}{1+2/(s+1)}=\\frac1{s+3}.\\] 因果闭环极点为 \\(-3\\)，直流增益 \\(1/3\\)。"
+            }
+          ],
+          "example": "两个因果一阶块 \\(H_1(s)=1/(s+1)\\)、\\(H_2(s)=2/(s+2)\\)。求串联与并联等效，并将 \\(H_1\\) 作为前向块、常数反馈 \\(F=2\\) 构成负反馈时的等效和直流增益。",
+          "mistake": "反馈不是将前向路径与返回路径简单相乘；返回到比较器的减号决定闭环分母，已消去的极点不一定在内部消失。",
+          "diagram": "sslink-blocks"
+        },
+        {
+          "id": "signal-systems-interconnections-state-model",
+          "number": "06.02",
+          "title": "输入输出模型与状态空间表示",
+          "english": "Input-output and state-space representations",
+          "definition": "**状态空间表示**（State-space representation）引入状态向量，使当前状态与之后的输入共同决定系统今后的演化。线性时不变模型用固定矩阵描述状态转移和输出；相比只描述零状态输入输出关系的传递函数，状态模型可明确指定初始状态。",
+          "formula": "\\[\\dot x=Ax+Bu,\\quad y=Cx+Du\\]\\[H(s)=C(sI-A)^{-1}B+D\\]",
+          "sections": [
+            {
+              "number": "06.02.01",
+              "title": "先分清状态、输入和测量输出",
+              "body": "若状态有 \\(n\\) 个分量、输入有 \\(m\\) 个、输出有 \\(p\\) 个，则 \\(A\\) 为 \\(n\\times n\\)，\\(B\\) 为 \\(n\\times m\\)，\\(C\\) 为 \\(p\\times n\\)，\\(D\\) 为 \\(p\\times m\\)。这里状态用 \\(x\\)、输入用 \\(u\\)；不同于前章以 \\(x\\) 表示输入的习惯。连续系统中 \\(\\dot x\\) 为状态对时间的导数，离散系统则以 \\(x[k+1]=Ax[k]+Bu[k]\\) 表示一步更新。矩阵 \\(D\\) 代表输入直接进入输出而不经过状态。"
+            },
+            {
+              "number": "06.02.02",
+              "title": "由状态方程求零状态传递函数",
+              "body": "取连续时间零初始状态，单边拉普拉斯变换得到 \\(sX=AX+BU\\)。当 \\(sI-A\\) 可逆时，\\(X=(sI-A)^{-1}BU\\)，代入输出方程即得本节公式。初始状态非零时还需加上 \\(C(sI-A)^{-1}x(0)\\)。离散系统零初始状态在相应 Z 变换条件下可得 \\(H(z)=C(zI-A)^{-1}B+D\\)。这些函数式描述外部映射，不总是显示所有内部状态。"
+            },
+            {
+              "number": "06.02.03",
+              "title": "状态坐标不唯一",
+              "body": "如选可逆坐标变换 \\(q=Sx\\)，则 \\[A_q=SAS^{-1},\\quad B_q=SB\\]\\[C_q=CS^{-1},\\quad D_q=D.\\] 同一物理响应可以用不同状态数值表示；对应输入输出函数保持相同。还可能存在非最小实现，即额外状态不影响传递函数。能观测哪些状态以及能通过输入影响哪些状态，是现代控制章节需要进一步讨论的问题。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "单状态模型 \\(\\dot x=-2x+3u\\)，输出 \\(y=4x\\)。求传递函数；再定义新状态 \\(q=2x\\)，写出新模型，并复核传递函数。",
+              "solution": "原模型 \\(A=-2,B=3,C=4,D=0\\)，所以 \\(H(s)=12/(s+2)\\)。换元后 \\(\\dot q=-2q+6u\\)，\\(y=2q\\)，新模型 \\(A_q=-2,B_q=6,C_q=2\\)，仍有 \\(H(s)=12/(s+2)\\)。若原初值为 \\(x(0)=x_0\\)，新初值须为 \\(2x_0\\)。"
+            }
+          ],
+          "example": "单状态模型 \\(\\dot x=-2x+3u\\)，输出 \\(y=4x\\)。求传递函数；再定义新状态 \\(q=2x\\)，写出新模型，并复核传递函数。",
+          "mistake": "状态不必是直接测量值；不同坐标下 A、B、C 可以不同，但对应同一输入输出行为。零初始状态的传递函数不能直接计算任意初值的总响应。",
+          "diagram": "sslink-state"
+        },
+        {
+          "id": "signal-systems-interconnections-sampling-link",
+          "number": "06.03",
+          "title": "连续信号到数字处理的接口模型",
+          "english": "Continuous-to-discrete processing interfaces",
+          "definition": "**连续到离散接口**（Continuous-to-discrete interface）把物理连续信号转换成可由离散算法处理的数值序列。典型链路包括模拟前置滤波、采样、量化与数字处理；若最终需要连续输出，还要数模转换和重建。接口环节会改变系统的数学模型，不能将整条链直接视作任意时间平移下的连续 LTI。",
+          "formula": "\\[x[n]=x_a(nT_s),\\quad f_s=1/T_s\\]\\[\\Omega=\\omega T_s\\pmod{2\\pi}\\]",
+          "sections": [
+            {
+              "number": "06.03.01",
+              "title": "采样时钟决定两个时间尺度",
+              "body": "连续时间输入 \\(x_a(t)\\) 在采样时刻 \\(nT_s\\) 取得序列。理想采样模型先忽略幅值量化和时钟误差，数字处理按离散时间索引运行。若模拟频率为 \\(f\\) Hz，则其角频率 \\(\\omega=2\\pi f\\)（弧度/秒）；采样序列的归一化角频率 \\(\\Omega=2\\pi f/f_s\\)（弧度/样本）。不同的模拟频率可能映射到同一离散频率，例如相差整数倍 \\(f_s\\) 的复指数产生完全相同的采样点。"
+            },
+            {
+              "number": "06.03.02",
+              "title": "接口先限制带宽再谈恢复",
+              "body": "对严格带限于 \\(|f|<f_s/2\\) 且满足常见采样定理条件的信号，理想均匀采样可唯一恢复原波形。若超出该频带，频谱副本可重叠，得到混叠（Aliasing）；数字滤波通常无法从已经混叠的样本识别原始频率。因此前端模拟滤波在采样之前限制带宽，实际设计需要过渡带与误差裕量。具体频谱复制和重建条件请参阅关联的采样知识点；这里关注各模块的作用及模型接口。"
+            },
+            {
+              "number": "06.03.03",
+              "title": "离散算法与重建各自有边界",
+              "body": "幅值量化（Quantization）把样本映射到有限等级，误差不同于混叠。离散 LTI 处理器的 \\(H(e^{j\\Omega})\\) 作用于已有的数字序列；当需要连续输出时，数模保持与重建滤波决定最终模拟波形。即使各个连续/离散滤波器分别是 LTI，固定采样时钟的整个混合系统也不一般地对任意连续时间平移保持时不变。例如输入平移半个采样间隔后，取得的样本不能直接用整数拍延迟表示。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设采样频率为 \\(1000\\,\\mathrm{Hz}\\)。输入分别为 \\(\\cos(2\\pi\\cdot180t)\\) 与 \\(\\cos(2\\pi\\cdot820t)\\)。求两者采样序列，判断能否只凭这些采样区分。",
+              "solution": "180 Hz 对应 \\(\\Omega=0.36\\pi\\)，820 Hz 对应 \\(1.64\\pi=2\\pi-0.36\\pi\\)。因此 \\(\\cos(1.64\\pi n)=\\cos(0.36\\pi n)\\) 对所有整数拍成立，两组样本相同。若信号所需频带确实限制于500 Hz以内，则前端应抑制820 Hz 成分而不是依赖数字滤波在混叠之后将其区分。"
+            }
+          ],
+          "example": "设采样频率为 \\(1000\\,\\mathrm{Hz}\\)。输入分别为 \\(\\cos(2\\pi\\cdot180t)\\) 与 \\(\\cos(2\\pi\\cdot820t)\\)。求两者采样序列，判断能否只凭这些采样区分。",
+          "mistake": "采样与量化不是同一操作；对混叠后的样本仅使用数字滤波不能恢复已经丢失的唯一模拟频率。",
+          "diagram": "sslink-sampling"
+        },
+        {
+          "id": "signal-systems-interconnections-system-identification",
+          "number": "06.04",
+          "title": "由测量推断 LTI 响应的基本思路",
+          "english": "Basic system identification from measurements",
+          "definition": "**系统辨识**（System identification）利用已知输入和实际测得的输出推断某一模型结构中的未知参数或响应，而不是预先假定真实对象的完整内部方程。这里以**有限冲激响应**（Finite impulse response, FIR）的离散线性模型为例，明确实验条件、估计和独立验证之间的区别。",
+          "formula": "\\[y[n]=\\sum_{k=0}^{M-1}h[k]u[n-k]+v[n]\\]\\[\\hat h=\\arg\\min_h\\|Uh-y\\|_2^2\\]",
+          "sections": [
+            {
+              "number": "06.04.01",
+              "title": "先选模型再设计输入激励",
+              "body": "选取长度为 \\(M\\) 的 FIR 模型，把未知冲激响应排列成列向量 \\(h\\)；输入为 \\(u[n]\\)，加性测量误差为 \\(v[n]\\)。将多拍输出写成矩阵关系 \\(y=Uh+v\\)，其中矩阵 \\(U\\) 的第 \\(n\\) 行由对应的当前与过去输入组成。若输入没有提供足够独立的信息，例如稳态恒定输入使各滞后列相同，则可能只能估出系数和，无法分别确定每一个系数。理想单位冲激可以直接观察零状态响应，但真实设备未必能安全、准确地产生理想激励。"
+            },
+            {
+              "number": "06.04.02",
+              "title": "估计残差不是模型真实误差的全部",
+              "body": "普通最小二乘把测量残差平方和最小化；在 \\(U\\) 列满秩且假设适当时，解唯一，可由正规方程 \\(U^TU\\hat h=U^Ty\\) 确定（这里假设实数数据）。数值上通常优先 QR/SVD 而不是显式求逆。若测量含噪声、模型阶数不足或实际对象非线性，即使拟合残差很小，所得模型也可能不适合新的输入。若输入矩阵秩不足，则多个参数可能给出相同预测。统计信号处理中将进一步讨论最小均方与估计条件。"
+            },
+            {
+              "number": "06.04.03",
+              "title": "用新的输入验证而非只看拟合曲线",
+              "body": "训练数据用于确定系数，验证必须使用独立保留的记录或新的实验输入；需核对预测残差、输入范围及时间尺度。图示以同一组测量估出两点响应，再用新序列预测输出并与测量比较。验证通过只说明在已检验的模型结构和输入范围内预测有效，不能证明所有未来情形准确或唯一确定物理系统内部结构。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设无噪声且实际对象是两抽头因果 FIR，初始过去输入为零。已知训练输入 \\(u[0]=1,u[1]=2\\)，输出 \\(y[0]=2,y[1]=5\\)。求两系数；再对独立输入 \\(\\tilde u[0]=2,\\tilde u[1]=-1\\) 预测两拍。",
+              "solution": "训练两行方程为 \\(h[0]=2\\)、\\(2h[0]+h[1]=5\\)，故 \\(h[1]=1\\)。新实验零过去输入，预测 \\(\\tilde y[0]=4\\)，\\(\\tilde y[1]=-2+2=0\\)。只有再与新实验真实测量比较，才能评估泛化；此处无新的实测值，因此只是独立输入的预测示例。"
+            }
+          ],
+          "example": "设无噪声且实际对象是两抽头因果 FIR，初始过去输入为零。已知训练输入 \\(u[0]=1,u[1]=2\\)，输出 \\(y[0]=2,y[1]=5\\)。求两系数；再对独立输入 \\(\\tilde u[0]=2,\\tilde u[1]=-1\\) 预测两拍。",
+          "mistake": "估得一组系数不等于验证了模型；秩不足、噪声相关、模型结构错误和不充分的激励都可能影响结论。",
+          "diagram": "sslink-identify"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -13951,6 +14245,38 @@ window.ATLAS_FOCUS = {
     "syst-initial": {
       "caption": "离散递推例：蓝色零状态，橙色零输入，绿色总响应。每拍三色值之和关系为绿色=蓝色+橙色；纵轴每单位26像素。横轴 0 至4拍。",
       "body": "<path d=\"M25 145L307 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M25 145L25 20\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"46.00,119.00 104.00,106.00 162.00,99.50 220.00,96.25 278.00,94.62\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"119.00\" r=\"3\" fill=\"#345973\"/><circle cx=\"104\" cy=\"106.00\" r=\"3\" fill=\"#345973\"/><circle cx=\"162\" cy=\"99.50\" r=\"3\" fill=\"#345973\"/><circle cx=\"220\" cy=\"96.25\" r=\"3\" fill=\"#345973\"/><circle cx=\"278\" cy=\"94.62\" r=\"3\" fill=\"#345973\"/><polyline points=\"46.00,93.00 104.00,119.00 162.00,132.00 220.00,138.50 278.00,141.75\" fill=\"none\" stroke=\"#A95824\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"93.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"104\" cy=\"119.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"162\" cy=\"132.00\" r=\"3\" fill=\"#A95824\"/><circle cx=\"220\" cy=\"138.50\" r=\"3\" fill=\"#A95824\"/><circle cx=\"278\" cy=\"141.75\" r=\"3\" fill=\"#A95824\"/><polyline points=\"46.00,67.00 104.00,80.00 162.00,86.50 220.00,89.75 278.00,91.38\" fill=\"none\" stroke=\"#087e76\" stroke-width=\"3\"/><circle cx=\"46\" cy=\"67.00\" r=\"3\" fill=\"#087e76\"/><circle cx=\"104\" cy=\"80.00\" r=\"3\" fill=\"#087e76\"/><circle cx=\"162\" cy=\"86.50\" r=\"3\" fill=\"#087e76\"/><circle cx=\"220\" cy=\"89.75\" r=\"3\" fill=\"#087e76\"/><circle cx=\"278\" cy=\"91.38\" r=\"3\" fill=\"#087e76\"/><text x=\"46\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"104\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"162\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"220\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"278\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"14\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"14\" y=\"72\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text>"
+    },
+    "signals-sample-grid": {
+      "caption": "连续曲线选取 0、0.5、1、1.5 秒四个等间隔时刻的值，按同一幅值比例画成离散样本 n=0,1,2,3。连续时刻标记对应下图索引；画样本点而不是默认插值。",
+      "body": "<text x=\"9\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">连续曲线</text><line x1=\"42\" y1=\"72\" x2=\"303\" y2=\"72\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"42\" y1=\"72\" x2=\"42\" y2=\"26\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"64\" y1=\"65\" x2=\"278\" y2=\"28\" stroke=\"#075e92\" stroke-width=\"2.7\"/><circle cx=\"64\" cy=\"65.0\" r=\"4\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"2\"/><circle cx=\"128\" cy=\"53.93457943925234\" r=\"4\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"2\"/><circle cx=\"192\" cy=\"42.86915887850468\" r=\"4\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"2\"/><circle cx=\"256\" cy=\"31.80373831775701\" r=\"4\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"9\" y=\"99\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">离散样本</text><line x1=\"42\" y1=\"148\" x2=\"303\" y2=\"148\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"64\" y1=\"148\" x2=\"64\" y2=\"141.0\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"64\" cy=\"141.0\" r=\"4\" fill=\"#087065\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"64\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"128\" y1=\"148\" x2=\"128\" y2=\"129.93457943925233\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"128\" cy=\"129.93457943925233\" r=\"4\" fill=\"#087065\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"128\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><line x1=\"192\" y1=\"148\" x2=\"192\" y2=\"118.86915887850468\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"192\" cy=\"118.86915887850468\" r=\"4\" fill=\"#087065\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"192\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"256\" y1=\"148\" x2=\"256\" y2=\"107.80373831775701\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"256\" cy=\"107.80373831775701\" r=\"4\" fill=\"#087065\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"256\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"310\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text>"
+    },
+    "signals-step-impulse": {
+      "caption": "阶跃在零点前为0、零点后为1；冲激箭头在零时刻、标注单位面积，而非普通函数高度。离散冲激不同，它在 n=0 的普通样本值就是1。",
+      "body": "<text x=\"10\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">连续阶跃</text><line x1=\"25\" y1=\"65\" x2=\"306\" y2=\"65\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"35\" y1=\"65\" x2=\"150\" y2=\"65\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"150\" y1=\"37\" x2=\"300\" y2=\"37\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"150\" y1=\"65\" x2=\"150\" y2=\"37\" stroke=\"#075e92\" stroke-width=\"1.5\"/><text x=\"165\" y=\"84\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"303\" y=\"84\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text><text x=\"10\" y=\"104\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">连续冲激</text><line x1=\"25\" y1=\"148\" x2=\"306\" y2=\"148\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"150\" y1=\"148\" x2=\"150\" y2=\"107\" stroke=\"#087065\" stroke-width=\"2.5\"/><path d=\"M143 116 L150 106 L157 116\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><text x=\"205\" y=\"121\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">面积 1</text><text x=\"165\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"303\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text>"
+    },
+    "signals-reversed-window": {
+      "caption": "x(t)=t 的非零线段为 [1,3)，经 y(t)=x(1−2t) 变为 (−1,0]；开圆点表示不含端点，实圆表示含端点。两行时间原点对齐，每时间单位50像素、每幅值单位17像素；零段由横轴表示。",
+      "body": "<text x=\"10\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">原信号</text><line x1=\"25\" y1=\"76\" x2=\"306\" y2=\"76\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"120\" y1=\"72\" x2=\"120\" y2=\"80\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"59\" x2=\"270\" y2=\"25\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"170\" cy=\"59\" r=\"4\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"2\"/><circle cx=\"270\" cy=\"25\" r=\"4\" fill=\"white\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"120\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"170\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"270\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"306\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text><text x=\"205\" y=\"117\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">变换后</text><line x1=\"25\" y1=\"151\" x2=\"306\" y2=\"151\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"120\" y1=\"147\" x2=\"120\" y2=\"155\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"70\" y1=\"100\" x2=\"120\" y2=\"134\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"70\" cy=\"100\" r=\"4\" fill=\"white\" stroke=\"#087065\" stroke-width=\"2\"/><circle cx=\"120\" cy=\"134\" r=\"4\" fill=\"#087065\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"70\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"120\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"306\" y=\"171\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text>"
+    },
+    "signals-energy-power": {
+      "caption": "上图幅值2、持续2秒的有限脉冲，能量8、平均功率0；下图恒定幅值2，能量无限、平均平方4。两图幅值单位比例相同，下图恒值不限于显示窗口。",
+      "body": "<text x=\"9\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">有限脉冲</text><line x1=\"25\" y1=\"73\" x2=\"305\" y2=\"73\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"100\" y1=\"73\" x2=\"100\" y2=\"36\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"100\" y1=\"36\" x2=\"220\" y2=\"36\" stroke=\"#075e92\" stroke-width=\"3\"/><line x1=\"220\" y1=\"36\" x2=\"220\" y2=\"73\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"100\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"220\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"306\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text><text x=\"9\" y=\"106\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">恒定信号</text><line x1=\"25\" y1=\"150\" x2=\"305\" y2=\"150\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"35\" y1=\"113\" x2=\"300\" y2=\"113\" stroke=\"#087065\" stroke-width=\"3\"/><text x=\"220\" y=\"139\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">持续延伸</text><text x=\"306\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">t</text>"
+    },
+    "sslink-blocks": {
+      "caption": "三种互连：上方串联，中间并联（两路径相加），下方负反馈（返回信号在比较点相减）。路径标注明确，图中未显示初始状态。",
+      "body": "<rect x=\"64\" y=\"5\" width=\"69\" height=\"32\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"181\" y=\"5\" width=\"69\" height=\"32\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"99\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">H₁</text><text x=\"215\" y=\"28\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">H₂</text><path d=\"M12 21L64 21\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M64 21L57.85692206676739 24.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M64 21L57.85692206676739 17.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M133 21L181 21\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M181 21L174.8569220667674 24.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M181 21L174.8569220667674 17.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 21L316 21\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 21L309.85692206676737 24.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 21L309.85692206676737 17.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"105\" y=\"45\" width=\"75\" height=\"27\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"105\" y=\"78\" width=\"75\" height=\"27\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"142\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">H₁</text><text x=\"142\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">H₂</text><path d=\"M15 76L45 76\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M45 58L45 91\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M45 58L105 58\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M105 58L98.8569220667674 61.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M105 58L98.8569220667674 54.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M45 91L105 91\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M105 91L98.8569220667674 94.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M105 91L98.8569220667674 87.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M180 58L235 58\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 58L235 66\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 66L231.64402122977057 59.85692206676739\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 66L238.35597877022943 59.85692206676739\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M180 91L235 91\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 91L235 86\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 86L238.35597877022943 92.1430779332326\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M235 86L231.64402122977057 92.1430779332326\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"235\" cy=\"76\" r=\"10\" stroke=\"#527DA6\" fill=\"#F9FBFE\"/><text x=\"235\" y=\"82\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M245 76L316 76\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 76L309.85692206676737 79.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 76L309.85692206676737 72.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"121\" y=\"113\" width=\"62\" height=\"27\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"152\" y=\"133\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">G</text><path d=\"M15 125L70 125\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M70 125L63.85692206676739 128.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M70 125L63.85692206676739 121.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><circle cx=\"80\" cy=\"125\" r=\"10\" stroke=\"#527DA6\" fill=\"#F9FBFE\"/><text x=\"80\" y=\"131\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">+</text><path d=\"M90 125L121 125\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M121 125L114.8569220667674 128.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M121 125L114.8569220667674 121.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M183 125L316 125\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 125L309.85692206676737 128.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M316 125L309.85692206676737 121.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M260 125L260 155\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"143\" y=\"145\" width=\"60\" height=\"25\" rx=\"7\" fill=\"#D2EDE3\" stroke=\"#7097B7\"/><text x=\"173\" y=\"164\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F</text><path d=\"M260 155L203 155\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M203 155L209.1430779332326 151.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M203 155L209.1430779332326 158.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M143 155L80 155\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M80 155L80 135\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M80 135L83.35597877022943 141.1430779332326\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M80 135L76.64402122977057 141.1430779332326\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"63\" y=\"147\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−</text>"
+    },
+    "sslink-state": {
+      "caption": "状态坐标变化的例子：同一输入 u 在两套坐标中分别遵从不同的状态方程，输出相同；q=2x 只是状态重标度，而非新增系统。",
+      "body": "<rect x=\"56\" y=\"21\" width=\"140\" height=\"51\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"126\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ẋ=−2x+3u</text><text x=\"126\" y=\"65\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">y=4x</text><path d=\"M15 47L56 47\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M56 47L49.85692206676739 50.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M56 47L49.85692206676739 43.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"22\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">u</text><path d=\"M196 47L309 47\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M309 47L302.85692206676737 50.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M309 47L302.85692206676737 43.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"264\" y=\"36\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">y</text><rect x=\"56\" y=\"98\" width=\"140\" height=\"51\" rx=\"7\" fill=\"#D2EDE3\" stroke=\"#7097B7\"/><text x=\"126\" y=\"120\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">q̇=−2q+6u</text><text x=\"126\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">y=2q</text><path d=\"M15 124L56 124\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M56 124L49.85692206676739 127.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M56 124L49.85692206676739 120.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"22\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">u</text><path d=\"M196 124L309 124\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M309 124L302.85692206676737 127.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M309 124L302.85692206676737 120.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"264\" y=\"113\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">y</text><text x=\"245\" y=\"86\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出相同</text>"
+    },
+    "sslink-sampling": {
+      "caption": "典型接口流程：模拟前滤波→采样→量化→数字算法；若输出仍为模拟量，还要求数模及重建。图按信号方向排列，区分混叠发生前后的处理。",
+      "body": "<rect x=\"14\" y=\"12\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"81\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">模拟前滤波</text><rect x=\"179\" y=\"12\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"246\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">采样</text><path d=\"M148 32L179 32\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M179 32L172.8569220667674 35.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M179 32L172.8569220667674 28.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"179\" y=\"66\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#D2EDE3\" stroke=\"#7097B7\"/><text x=\"246\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">量化</text><path d=\"M246 52L246 66\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M246 66L242.64402122977057 59.85692206676739\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M246 66L249.35597877022943 59.85692206676739\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"14\" y=\"66\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#D2EDE3\" stroke=\"#7097B7\"/><text x=\"81\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">数字算法</text><path d=\"M179 86L148 86\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M148 86L154.1430779332326 82.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M148 86L154.1430779332326 89.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"14\" y=\"120\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"81\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">数模转换</text><path d=\"M81 106L81 120\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M81 120L77.64402122977057 113.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M81 120L84.35597877022943 113.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"179\" y=\"120\" width=\"134\" height=\"40\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"246\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">重建滤波</text><path d=\"M148 140L179 140\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M179 140L172.8569220667674 143.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M179 140L172.8569220667674 136.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/>"
+    },
+    "sslink-identify": {
+      "caption": "二抽头 FIR 例：绿框用训练输入 [1,2] 与输出 [2,5] 估系数 [2,1]；下方独立输入 [2,−1] 得预测 [4,0]，尚需真实测量进行验证。",
+      "body": "<rect x=\"13\" y=\"15\" width=\"140\" height=\"45\" rx=\"7\" fill=\"#D2EDE3\" stroke=\"#7097B7\"/><text x=\"83\" y=\"32\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">训练输入输出</text><text x=\"83\" y=\"54\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">[1,2] / [2,5]</text><rect x=\"184\" y=\"15\" width=\"133\" height=\"45\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"250\" y=\"32\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">估计系数</text><text x=\"250\" y=\"54\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">[2,1]</text><path d=\"M153 37L184 37\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M184 37L177.8569220667674 40.35597877022942\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M184 37L177.8569220667674 33.64402122977058\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"13\" y=\"79\" width=\"140\" height=\"42\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"83\" y=\"96\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">新输入</text><text x=\"83\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">[2,−1]</text><rect x=\"184\" y=\"79\" width=\"133\" height=\"42\" rx=\"7\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"250\" y=\"96\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">预测输出</text><text x=\"250\" y=\"118\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">[4,0]</text><path d=\"M153 100L184 100\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M184 100L177.8569220667674 103.35597877022943\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M184 100L177.8569220667674 96.64402122977057\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 60L250 79\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 79L246.64402122977057 72.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 79L253.35597877022943 72.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 121L250 140\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 140L246.64402122977057 133.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 140L253.35597877022943 133.8569220667674\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><text x=\"250\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">对照新测量</text>"
     }
   }
 };
