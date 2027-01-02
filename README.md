@@ -25,11 +25,11 @@
 - 交互实验将参数、图形与计算结果联动，便于观察数学关系及工程含义。
 - 知识点采用稳定标识与共享正文，避免同一基础概念在不同学科重复维护。
 
-项目仍在持续建设。学科地图展示整体规划，不代表全部讲义已经编写完成。
+项目仍在持续建设。学科地图展示整体规划，不代表全部讲义已经编写完成。 本阶段内容任务按[开发重点与路线](docs/development-roadmap.md)安排。
 
 ## 本地阅读
 
-权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站使用固定发布源 [`publish`](https://github.com/cccccrz/elettronica-open-atlas/tree/publish)，已验证 R44.1 发布提交 [`f7130d6add9a6dd1f2dd071222ce7e64f1d303af`](https://github.com/cccccrz/elettronica-open-atlas/commit/f7130d6add9a6dd1f2dd071222ce7e64f1d303af)，包含 422 个可读知识点、96 个完整章节、660 个待建知识点。离线阅读请优先下载[该精确提交的 ZIP](https://github.com/cccccrz/elettronica-open-atlas/archive/f7130d6add9a6dd1f2dd071222ce7e64f1d303af.zip)，解压后直接在浏览器打开 `index.html`；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。`main` 的 ZIP 可能比正式站更新；历史 [R33](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33) 和 [R32](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32) 快照保留。
+权威协作基线为 `main`，包含现行已审查内容和项目文档。当前正式网站使用固定发布源 [`publish`](https://github.com/cccccrz/elettronica-open-atlas/tree/publish)，已验证 R44.2 发布提交 [`fc04a5c5c2882721bc803330c24a1184c11dfa3a`](https://github.com/cccccrz/elettronica-open-atlas/commit/fc04a5c5c2882721bc803330c24a1184c11dfa3a)，包含 422 个可读知识点、96 个完整章节、660 个待建知识点。离线阅读请优先下载[该精确提交的 ZIP](https://github.com/cccccrz/elettronica-open-atlas/archive/fc04a5c5c2882721bc803330c24a1184c11dfa3a.zip)，解压后直接在浏览器打开 `index.html`；数学渲染、图解及交互资源均随站点提供，无需 CDN、账户或在线服务。`main` 的 ZIP 可能比正式站更新；历史 [R33](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r33) 和 [R32](https://github.com/cccccrz/elettronica-open-atlas/tree/release-focus-r32) 快照保留。
 
 ## 参与贡献
 

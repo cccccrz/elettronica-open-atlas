@@ -27,7 +27,7 @@ The learning materials are currently written primarily in Chinese, with English 
 - Interactive laboratories connect parameters, visuals, and computed results to clarify mathematical relationships and engineering meaning.
 - Stable knowledge-point identifiers and shared text avoid maintaining duplicate explanations across subjects.
 
-The project is under active development. The subject map is a roadmap, not a claim that every planned lesson is complete.
+The project is under active development. The subject map is a roadmap, not a claim that every planned lesson is complete. See the [development priorities](docs/development-roadmap.md#english-summary) for the current content-building order.
 
 ## Read offline
 
