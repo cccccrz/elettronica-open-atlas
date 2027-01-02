@@ -15604,6 +15604,226 @@ window.ATLAS_FOCUS = {
           "diagram": "be-gates"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "digital-electronics-combinational",
+      "chapterTitle": "组合逻辑功能块",
+      "intro": "承接既有03.01组合逻辑与真值表，进一步沿选择、运算和非理想时序三条主线理解功能块。先读稳定逻辑，再结合传播延迟分析实际实现。",
+      "lessons": [
+        {
+          "id": "digital-electronics-combinational-mux-decoder",
+          "title": "多路选择器、译码器与编码器",
+          "english": "Multiplexer, decoder and encoder",
+          "number": "03.02",
+          "definition": "**多路选择器**（Multiplexer, MUX）根据选择码将多路数据中的一路送往共同输出。**译码器**（Decoder）将输入码转换为对应输出线的激活状态；**编码器**（Encoder）则将符合约定的激活线转换成一个编码。这里均采用正逻辑、有效高、稳定二值输入的理想功能模型。",
+          "formula": "\\[Y=\\bigvee_{k=0}^{3}(e_k\\land D_k)\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "从二选一到四选一",
+              "body": "承接03.01的二选一电路。四选一的输入数据为\\(D_0,D_1,D_2,D_3\\)，两位选择码\\(S_1S_0\\)取00、01、10、11时，输出依序为\\(D_0,D_1,D_2,D_3\\)。可用三个二选一组成：前两组共享低位选择码\\(S_0\\)，最后一级用高位\\(S_1\\)选择组。图中上半是选择对应关系，不是零延迟电路图。实际多位数据可并联若干相同单比特选择器，共用选择码。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "二到四译码和独热输出",
+              "body": "**独热编码**（One-hot encoding）表示多根线恰有一根为1。二到四无使能、有效高译码器把选择码变成四根独热线：\\[e_0=\\neg S_1\\land\\neg S_0\\]\\[e_1=\\neg S_1\\land S_0\\]\\[e_2=S_1\\land\\neg S_0\\]\\[e_3=S_1\\land S_0\\]因此四选一可由译码器、四个与门及一个或门实现；每个稳定输入仅有选中的那项通过。实际器件还可能使用有效低输出或使能输入，必须按约定重新读真值表。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "编码器需要声明多位激活的策略",
+              "body": "无优先级的四到二独热编码器仅在一根激活线为1的条件下才定义唯一反向映射，例如\\(e_2=1\\)时输出10。表达式\\(S_1=e_2\\lor e_3\\)、\\(S_0=e_1\\lor e_3\\)适用于该约束；全零不能等同于输入0有效，多个1也不满足此模型。**优先编码器**（Priority encoder）另外规定多路同时激活时哪一路胜出，例如最高编号优先，通常另有有效标志以区分全零输入。不能仅凭普通编码器的位数认定有优先规则。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "四路数据依次为1、0、1、0，选择码10。写出四个译码输出、选择器输出以及在独热约定下编码器的返回码。",
+              "solution": "码10代表索引2，译码输出按\\((e_0,e_1,e_2,e_3)\\)顺序为(0,0,1,0)；四路与门只有第2项可能非零，\\(Y=D_2=1\\)。对这个独热码作反向编码，\\(S_1=1,S_0=0\\)，得到10。若改为两条线同时为1，普通独热编码器不保证合法返回。"
+            }
+          ],
+          "example": "四路数据依次为1、0、1、0，选择码10。写出四个译码输出、选择器输出以及在独热约定下编码器的返回码。",
+          "mistake": "译码器不是数据选择器；译码输出用于表示选择地址，MUX 输出则是地址选中的数据值。",
+          "diagram": "combinational-select"
+        },
+        {
+          "id": "digital-electronics-combinational-adder-alu",
+          "title": "加减器、比较器及 ALU",
+          "english": "Adder, subtractor, comparator and ALU",
+          "number": "03.03",
+          "definition": "**全加器**（Full adder）将两个同权位和来自低一位的进位相加，输出当前和位与高一位进位。**算术逻辑单元**（Arithmetic logic unit, ALU）根据操作码选择算术及逻辑功能等结果，常同时产生标志位；具体支持的功能和标志语义由接口规范决定。",
+          "formula": "\\[s=a\\oplus b\\oplus c_{in}\\]\\[c_{out}=ab\\lor((a\\oplus b)c_{in})\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "从一位半加器到完整加法",
+              "body": "**半加器**（Half adder）只处理两输入位，和位为异或、进位为与。全加器额外处理进位输入：当三个输入有奇数个1，当前和位为1；至少两个1，高位进位为1。式中的并列乘积表示逻辑与。逐位构造得到\\(a+b+c_{in}=s+2c_{out}\\)（此式是普通整数运算）。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "串行进位与扩展字长",
+              "body": "**串行进位加法器**（Ripple-carry adder）把低位全加器的进位输出接到下一位，最低位进位通常为0；最高位进位可作为无符号加法进位。传播延迟沿依赖链累积，实际最长路径取决于门实现与输入变化。先计算每位传播\\(p_i=a_i\\oplus b_i\\)及生成\\(g_i=a_ib_i\\)，则\\(c_{i+1}=g_i\\lor p_i c_i\\)；展开多位进位关系可构造并行进位网络，可能以更多硬件减少等待时间，不保证任意实现都更快。补码溢出不同于末端进位，见数字抽象与数值表示01.03。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "共享数据通路的减法和比较",
+              "body": "加减器可通过操作选择位控制逐位异或\\(b_i\\)并令最低位进位等于该控制位：控制0为\\(A+B\\)，控制1为\\(A+\\neg B+1\\)，结果按固定字长取模。**比较器**（Comparator）输出两个数的相等或次序关系；相等可以检查各位是否都相同，无符号与补码的大小比较却不同。若用固定宽度减法结果判断补码小于，且\\(N\\)为结果符号位标志、\\(V\\)为该次减法的补码溢出标志，则\\(A<B\\)等价于\\(N\\oplus V=1\\)；减法可能溢出时不能只看符号位。ALU可对加减、按位逻辑、比较等结果使用选择器输出，标志应按每个操作的定义更新。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "4位0011与0101相加，分别列出最低位到最高位的和位和进位，求稳定输出并判断补码溢出。",
+              "solution": "最低位进位0：位0为1+1+0=2，和0、进位1；位1为1+0+1=2，和0、进位1；位2为0+1+1=2，和0、进位1；位3为0+0+1=1，和1、进位0。因此结果1000，末端进位0；补码3+5=8超过4位补码最大7，发生溢出。ALU中的无符号进位与补码溢出仍需分别处理。"
+            }
+          ],
+          "example": "4位0011与0101相加，分别列出最低位到最高位的和位和进位，求稳定输出并判断补码溢出。",
+          "mistake": "加法器最高位进位不直接表示补码溢出；ALU并不是每种操作都必须提供同样含义的标志。",
+          "diagram": "combinational-ripple"
+        },
+        {
+          "id": "digital-electronics-combinational-hazards",
+          "title": "静态冒险、动态冒险与传播延迟",
+          "english": "Static and dynamic hazards and propagation delay",
+          "number": "03.04",
+          "definition": "**传播延迟**（Propagation delay）是输入变化到相应输出变化的时间，实际由器件、负载、边沿方向等决定。**逻辑冒险**（Logic hazard）是路径到达延迟不同可能导致的不期望过渡；毛刺是实际出现的脉冲，不同实现的稳定真值表相同也不代表瞬态相同。",
+          "formula": "\\[F=AB\\lor\\overline A C\\]\\[F=AB\\lor\\overline A C\\lor BC\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "静态冒险中的瞬间断路",
+              "body": "**静态1冒险**（Static-1 hazard）指输出本应在某次输入变化过程中保持1，却可能短暂变0；**静态0冒险**（Static-0 hazard）是本应保持0却可能短暂变1。取函数\\(F=AB\\lor\\overline A C\\)，令\\(B=C=1\\)固定，只改变\\(A\\)由1为0。稳定端点均为1。若原与项\\(AB\\)先下降，而反相路径上的\\(\\overline A C\\)稍后才上升，两项可能暂时同时为0，在或门未滤除该脉冲时产生低毛刺。实际是否出现及宽度与路径延迟、门的脉冲响应有关。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "共识项在指定条件下消除静态1冒险",
+              "body": "原式加入**共识项**（Consensus term）\\(BC\\)。布尔代数证明：\\(BC=ABC\\lor\\overline A BC\\)，两项分别已经被\\(AB\\)、\\(\\overline A C\\)包含，因此稳定真值表不变。当\\(B=C=1\\)且仅\\(A\\)切换时，新项持续等于1，可覆盖原两项交接的空档。该结论针对指定两级与或实现及单输入变化且其他输入已稳定的条件；任意多输入同时变化、多级逻辑与实际电路时序不能凭这一项自动保证无毛刺。静态0冒险可对偶地在两级或与形式中分析。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "动态冒险与实际采样",
+              "body": "**动态冒险**（Dynamic hazard）指输出本应发生一次逻辑变化，却可能反复变化多次，例如应0→1却经历0→1→0→1。多条不同延迟路径及多级组合可能出现这种现象。图中使用理想传输延迟（Transport delay）示意：两与项下降/上升时刻分别1和3 ns，末级或门延迟设1 ns，因此输出的低脉冲发生在2至4 ns；若门有惯性延迟（Inertial delay）可能抑制短脉冲，图不代表真实器件的实测波形。同步系统在正确满足建立/保持时间的采样点读稳定值，并非所有毛刺都自动无害，例如异步使能或时钟路径不能直接套用这种假设。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "保持 B=C=1，A 由1变0；假设 AB 在1 ns下降、反相与项在3 ns上升、理想或门传输延迟1 ns。求原输出低脉冲区间及加入共识项后的结果。",
+              "solution": "两项同时为0的区间为\\([1,3)\\ \\mathrm{ns}\\)。末级理想传输延迟1 ns，原输出低脉冲区间为\\([2,4)\\ \\mathrm{ns}\\)，脉宽2 ns。共识项\\(BC=1\\)已稳定，末级或运算保持1，所以在规定模型及单输入条件下不出现这个脉冲。真实电路是否传播这种短脉冲还需要门延迟模型或测量。"
+            }
+          ],
+          "example": "保持 B=C=1，A 由1变0；假设 AB 在1 ns下降、反相与项在3 ns上升、理想或门传输延迟1 ns。求原输出低脉冲区间及加入共识项后的结果。",
+          "mistake": "零延迟布尔真值表无法检验瞬态毛刺；消除一个静态冒险也不代表消除所有动态或多输入冒险。",
+          "diagram": "combinational-hazard"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "digital-electronics-sequential",
+      "chapterTitle": "时序逻辑、计数与控制状态机",
+      "intro": "由锁存与边沿采样区分存储机制，再理解寄存器、计数及状态机的同步更新；保留既有有限状态机基础，重点补充器件行为和输出时序。",
+      "lessons": [
+        {
+          "id": "digital-electronics-sequential-latches-flipflops",
+          "title": "锁存器与触发器",
+          "english": "Latches and flip-flops",
+          "number": "04.01",
+          "definition": "**锁存器**（Latch）在使能电平有效期间可随输入变化，并在无效期间保持此前状态。**触发器**（Flip-flop）通常在指定时钟边沿采样输入，边沿之间保持状态。两者都能存储一位，但更新时刻不同。",
+          "formula": "\\[Q^+=\\begin{cases}D&E=1\\\\Q&E=0\\end{cases}\\]\\[Q(t_k^+)=D(t_k^-)\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "高电平透明的 D 锁存器",
+              "body": "这里以高有效使能 E 为例：E=1 时输出跟随 D（理想逻辑，实际有延迟）；E=0 时输出保持。当使能由1变0时，锁存关窗之前的有效数据被保留。锁存器不是只在 E 上升沿改变，透明窗内的后续输入变化也会反映到输出。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "上升沿 D 触发器",
+              "body": "设\\(t_k\\)为时钟上升沿时刻。理想模型在边沿读取 D 的稳定值，边沿后更新 Q；下降沿和高电平期间的其他时刻不采样。上式第二行专指上升沿 D 触发器，第一行专指高有效 D 锁存器。实际器件还存在非零的时钟到输出延迟。图中两者初态均0，D 在时钟高电平中间变化，用于直观比较。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "采样条件与跨时钟风险",
+              "body": "触发器要求采样边沿前的建立时间（Setup time）和边沿后的保持时间（Hold time）满足器件要求；锁存器也有自己的关窗采样时序约束。若条件违反，输出可能出现不确定延迟或亚稳态，不能把理想采样关系当作物理保证。完整约束和异步输入处理见同步时序与时钟域章节。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "初态均为0，时钟在 t=1、4 上升，t=3、6 下降；D 在 t=2 变1、t=5 变0。求高电平透明锁存器及上升沿触发器的理想输出变化。",
+              "solution": "锁存器在 E=1 的两个窗口 [1,3)、[4,6) 中可跟随 D，因此 t=2 变1、t=5 变0。触发器 t=1 采到0不变，t=4 采到1才改变；t=5 没有上升沿，即使 D 变0，Q 仍保持1。下一次上升沿若 D 仍为0才会更新为0。"
+            }
+          ],
+          "example": "初态均为0，时钟在 t=1、4 上升，t=3、6 下降；D 在 t=2 变1、t=5 变0。求高电平透明锁存器及上升沿触发器的理想输出变化。",
+          "mistake": "锁存器的有效电平不是单一采样边沿；时序约束违例时不能使用理想状态公式推定可靠物理输出。",
+          "diagram": "seq-latch"
+        },
+        {
+          "id": "digital-electronics-sequential-register-counter",
+          "title": "寄存器、移位寄存器及计数器",
+          "english": "Registers, shift registers and counters",
+          "number": "04.02",
+          "definition": "**寄存器**（Register）由多个存储位组成，用于在时钟边沿保存并行数据。**移位寄存器**（Shift register）将旧状态各位按指定方向移位，并引入新位；**计数器**（Counter）则按计数规律更新状态。",
+          "formula": "\\[Q^+=\\begin{cases}0&R=1\\\\D&R=0,E=1\\\\Q&R=0,E=0\\end{cases}\\]\\[q^+=(q+1)\\bmod 2^N\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "同步使能和复位",
+              "body": "本文约定上升沿触发、高有效同步复位 R、使能 E，且复位优先于使能。同步复位只在有效边沿更新状态；异步复位则可不等边沿就改变状态，是不同设计。对 N 位并行寄存器，第一行公式中的0代表全零字，D 表示完整新输入。实际设计必须明确复位类型、极性和控制优先级。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "移位方向以位号为准",
+              "body": "以四位寄存器\\((q_3,q_2,q_1,q_0)\\)从左到右为高位到低位。右移并将串行输入 S 放入最高位时，\\[Q^+=(S,q_3,q_2,q_1).\\]例如旧状态1011，S=0，边沿后变0101。所有右侧量取自边沿前状态；不能在程序中先更新某位，再把新值当作另一位的旧输入。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "计数、模与溢回",
+              "body": "一个 N 位无符号二进制加计数器有\\(2^N\\)种状态。使能时每个有效边沿加1，达到全1再加1回到0；禁用时保持旧值，复位时清零。若需要模 M 计数器且\\(M<2^N\\)，必须定义到\\(M-1\\)时的回转和非法状态恢复策略，不能假设普通 N 位加法会自动实现任意模。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两位计数器初态00，连续五个上升沿的 (E,R) 依次为 (1,0)、(1,0)、(0,0)、(1,0)、(1,1)。求每次边沿后的状态，再说明若第五沿不复位会怎样。",
+              "solution": "依次为01、10、10、11、00。第三沿禁用保持10，第五沿复位优先，虽然 E=1 也清零。若第五沿 R=0，11 加1同样溢回00；两条路径输出恰好相同，但原因不同，验证复位优先还应另测从非11状态同时置 E=1、R=1 的情形。"
+            }
+          ],
+          "example": "两位计数器初态00，连续五个上升沿的 (E,R) 依次为 (1,0)、(1,0)、(0,0)、(1,0)、(1,1)。求每次边沿后的状态，再说明若第五沿不复位会怎样。",
+          "mistake": "使能不是独立时钟；同步复位不会在两个边沿之间立即清零。不要从位宽推断任意模数。",
+          "diagram": "seq-counter"
+        },
+        {
+          "id": "digital-electronics-sequential-fsm-design",
+          "title": "Mealy/Moore 控制器设计及状态编码",
+          "english": "Mealy/Moore controller design and state encoding",
+          "number": "04.04",
+          "definition": "既有“有限状态机”知识点给出了状态转移与输出的基本定义。这里重点是把可辨识的历史信息变成有限状态和明确转移表：**Moore 型**输出只依赖当前状态，**Mealy 型**还依赖当前输入。比较两者需要明确输出是在采样边沿之前还是之后观察。",
+          "formula": "\\[s_{n+1}=F(s_n,u_n)\\]\\[y_{M,n}=G(s_n),\\quad y_{E,n}=H(s_n,u_n)\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "从连续两个 1 的检测要求出发",
+              "body": "定义每个上升沿采样输入位，检测最近两个已采样位均为1；允许重叠，例如111的后两个沿均检测成功。Moore 状态 S0/S1/S2 分别记连续尾部1的个数0/1/至少2。输入0时三状态都回 S0；输入1时 S0→S1、S1→S2、S2→S2。S2输出1，其余0。Mealy 仅需 E0/E1 记前一采样位，当前输入1且 E1时组合输出1。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "边沿前后必须说清",
+              "body": "令\\(s_n\\)表示第 n 个上升沿之前的状态，\\(u_n\\)表示该沿采样输入。Moore 边沿前输出\\(G(s_n)\\)，边沿后输出\\(G(s_{n+1})\\)；Mealy 在边沿前可已由旧状态和当前输入得到\\(H(s_n,u_n)\\)，不等同于边沿后重新组合的值。理想模型假设输入已经满足时序约束；若要求输出无组合毛刺或与时钟严格对齐，可额外注册输出，但观察延迟会改变。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "状态编码和复位",
+              "body": "Moore 三状态可用两位二进制编码00、01、10，11为未用；也可用三位 one-hot 编码。编码选择影响逻辑路径、资源和可恢复性，不能简单断定哪一个永远快。复位应将初态设为 S0/E0；真实 RTL 还需决定非法编码处理和时序保证。本章程序只枚举合法抽象状态，使用同步复位更新；Mealy 示例输出没有另外用复位信号屏蔽，因此复位边沿前仍可能看到此前输入驱动的输出。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "同步复位后输入序列为1、1、1、0。对上述重叠检测器列出 Moore 每个边沿后的状态/输出，及 Mealy 每个边沿前的输出。",
+              "solution": "Moore 沿后状态依次 S1、S2、S2、S0，沿后输出为0、1、1、0。Mealy 沿前旧状态依次 E0、E1、E1、E1，当前输入为1、1、1、0，故沿前组合输出也为0、1、1、0。两列数值相同但观察时刻不同，不能据此推断电路延迟完全相同。图中状态表包含全部合法状态与输入组合。"
+            }
+          ],
+          "example": "同步复位后输入序列为1、1、1、0。对上述重叠检测器列出 Moore 每个边沿后的状态/输出，及 Mealy 每个边沿前的输出。",
+          "mistake": "Mealy 并不保证任何时候都早一整周期；应明确输入变化、状态更新及输出观察的时间约定。",
+          "diagram": "seq-fsm"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -16874,6 +17094,30 @@ window.ATLAS_FOCUS = {
     "be-gates": {
       "caption": "两个二输入 NAND 的功能方框图。第一级 P=(AB)′，第二级 F=(CP)′=C′+AB。与实际门符号等价，此图仅表示逻辑连接。",
       "body": "<rect x=\"60\" y=\"25\" width=\"97\" height=\"51\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"2\"/><rect x=\"195\" y=\"83\" width=\"98\" height=\"51\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"38\" x2=\"60\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"63\" x2=\"60\" y2=\"63\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"157\" y1=\"50\" x2=\"175\" y2=\"50\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"175\" y1=\"50\" x2=\"175\" y2=\"96\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"175\" y1=\"96\" x2=\"195\" y2=\"96\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"121\" x2=\"195\" y2=\"121\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"293\" y1=\"108\" x2=\"314\" y2=\"108\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"18\" y=\"44\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A</text><text x=\"18\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B</text><text x=\"18\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">C</text><text x=\"108\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">NAND</text><text x=\"244\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">NAND</text><text x=\"322\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F</text><text x=\"175\" y=\"39\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P</text><text x=\"165\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F=C′+AB</text>"
+    },
+    "combinational-select": {
+      "caption": "四选一和有效高二到四译码器的稳定选择关系。独热线顺序 e0、e1、e2、e3；绿色行对应例题选择码10。",
+      "body": "<text x=\"53\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">选择码</text><text x=\"158\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">独热线</text><text x=\"276\" y=\"21\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">数据输出</text><rect x=\"8\" y=\"31\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"53\" y=\"53\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">00</text><text x=\"158\" y=\"53\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1 0 0 0</text><text x=\"276\" y=\"53\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">D0</text><rect x=\"8\" y=\"65\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"53\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">01</text><text x=\"158\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0 1 0 0</text><text x=\"276\" y=\"87\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">D1</text><rect x=\"8\" y=\"99\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"53\" y=\"121\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"158\" y=\"121\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0 0 1 0</text><text x=\"276\" y=\"121\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">D2</text><rect x=\"8\" y=\"133\" width=\"314\" height=\"31\" rx=\"3\" fill=\"#edf3fa\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"53\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">11</text><text x=\"158\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0 0 0 1</text><text x=\"276\" y=\"155\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">D3</text>"
+    },
+    "combinational-ripple": {
+      "caption": "四位串行进位加法器（FA 为全加器）：最低位初始进位0，绿色线把每位进位输出连到更高一位的输入；右端 C 为末端进位。每位两操作数从上方进入，和位从下方输出。",
+      "body": "<rect x=\"25\" y=\"72\" width=\"56\" height=\"40\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"53\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">FA0</text><line x1=\"53\" y1=\"45\" x2=\"53\" y2=\"72\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"53\" y=\"41\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">a0,b0</text><line x1=\"53\" y1=\"112\" x2=\"53\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"53\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">s0</text><line x1=\"81\" y1=\"92\" x2=\"101\" y2=\"92\" stroke=\"#087065\" stroke-width=\"2\"/><rect x=\"101\" y=\"72\" width=\"56\" height=\"40\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"129\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">FA1</text><line x1=\"129\" y1=\"45\" x2=\"129\" y2=\"72\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"129\" y=\"41\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">a1,b1</text><line x1=\"129\" y1=\"112\" x2=\"129\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"129\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">s1</text><line x1=\"157\" y1=\"92\" x2=\"177\" y2=\"92\" stroke=\"#087065\" stroke-width=\"2\"/><rect x=\"177\" y=\"72\" width=\"56\" height=\"40\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"205\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">FA2</text><line x1=\"205\" y1=\"45\" x2=\"205\" y2=\"72\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"205\" y=\"41\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">a2,b2</text><line x1=\"205\" y1=\"112\" x2=\"205\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"205\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">s2</text><line x1=\"233\" y1=\"92\" x2=\"253\" y2=\"92\" stroke=\"#087065\" stroke-width=\"2\"/><rect x=\"253\" y=\"72\" width=\"56\" height=\"40\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"281\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">FA3</text><line x1=\"281\" y1=\"45\" x2=\"281\" y2=\"72\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"281\" y=\"41\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">a3,b3</text><line x1=\"281\" y1=\"112\" x2=\"281\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"281\" y=\"161\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">s3</text><line x1=\"8\" y1=\"92\" x2=\"25\" y2=\"92\" stroke=\"#087065\" stroke-width=\"2\"/><line x1=\"309\" y1=\"92\" x2=\"323\" y2=\"92\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"16\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"315\" y=\"123\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">C</text>"
+    },
+    "combinational-hazard": {
+      "caption": "理想传输延迟示意，非实测：AB 在1 ns下降，反相与项在3 ns上升，或门延迟1 ns，所以 F 的低毛刺为2至4 ns。加入已经稳定为1的 BC 共识项后，新 F 保持1。每行上方为1、下方为0，横轴共用时间。",
+      "body": "<text x=\"27\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">AB</text><text x=\"45\" y=\"68\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ĀC</text><text x=\"45\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F</text><text x=\"45\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">新 F</text><line x1=\"110\" y1=\"10\" x2=\"110\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"110\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"150\" y1=\"10\" x2=\"150\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"150\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><line x1=\"190\" y1=\"10\" x2=\"190\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"190\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"230\" y1=\"10\" x2=\"230\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"230\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><line x1=\"270\" y1=\"10\" x2=\"270\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"270\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><line x1=\"310\" y1=\"10\" x2=\"310\" y2=\"152\" stroke=\"#c7d7e4\" stroke-width=\"0.8\"/><text x=\"310\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><polyline points=\"110,14 150,14 150,31 310,31\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.5\"/><polyline points=\"110,69 230,69 230,52 310,52\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2.5\"/><polyline points=\"110,90 190,90 190,107 270,107 270,90 310,90\" fill=\"none\" stroke=\"#923b25\" stroke-width=\"2.5\"/><polyline points=\"110,128 310,128\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.5\"/><text x=\"80\" y=\"172\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ns</text>"
+    },
+    "seq-latch": {
+      "caption": "共享时间轴，t=1和4为上升沿，3和6为下降沿（图截断于6）。D 在2变1、5变0；绿色透明锁存器在2和5更新，红色上升沿触发器仅在4变1。",
+      "body": "<line x1=\"109\" y1=\"12\" x2=\"109\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"109\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><line x1=\"148\" y1=\"12\" x2=\"148\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"148\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><line x1=\"187\" y1=\"12\" x2=\"187\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"187\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><line x1=\"226\" y1=\"12\" x2=\"226\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"226\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><line x1=\"265\" y1=\"12\" x2=\"265\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"265\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><line x1=\"304\" y1=\"12\" x2=\"304\" y2=\"142\" stroke=\"#cbd6e3\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"304\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6</text><text x=\"6\" y=\"30\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">CLK</text><text x=\"6\" y=\"65\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">D</text><text x=\"6\" y=\"100\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">Latch</text><text x=\"6\" y=\"135\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">FF</text><path d=\"M70 34H109V16H187V34H226V16H304V34H304\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2.3\"/><path d=\"M70 69H148V51H265V69H304\" fill=\"none\" stroke=\"#627d97\" stroke-width=\"2.3\"/><path d=\"M70 104H148V86H265V104H304\" fill=\"none\" stroke=\"#087065\" stroke-width=\"2.3\"/><path d=\"M70 139H226V121H304\" fill=\"none\" stroke=\"#a3312c\" stroke-width=\"2.3\"/>"
+    },
+    "seq-counter": {
+      "caption": "两位计数器例题逐边沿轨迹：第3沿 E=0 保持10，第5沿 R=1 清零。每个框内是上升沿后状态。",
+      "body": "<text x=\"10\" y=\"30\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">沿</text><text x=\"10\" y=\"73\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">E,R</text><text x=\"10\" y=\"130\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">Q+</text><text x=\"78\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"78\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1,0</text><rect x=\"57\" y=\"98\" width=\"42\" height=\"45\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"78\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">01</text><text x=\"132\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"132\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1,0</text><rect x=\"111\" y=\"98\" width=\"42\" height=\"45\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"132\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"186\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><text x=\"186\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0,0</text><rect x=\"165\" y=\"98\" width=\"42\" height=\"45\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"186\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"240\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"240\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1,0</text><rect x=\"219\" y=\"98\" width=\"42\" height=\"45\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"240\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">11</text><text x=\"294\" y=\"30\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">5</text><text x=\"294\" y=\"73\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1,1</text><rect x=\"273\" y=\"98\" width=\"42\" height=\"45\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"294\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">00</text><text x=\"165\" y=\"165\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">保持在第3沿；第5沿复位</text>"
+    },
+    "seq-fsm": {
+      "caption": "Moore 转移表涵盖三状态及两输入。最右列是当前状态输出，输入0均转 S0。Mealy 的检测输出只在旧 E1 且输入为1时有效，下一状态直接记当前采样位。",
+      "body": "<text x=\"47\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Moore</text><text x=\"132\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入0</text><text x=\"212\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入1</text><text x=\"292\" y=\"24\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出</text><rect x=\"8\" y=\"35\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"132\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S1</text><text x=\"292\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"8\" y=\"68\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S1</text><text x=\"132\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"292\" y=\"89\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"8\" y=\"101\" width=\"314\" height=\"30\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"47\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"132\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S0</text><text x=\"212\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">S2</text><text x=\"292\" y=\"122\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"165\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Mealy：旧 E1 且输入 1 → 1</text>"
     }
   }
 };
