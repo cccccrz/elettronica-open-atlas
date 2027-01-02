@@ -15384,6 +15384,255 @@ window.ATLAS_FOCUS = {
           "output": "test_hold_state ... ok\ntest_input_validation ... ok\ntest_thresholds ... ok\ntest_turn_off ... ok\ntest_turn_on ... ok\n\nRan 5 tests\nOK\n（省略 Python 输出中的模块限定名及可变耗时）"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "digital-electronics-representation",
+      "chapterTitle": "数字抽象与数值表示",
+      "intro": "承接既有01.01二进制与补码：先把真实电压抽象为逻辑，再区分固定位宽的两种溢出含义，最后用缩放、扩位、舍入与饱和构造定点数据通路。",
+      "lessons": [
+        {
+          "id": "digital-electronics-representation-logic-levels",
+          "title": "逻辑电平、阈值与噪声容限",
+          "english": "Logic levels, thresholds and noise margins",
+          "number": "01.02",
+          "definition": "**逻辑电平**（Logic level）把一段物理电压范围解释为逻辑 0 或 1。在正逻辑约定下较低电平表示 0、较高电平表示 1，但不能把逻辑 1 等同于唯一的电压值。",
+          "formula": "\\[NM_L=V_{IL,\\max}-V_{OL,\\max}\\]\\[NM_H=V_{OH,\\min}-V_{IH,\\min}\\]",
+          "sections": [
+            {
+              "number": "01.02.01",
+              "title": "输入阈值定义接收端认可的范围",
+              "body": "**输入低电平最大值**（Maximum low-level input voltage）\\(V_{IL,\\max}\\) 是保证输入被识别为低电平的最高电压；**输入高电平最小值**（Minimum high-level input voltage）\\(V_{IH,\\min}\\) 是保证识别为高电平的最低电压。二者之间为未保证识别的区域，不能任意把中点当作实际翻转阈值，也不能认定该区域中电路一定输出某种逻辑值。还必须满足输入绝对最大额定值、工作供电等其他约束；这里仅讨论额定正常范围内的静态逻辑。"
+            },
+            {
+              "number": "01.02.02",
+              "title": "输出保证与噪声容限",
+              "body": "**输出低电平最大值**（Maximum low-level output voltage）\\(V_{OL,\\max}\\) 和 **输出高电平最小值**（Minimum high-level output voltage）\\(V_{OH,\\min}\\) 分别给出指定负载、供电和温度等条件下的输出保证。**噪声容限**（Noise margin）定义为发送端最差保证值到接收端相应阈值的距离。低电平叠加正向扰动、高电平叠加负向扰动，在不越过阈值且其他条件仍满足时，静态逻辑仍保证正确。负容限表示该方向的最差保证不相容；零意味着没有附加扰动余量。"
+            },
+            {
+              "number": "01.02.03",
+              "title": "从静态兼容性走向真实信号",
+              "body": "通用示意（不是某器件的数据表）：输出0保证不高于0.4 V、输出1不低于2.4 V，接收输入低阈值0.8 V、高阈值2.0 V。图中左栏标出发送端保证、右栏为接收端认可；中间差值为容限。设计还要核对输出驱动能力、输入电流、电压上限、地参考和信号转换时间。具有滞回（Hysteresis）的输入可能有上升与下降两个不同切换阈值；本章简单静态容限不用于预测动态毛刺、传播延迟或亚稳态。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "发送端和接收端采用上述四个示例保证值。低电平叠加 +0.3 V、高电平叠加 −0.5 V，按最差情况各自能保证什么？",
+              "solution": "低容限\\(0.8-0.4=0.4\\ \\mathrm{V}\\)，高容限\\(2.4-2.0=0.4\\ \\mathrm{V}\\)。低电平最差为\\(0.4+0.3=0.7\\ \\mathrm{V}\\)，仍不高于0.8 V，保证识别低。高电平最差为\\(2.4-0.5=1.9\\ \\mathrm{V}\\)，低于2.0 V，不能保证识别为高；不等于必然识别为低。以上只在其他额定约束满足时有效。"
+            }
+          ],
+          "example": "发送端和接收端采用上述四个示例保证值。低电平叠加 +0.3 V、高电平叠加 −0.5 V，按最差情况各自能保证什么？",
+          "mistake": "不要把不保证区域视为第三种正常逻辑态；静态容限不是所有动态干扰的通用抗扰度。",
+          "diagram": "representation-voltage"
+        },
+        {
+          "id": "digital-electronics-representation-signed-arithmetic",
+          "title": "有符号与无符号运算、进位和溢出",
+          "english": "Signed and unsigned arithmetic, carry and overflow",
+          "number": "01.03",
+          "definition": "固定字长加法产生相同位型；解释范围不同，因此 **进位**（Carry）是无符号完整和越过字长的标志，**有符号溢出**（Signed overflow）则表示补码数学结果超出可表示范围。二者都不是单纯由结果最高位是否为 1 判断。",
+          "formula": "\\[r=(a+b)\\bmod 2^N\\]\\[C=\\mathbf{1}_{a+b\\ge 2^N}\\]\\[V=(s_a=s_b)\\land(s_r\\ne s_a)\\]",
+          "sections": [
+            {
+              "number": "01.03.01",
+              "title": "完整和与固定位宽结果",
+              "body": "承接 01.01 已有二进制和补码编码规则。假设\\(N\\ge1\\)，\\(a,b\\)是两个\\(N\\)位位型的无符号整数（各在0至\\(2^N-1\\)）。完整无符号和最多需要\\(N+1\\)位，低\\(N\\)位是结果\\(r\\)，额外高位是标志\\(C\\)。而\\(s_a,s_b,s_r\\)是对应位型最高位；有符号补码的加法只有在输入同号、结果异号时产生溢出。它等价于真实补码和超出\\([-2^{N-1},2^{N-1}-1]\\)。"
+            },
+            {
+              "number": "01.03.02",
+              "title": "证明同号判断及两种独立标志",
+              "body": "异号加法位于两个操作数之间，不会越过补码范围。同为非负数的和最大为\\(2^N-2\\)；若达到\\(2^{N-1}\\)，截断结果的最高位变成1。同为负数的和至少为\\(-2^N\\)；若低于\\(-2^{N-1}\\)，截断导致非负结果。因此补码溢出由输入和输出符号关系判断，而非无符号进位。图中4位加法 7+3 没有进位却有溢出；全1加1产生进位，但按补码是 −1+1，结果0正确。"
+            },
+            {
+              "number": "01.03.03",
+              "title": "减法、扩位与数据类型",
+              "body": "在固定位宽中，减法可用补码方式实现。补码减法\\(x-y\\)的溢出条件是输入符号不同且结果符号不同于\\(x\\)。无符号借位（Borrow）是原无符号被减数小于减数；处理器的具体标志定义各异，例如加法器减法的末端进位常表示没有借位，切勿泛化标志极性。若要得到无溢出的完整有符号两数和，先把两操作数符号扩展到\\(N+1\\)位再加；无符号数则零扩展。先截断再扩位不能找回已丢失的信息。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "4位位型 0111 与 0011 相加，以及 1111 与 0001 相加。分别求结果、无符号进位与补码溢出，说明各自的真实数学结果。",
+              "solution": "第一组无符号\\(7+3=10\\)，结果1010，无进位；补码\\(7+3=10\\)超过7，结果1010被解释成−6，发生有符号溢出。第二组无符号\\(15+1=16\\)，结果0000、有进位；补码\\(-1+1=0\\)，结果0000，未溢出。故两种标志各自取决于数据解释，不能互相代替。"
+            }
+          ],
+          "example": "4位位型 0111 与 0011 相加，以及 1111 与 0001 相加。分别求结果、无符号进位与补码溢出，说明各自的真实数学结果。",
+          "mistake": "补码回绕是位电路中的模运算示例，不保证高级语言中所有有符号类型都按回绕语义执行。",
+          "diagram": "representation-flags"
+        },
+        {
+          "id": "digital-electronics-representation-fixed-point-logic",
+          "title": "定点数据通路的范围与字长",
+          "english": "Fixed-point datapath range and word length",
+          "number": "01.04",
+          "definition": "**定点格式**（Fixed-point format）通过一个整数位型和固定的二进制缩放因子表示实数。这里以总字长\\(N\\)、小数位数\\(F\\)（\\(0\\le F<N\\)）及补码整数为完整约定，避免不同资料中 Q 记号是否包含符号位的歧义。",
+          "formula": "\\[x=I\\,2^{-F},\\quad \\Delta=2^{-F}\\]\\[x_{\\min}=-2^{N-F-1}\\]\\[x_{\\max}=2^{N-F-1}-2^{-F}\\]",
+          "sections": [
+            {
+              "number": "01.04.01",
+              "title": "范围、步长与 Q 记号",
+              "body": "\\(I\\)是\\(N\\)位补码整数，缩放后数值间隔\\(\\Delta\\)。本章若写 Qm.n，约定\\(m=N-F\\)（包含符号位），\\(n=F\\)，例如 Q2.2 表示4位总长、2位小数、范围 −2 至1.75、步长0.25。别处可能把符号位单独计数，必须核对\\(N,F\\)而不是仅凭名称。增加小数位数同时固定总字长会缩小范围但改善分辨率，增加总字长且保持小数位数则增大范围。图中示出 Q2.2 的全部16个格点。"
+            },
+            {
+              "number": "01.04.02",
+              "title": "扩展中间结果再缩放",
+              "body": "相同小数位数的两个补码数直接加整数位型即可（先符号扩展到\\(N+1\\)位保留完整两数和）。不同小数位数需要先对齐尺度，再加；若减少小数位应声明舍入规则。乘法先保留完整补码整数积：\\(N_a+N_b\\)位足以表示两操作数的完整乘积，小数位数\\(F_a+F_b\\)。例如 Q2.2 中 1.5 对应整数6、0.75 对应3；8位完整积18，缩放\\(2^{-4}\\)得到1.125。目标仍为 Q2.2 时要将小数位减回2，目标整数为4.5，不能直接截成4位而不改变尺度。"
+            },
+            {
+              "number": "01.04.03",
+              "title": "舍入规则和溢出策略必须显式",
+              "body": "**最近偶数舍入**（Round to nearest, ties to even）在两个候选格点同样近时选整数码为偶数的那个：4.5→4，−5.5→−6。没有过载的最近舍入绝对误差至多半个步长；越界时不再有这个保证。**饱和**（Saturation）将舍入后的整数夹在目标有符号整数范围内；**回绕**（Wraparound）只保留低位，可能使正值变成负值。先算完整结果，再按规则舍入，然后选择饱和或回绕。ADC 量化误差的随机模型另见采样与量化章；这里研究数字数据通路的确定性表示，不假定误差独立或均匀。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "将 1.5×0.75 的完整积转换回4位 Q2.2；再分别编码 2.5、−3。使用最近偶数舍入与饱和。",
+              "solution": "完整结果\\(1.5\\times0.75=1.125\\)，目标整数\\(1.125\\times4=4.5\\)，最近偶数为4，编码0100，解码1，误差−0.125。2.5 对应整数10，超过7，饱和至7（0111），解码1.75；−3 对应整数−12，低于−8，饱和至−8（1000），解码−2。如果用模16回绕，前者位型1010解释成−1.5，后者0100解释成1；说明范围处理应按应用需要决定。"
+            }
+          ],
+          "example": "将 1.5×0.75 的完整积转换回4位 Q2.2；再分别编码 2.5、−3。使用最近偶数舍入与饱和。",
+          "mistake": "加法要先对齐二进制小数点，乘法小数位数相加；不能用只保留低位替代正确缩放或舍入。",
+          "diagram": "representation-fixed-grid"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：位宽标志与饱和定点编码",
+          "language": "python",
+          "intro": "完整代码保存为 representation_demo.py，使用 Python 3 运行 python representation_demo.py。例子采用4位补码、2位小数，使用标准库 Fraction 精确计算十进制字符串，避免二进制浮点刚好处在舍入边界的误差。",
+          "code": "from fractions import Fraction\n\n\ndef signed(bits, n):\n    # 将 n 位无符号位型解释为二进制补码。\n    if n < 1 or not 0 <= bits < 2**n:\n        raise ValueError('位宽或位型非法')\n    return bits - 2**n if bits >= 2**(n-1) else bits\n\n\ndef add_bits(a, b, n):\n    # a、b 已是 n 位无符号位型；完整和保留进位。\n    x, y = signed(a, n), signed(b, n)\n    full = a + b\n    result = full % 2**n\n    carry = full >= 2**n\n    # 两个同号操作数变成异号结果，发生有符号溢出。\n    z = signed(result, n)\n    overflow = (x >= 0) == (y >= 0) and (z >= 0) != (x >= 0)\n    return result, carry, overflow\n\n\ndef encode(x, n, f):\n    # n 位总字长、f 位小数，使用精确有理数。\n    if not 0 <= f < n:\n        raise ValueError('小数位数非法')\n    raw = round(Fraction(x) * 2**f)  # 最近偶数舍入\n    lo, hi = -2**(n-1), 2**(n-1)-1\n    clamped = min(hi, max(lo, raw))  # 饱和而非回绕\n    return clamped % 2**n\n\n\ndef decode(bits, n, f):\n    if not 0 <= f < n:\n        raise ValueError('小数位数非法')\n    return Fraction(signed(bits, n), 2**f)\n\n\nif __name__ == '__main__':\n    for a, b in [(7, 3), (15, 1)]:\n        r, c, v = add_bits(a, b, 4)\n        print(f'{a:04b} + {b:04b} = {r:04b}, C={int(c)}, V={int(v)}')\n    for x in ['1.125', '-1.375', '2.5', '-3']:\n        bits = encode(x, 4, 2)\n        print(f'{x} -> {bits:04b} -> {decode(bits, 4, 2)}')\n",
+          "explanation": [
+            "有符号解释函数只接受合法位型。add_bits 计算完整无符号和及进位，同时用同号输入异号输出独立判断补码溢出。Python 整数本身不限固定字长，因此显式模运算很重要。",
+            "encode 将输入放大到目标整数格点，round(Fraction(...)) 采用最近偶数规则，然后夹到4位补码范围；最后编码位型。decode 反向缩放得到精确分数。",
+            "该实现是教学软件模型，不是 HDL 或真实器件仿真；实际硬件需定义操作宽度、舍入、饱和与时序。实测覆盖全部256个4位加法组合、全部16个可表示数、6个舍入/饱和边界及3个非法位型。"
+          ],
+          "output": "0111 + 0011 = 1010, C=0, V=1\n1111 + 0001 = 0000, C=1, V=0\n1.125 -> 0100 -> 1\n-1.375 -> 1010 -> -3/2\n2.5 -> 0111 -> 7/4\n-3 -> 1000 -> -2\n"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "digital-electronics-boolean",
+      "chapterTitle": "布尔代数与门级化简",
+      "intro": "沿用既有布尔基本运算，从完整真值表构造标准式，再用卡诺图化简与通用门实现，最后逐行验证组合逻辑等价。",
+      "lessons": [
+        {
+          "id": "digital-electronics-boolean-normal-forms",
+          "title": "标准与或式、或与式及德摩根律",
+          "english": "Canonical SOP, POS and De Morgan laws",
+          "number": "02.02",
+          "definition": "**最小项**（Minterm）是包含全部输入变量且每个变量出现一次的与项，它只在某一行真值表为1。**最大项**（Maxterm）是包含全部输入变量各一次的或项，只在某一行真值表为0。标准与或式（Canonical SOP）与标准或与式（Canonical POS）可从完整真值表直接构造。",
+          "formula": "\\[F=\\sum m(i)\\quad(i:\\ F=1)\\]\\[F=\\prod M(j)\\quad(j:\\ F=0)\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "下标约定和从行构造项",
+              "body": "本文用变量顺序\\((A,B,C)\\)，A为最高位，C为最低位，下标\\(i=4A+2B+C\\)（这里是普通整数运算）。逻辑运算中并列表示 AND，+ 表示 OR，上横线表示 NOT。最小项中比特为0的变量取反，为1的变量不取反；最大项则相反。比如行101对应\\(m_5=A\\bar B C\\)，\\(M_5=\\bar A+B+\\bar C\\)。下标必须与变量顺序配套。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "从真值表选行",
+              "body": "标准 SOP 把每个输出1行的最小项相或：在该行只有对应项为1。标准 POS 把每个输出0行的最大项相与：在该行至少有对应项为0。二者描述同一完全指定的函数。普通 SOP/POS 可少含变量，并不都是标准形式；标准式是系统化起点，不代表最少门或最短表达。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "德摩根转换而非整数代数",
+              "body": "既有“布尔代数与逻辑门”介绍基本运算与德摩根律。这里用于整体转换：\\(\\overline{XY}=\\bar X+\\bar Y\\)，\\(\\overline{X+Y}=\\bar X\\bar Y\\)。取反一个标准 SOP 得到相应的 POS：每个最小项取反成为同下标的最大项，并把外层 OR 转为 AND。注意所得函数是原函数的反函数，而不是直接等于原函数。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设三输入\\(F\\)输出1的行是0、2、4、6、7，写其标准 SOP 和 POS，并展开一项各自检查。",
+              "solution": "\\[F=\\sum m(0,2,4,6,7)\\]\\[F=\\prod M(1,3,5)\\]其中\\(m_0=\\bar A\\bar B\\bar C\\)，而\\(M_1=A+B+\\bar C\\)，分别只在000为1、001为0。全部展开后的 SOP 有5个与项，POS 有3个或项；是否最简需要继续化简。"
+            }
+          ],
+          "example": "设三输入\\(F\\)输出1的行是0、2、4、6、7，写其标准 SOP 和 POS，并展开一项各自检查。",
+          "mistake": "不要把最大项误认为在对应行为1；标准项与普通简化项的变量数量不同。",
+          "diagram": "be-normal"
+        },
+        {
+          "id": "digital-electronics-boolean-karnaugh",
+          "title": "卡诺图化简与无关项",
+          "english": "Karnaugh maps and don’t-cares",
+          "number": "02.03",
+          "definition": "**卡诺图**（Karnaugh map, K-map）按格雷码排列真值表，使共享一条边的相邻格（包括首尾环绕）只差一个输入位。相邻1可合并，消掉组内变化的变量。**无关项**（Don’t-care）表示需求允许该输入行取0或1，而不是逻辑输出同时为0和1。",
+          "formula": "\\[X Y+X\\bar Y=X\\]\\[|G|=2^k\\quad(k\\in\\mathbb Z_{\\ge0})\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "三输入图与相邻规则",
+              "body": "三输入图使用 A 为行、BC 为列；行0、1，列必须是00、01、11、10，而不是普通二进制递增。水平首尾列相邻，竖直首尾也可按周期考虑；对角线不相邻。合法组是沿这些相邻关系构成的矩形，行数和列数各为2的幂，故总格数为1、2、4、8等。组可重叠，以覆盖全部必需1。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "SOP 化简和无关项",
+              "body": "用只含1或可选 X 的组覆盖每个必须为1的格，不能包含必须为0的格。每个组保留其中不变化的变量：固定1保留原变量，固定0保留反变量；变化变量消掉。将各组项相或。X 可以为更大组服务，不一定被覆盖；没有强制1的全 X 组无需选。POS 化简则对必须0和可选 X 分组，使用相反的文字极性并相与。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "成本不只看组的数量",
+              "body": "优先选择大组以减少文字，一个格可被多个组覆盖；但贪心挑大组不总能保证最少项或最少文字，需要比较覆盖方案。化简结果还未考虑实际门库、门输入数、共享节点或传播延迟。若需求没有明确无关项，不能为省门随意把难处理的输入当作 X。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "沿用\\(F=\\sum m(0,2,4,6,7)\\)。先对完全指定的函数化简，再假定输入101（行5）由规范改为无关项，重新化简。",
+              "solution": "没有无关项时，首尾两列00、10跨边界组成四格组，对应\\(\\bar C\\)。底行11、10组成两格组，对应\\(AB\\)，得\\[F=\\bar C+AB.\\]若行5明确是 X，则整条 A=1 行四格可合并，得到\\[F_X=\\bar C+A.\\]它在行5输出1，而原完全指定函数输出0；因此只与新规范规定的7行等价。图中绿色底行组使用 X，首尾蓝框表示环绕组。"
+            }
+          ],
+          "example": "沿用\\(F=\\sum m(0,2,4,6,7)\\)。先对完全指定的函数化简，再假定输入101（行5）由规范改为无关项，重新化简。",
+          "mistake": "不要把对角线当作邻接，也不要把输出0格或未经规范允许的输入改为无关项。",
+          "diagram": "be-kmap"
+        },
+        {
+          "id": "digital-electronics-boolean-logic-gates",
+          "title": "NAND/NOR 完备性及门级实现",
+          "english": "NAND/NOR completeness and gate implementation",
+          "number": "02.04",
+          "definition": "**功能完备性**（Functional completeness）表示一组逻辑门能构造任意有限输入的布尔函数。只使用二输入与非门（NAND）或只使用二输入或非门（NOR）都可以构造 NOT、AND、OR，因此各自完备。",
+          "formula": "\\[\\operatorname{NAND}(A,B)=\\overline{AB}\\]\\[\\operatorname{NOR}(A,B)=\\overline{A+B}\\]",
+          "sections": [
+            {
+              "number": "02.04.01",
+              "title": "只用 NAND 构造基本运算",
+              "body": "两输入接同一信号即可取反：\\(\\bar A=\\operatorname{NAND}(A,A)\\)。先 NAND 再对结果取反得到 AND；分别反转两个输入后再 NAND 得 OR，这是德摩根律。标准或简化 SOP 可转换成 NAND–NAND：第一层计算与项的反，第二层对这些反结果执行 NAND，恢复与项之和；单独文字也要按所需极性提供。"
+            },
+            {
+              "number": "02.04.02",
+              "title": "只用 NOR 与 POS 对偶",
+              "body": "同样\\(\\bar A=\\operatorname{NOR}(A,A)\\)。先 NOR 再反相得到 OR；分别反转输入后 NOR 得 AND。POS 的第一层求或项的反，第二层 NOR 恢复各或项之积。若门库只有二输入门，多于两个项的逻辑必须按正确极性分解，不能把 NAND 或 NOR 直接当成可结合的普通 AND/OR。"
+            },
+            {
+              "number": "02.04.03",
+              "title": "门级等价并非时序等价",
+              "body": "对完全指定的函数，有限输入的全部真值表行相同即可证明组合逻辑功能等价；无关项规范则只要求指定行一致。不同实现的门数、深度、扇出、负载、传播延迟和冒险可能不同。这里分析理想布尔功能，不声称硬件时序已经验证，也不将最少代数项等同于最省面积或最快电路。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "将完全指定函数\\(F=\\bar C+AB\\)分别实现为仅用 NAND 和仅用 NOR 的网络。",
+              "solution": "由德摩根律\\(F=\\overline{C\\,\\overline{AB}}\\)，所以先\\(P=\\operatorname{NAND}(A,B)\\)，再\\(F=\\operatorname{NAND}(C,P)\\)，共两个二输入 NAND。用分配律可得\\(F=(\\bar C+A)(\\bar C+B)\\)。令\\(Q=\\operatorname{NOR}(C,C)\\)，\\(U=\\operatorname{NOR}(Q,A)\\)，\\(V=\\operatorname{NOR}(Q,B)\\)，最后\\(F=\\operatorname{NOR}(U,V)\\)，共四个二输入 NOR。章末程序逐行验证两种实现。"
+            }
+          ],
+          "example": "将完全指定函数\\(F=\\bar C+AB\\)分别实现为仅用 NAND 和仅用 NOR 的网络。",
+          "mistake": "同一信号接到两个输入可以反相，但直接级联 NAND 或 NOR 并不等价于多输入 NAND 或 NOR。",
+          "diagram": "be-gates"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：逐行验证卡诺图化简与 NAND/NOR 等价",
+          "language": "python",
+          "intro": "保存为 boolean_demo.py，运行 python3 boolean_demo.py。只使用 Python 标准库 itertools；将三变量全部八行列出，并区分完整规范和修改为无关项的七行规范。",
+          "code": "from itertools import product\n\nONES = {0, 2, 4, 6, 7}\nDONT_CARE = {5}\n\n\ndef nand(a, b):\n    return not (a and b)\n\n\ndef nor(a, b):\n    return not (a or b)\n\n\ndef simplified(a, b, c):\n    return (not c) or (a and b)\n\n\ndef nand_only(a, b, c):\n    # F = C' + AB = (C · (AB)')'\n    return nand(c, nand(a, b))\n\n\ndef nor_only(a, b, c):\n    # F = (C' + A)(C' + B)\n    nc = nor(c, c)\n    return nor(nor(nc, a), nor(nc, b))\n\n\nprint(\"ABC ref SOP NAND NOR DC\")\nfor a, b, c in product((False, True), repeat=3):\n    # A 为最高位，C 为最低位。\n    index = 4 * a + 2 * b + c\n    ref = index in ONES\n    s = simplified(a, b, c)\n    n1 = nand_only(a, b, c)\n    n2 = nor_only(a, b, c)\n    relaxed = (not c) or a\n    assert ref == s == n1 == n2\n    # 无关行允许选择 0 或 1；其余行不得改变。\n    if index not in DONT_CARE:\n        assert relaxed == ref\n    print(f\"{int(a)}{int(b)}{int(c)}  \"\n          f\"{int(ref)}   {int(s)}   {int(n1)}    \"\n          f\"{int(n2)}   {int(relaxed)}\")\n\nprint(\"PASS: all 8 rows; DC: 7 specified rows\")",
+          "explanation": [
+            "product 枚举所有布尔组合；按 A 高位、C 低位算整数下标，用 ONES 集合直接生成独立参考真值，而不是用简化式验证自身。",
+            "simplified、nand_only、nor_only 对每个输入都应与参考真值相等；assert 覆盖全部八行（请正常运行 Python，不使用禁用 assert 的 -O 参数）。",
+            "DC 列使用放宽后的 F_X。只有行101允许改变，其他七行必须与原参考一致。行101从0变成1不是新规范的错误。",
+            "本例实际执行并通过；只是理想布尔功能的穷举验证，不是 HDL 仿真或真实电路时序验证。"
+          ],
+          "output": "ABC ref SOP NAND NOR DC\n000  1   1   1    1   1\n001  0   0   0    0   0\n010  1   1   1    1   1\n011  0   0   0    0   0\n100  1   1   1    1   1\n101  0   0   0    0   1\n110  1   1   1    1   1\n111  1   1   1    1   1\nPASS: all 8 rows; DC: 7 specified rows"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -16630,6 +16879,30 @@ window.ATLAS_FOCUS = {
     "pq-review": {
       "caption": "审查反馈的完整证据链：从明确验收条件出发，记录复现输入和期望、实际差异；当前例应退回修订。",
       "body": "<rect x=\"12\" y=\"17\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"12\" y=\"71\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"12\" y=\"125\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"165\" y=\"42\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">验收条件：75 即打开</text><text x=\"165\" y=\"96\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">证据：输入 75，旧态关闭</text><text x=\"165\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">审查：预期开，实际关 → 退回</text><line x1=\"165\" y1=\"56\" x2=\"165\" y2=\"70\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"70\" x2=\"169.0\" y2=\"63.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"70\" x2=\"161.0\" y2=\"63.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"110\" x2=\"165\" y2=\"124\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"124\" x2=\"169.0\" y2=\"117.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"124\" x2=\"161.0\" y2=\"117.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/>"
+    },
+    "representation-voltage": {
+      "caption": "示例电压范围的等比例示意（0–3 V，非器件额定值）；左列发送端输出高/低保证，右列输入高/低认可，橙色为未保证区。中间短线表示0.4 V高、低静态容限。",
+      "body": "<text x=\"80\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出保证</text><text x=\"245\" y=\"19\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入认可</text><rect x=\"14\" y=\"34\" width=\"132\" height=\"24\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"80\" y=\"51\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">≥2.4 V</text><rect x=\"184\" y=\"34\" width=\"132\" height=\"40\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"250\" y=\"57\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">≥2.0 V</text><rect x=\"184\" y=\"74\" width=\"132\" height=\"48\" rx=\"3\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"250\" y=\"98\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">未保证</text><rect x=\"184\" y=\"122\" width=\"132\" height=\"32\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"250\" y=\"144\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">≤0.8 V</text><rect x=\"14\" y=\"138\" width=\"132\" height=\"16\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"80\" y=\"133\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">≤0.4 V</text><line x1=\"146\" y1=\"58\" x2=\"184\" y2=\"58\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"146\" y1=\"138\" x2=\"184\" y2=\"138\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"58\" x2=\"165\" y2=\"74\" stroke=\"#087065\" stroke-width=\"3\"/><line x1=\"165\" y1=\"122\" x2=\"165\" y2=\"138\" stroke=\"#075e92\" stroke-width=\"3\"/>"
+    },
+    "representation-flags": {
+      "caption": "两组4位加法对照：C 表示无符号进位、V 表示补码溢出。位型相同，数值解释决定哪个标志有意义；两者可独立。",
+      "body": "<rect x=\"9\" y=\"8\" width=\"312\" height=\"75\" rx=\"3\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"165\" y=\"32\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0111 + 0011 = 1010</text><text x=\"85\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">C = 0</text><text x=\"245\" y=\"62\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">V = 1</text><rect x=\"9\" y=\"91\" width=\"312\" height=\"75\" rx=\"3\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"165\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1111 + 0001 = 0000</text><text x=\"85\" y=\"146\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">C = 1</text><text x=\"245\" y=\"146\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">V = 0</text>"
+    },
+    "representation-fixed-grid": {
+      "caption": "四位补码、两位小数的16个可表示数；从−2到1.75，等距0.25，零是其中一个格点。连接线是刻度轴，不代表连续可表示的数。",
+      "body": "<line x1=\"15\" y1=\"86\" x2=\"315\" y2=\"86\" stroke=\"#527da6\" stroke-width=\"2\"/><text x=\"165\" y=\"20\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">Q2.2：16 个格点</text><circle cx=\"15\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"35\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"55\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"75\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"95\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"115\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"135\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"155\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"175\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"195\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"215\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"235\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"255\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"275\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"295\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><circle cx=\"315\" cy=\"86\" r=\"3.5\" fill=\"#075e92\"/><line x1=\"15\" y1=\"90\" x2=\"15\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"15\" y=\"126\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">−2</text><line x1=\"95\" y1=\"90\" x2=\"95\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"95\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><line x1=\"175\" y1=\"90\" x2=\"175\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"175\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><line x1=\"255\" y1=\"90\" x2=\"255\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"255\" y=\"126\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><line x1=\"315\" y1=\"90\" x2=\"315\" y2=\"105\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"315\" y=\"126\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">1.75</text><line x1=\"175\" y1=\"63\" x2=\"195\" y2=\"63\" stroke=\"#087065\" stroke-width=\"2\"/><line x1=\"175\" y1=\"59\" x2=\"175\" y2=\"67\" stroke=\"#087065\" stroke-width=\"2\"/><line x1=\"195\" y1=\"59\" x2=\"195\" y2=\"67\" stroke=\"#087065\" stroke-width=\"2\"/><text x=\"185\" y=\"52\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.25</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">最小值 ≤ x ≤ 最大值</text>"
+    },
+    "be-normal": {
+      "caption": "示意真值表两行。最小项 m₀ 仅在000为1；最大项 M₁ 仅在001为0，其他变量顺序固定。图中撇号表示逻辑取反。",
+      "body": "<rect x=\"10\" y=\"18\" width=\"310\" height=\"64\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"36\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ABC</text><text x=\"104\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出</text><text x=\"230\" y=\"43\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">对应标准项</text><text x=\"36\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">000</text><text x=\"104\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"230\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">m₀=A′B′C′</text><rect x=\"10\" y=\"91\" width=\"310\" height=\"64\" rx=\"5\" fill=\"#f8dedb\" stroke=\"#a3312c\" stroke-width=\"2\"/><text x=\"36\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ABC</text><text x=\"104\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出</text><text x=\"230\" y=\"116\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">对应标准项</text><text x=\"36\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">001</text><text x=\"104\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"230\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">M₁=A+B+C′</text>"
+    },
+    "be-kmap": {
+      "caption": "格雷列序 00、01、11、10。蓝色虚框在首尾两列跨边界组成同一个四格环绕组 C′；绿色底行四格包括无关项 X，得到 A。两个组共同覆盖全部必需1。",
+      "body": "<rect x=\"48\" y=\"85\" width=\"184\" height=\"42\" rx=\"5\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"2\"/><line x1=\"48\" y1=\"43\" x2=\"48\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"94\" y1=\"43\" x2=\"94\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"140\" y1=\"43\" x2=\"140\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"186\" y1=\"43\" x2=\"186\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"232\" y1=\"43\" x2=\"232\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"48\" y1=\"43\" x2=\"232\" y2=\"43\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"48\" y1=\"85\" x2=\"232\" y2=\"85\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"48\" y1=\"127\" x2=\"232\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"71\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">00</text><text x=\"117\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">01</text><text x=\"163\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">11</text><text x=\"209\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"23\" y=\"34\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">BC</text><text x=\"23\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"23\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"71\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"117\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"163\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"209\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"71\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"117\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">X</text><text x=\"163\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"209\" y=\"112\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"49\" y=\"44\" width=\"44\" height=\"82\" rx=\"5\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2\" stroke-dasharray=\"5 3\"/><rect x=\"187\" y=\"44\" width=\"44\" height=\"82\" rx=\"5\" fill=\"none\" stroke=\"#075e92\" stroke-width=\"2\" stroke-dasharray=\"5 3\"/><text x=\"280\" y=\"70\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">环绕组</text><text x=\"280\" y=\"111\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">底行组</text><text x=\"139\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A 行；BC 列</text>"
+    },
+    "be-gates": {
+      "caption": "两个二输入 NAND 的功能方框图。第一级 P=(AB)′，第二级 F=(CP)′=C′+AB。与实际门符号等价，此图仅表示逻辑连接。",
+      "body": "<rect x=\"60\" y=\"25\" width=\"97\" height=\"51\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"2\"/><rect x=\"195\" y=\"83\" width=\"98\" height=\"51\" rx=\"5\" fill=\"#d7e8f4\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"38\" x2=\"60\" y2=\"38\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"63\" x2=\"60\" y2=\"63\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"157\" y1=\"50\" x2=\"175\" y2=\"50\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"175\" y1=\"50\" x2=\"175\" y2=\"96\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"175\" y1=\"96\" x2=\"195\" y2=\"96\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"28\" y1=\"121\" x2=\"195\" y2=\"121\" stroke=\"#075e92\" stroke-width=\"2\"/><line x1=\"293\" y1=\"108\" x2=\"314\" y2=\"108\" stroke=\"#075e92\" stroke-width=\"2\"/><text x=\"18\" y=\"44\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">A</text><text x=\"18\" y=\"69\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">B</text><text x=\"18\" y=\"127\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">C</text><text x=\"108\" y=\"56\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">NAND</text><text x=\"244\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">NAND</text><text x=\"322\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F</text><text x=\"175\" y=\"39\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">P</text><text x=\"165\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">F=C′+AB</text>"
     }
   }
 };
