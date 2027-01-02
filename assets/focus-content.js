@@ -913,6 +913,11 @@ window.ATLAS_FOCUS = {
               "number": "03.03.05",
               "title": "工程方案选择与边界",
               "body": "少量控制命令与双向请求响应常适合套接字，单向流可用管道；大块本地数据重复交换可考虑共享内存加消息通知。如果大量数据已在同一共享区域，消费者可能直接读取而不必每次通过消息接口复制完整载荷，但锁竞争、缓存一致性、页映射、序列化和生命周期均有成本。共享内存不保证更快，也不能自然跨主机分享同一个物理映射。选择与测量应基于同一负载、正确性、延迟、吞吐和可靠性条件。"
+            },
+            {
+              "number": "03.03.06",
+              "title": "请求发完，为什么还能接收应答？",
+              "body": "用 socketpair 建立本地连接，约定每个方向只传一帧。父进程发 5 字节的采样值，子进程回 2 字节的最小值和最大值。子进程收齐请求后还要确认该方向已经结束，才肯回信。如果父进程发完就等回信，写方向却仍开着，双方会互相等待。父进程应先用 shutdown(fd, SHUT_WR) 做**半关闭**（half-close）。这样子进程取完已发的数据后，再请求读取一个字节就能得到 EOF，父进程仍可接收应答。若协议允许连续发送多帧，收齐一帧就应按协议处理，逐帧等待 EOF 会妨碍后续通信。"
             }
           ],
           "examples": [
@@ -1015,6 +1020,19 @@ window.ATLAS_FOCUS = {
             "打印发生在普通执行流程中。只核对同号实时信号的值和两类计数，最后一行是汇总，不表示标准信号最后才被取走。"
           ],
           "output": "RT value=1\nRT value=2\nRT value=3\nSIGUSR1=1 RT=3\n"
+        },
+        {
+          "title": "编程示例：用 socketpair 往返传送采样值和极值",
+          "language": "c",
+          "intro": "在支持 AF_UNIX 流套接字和 MSG_NOSIGNAL 的 POSIX 环境中，将代码保存为 pair.c，执行 cc -std=c11 -Wall -Wextra -pedantic pair.c -o pair，再运行 ./pair。父进程发送 9、0、31、22、18，每个值占一个字节。子进程按最小值、最大值的顺序回复两个字节。帧内的 0 也是采样值。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <signal.h>\n#include <stdio.h>\n#include <sys/socket.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\n/* 每个方向只发一帧。短写后从未发出的第一个字节继续。 */\nstatic int send_frame(int fd, const unsigned char *p, size_t left) {\n    while (left) {\n        ssize_t n = send(fd, p, left, MSG_NOSIGNAL);\n        if (n < 0 && errno == EINTR) continue;\n        if (n <= 0) return 0;\n        p += n;\n        left -= (size_t)n;\n    }\n    return shutdown(fd, SHUT_WR) == 0;\n}\n\nstatic int recv_frame(int fd, unsigned char *p, size_t left) {\n    while (left) {\n        size_t want = left > 2 ? 2 : left;\n        ssize_t n = recv(fd, p, want, 0);\n        if (n < 0 && errno == EINTR) continue;\n        if (n <= 0) return 0;  /* 还没收齐就遇到 EOF 或出错 */\n        p += n;\n        left -= (size_t)n;\n    }\n    /* 请求再读 1 字节。按单帧约定，此时应返回 0。 */\n    unsigned char extra;\n    ssize_t n;\n    do {\n        n = recv(fd, &extra, 1, 0);\n    } while (n < 0 && errno == EINTR);\n    return n == 0;\n}\n\nstatic int respond(int fd) {\n    unsigned char x[5];\n    if (!recv_frame(fd, x, sizeof x)) return 0;\n    unsigned char bounds[2] = {x[0], x[0]};\n    for (size_t i = 1; i < sizeof x; ++i) {\n        if (x[i] < bounds[0]) bounds[0] = x[i];\n        if (x[i] > bounds[1]) bounds[1] = x[i];\n    }\n    return send_frame(fd, bounds, sizeof bounds);\n}\n\nint main(void) {\n    int sv[2], status;\n    if (signal(SIGCHLD, SIG_DFL) == SIG_ERR) {\n        perror(\"signal\"); return 1;\n    }\n    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == -1) {\n        perror(\"socketpair\"); return 1;\n    }\n    pid_t child = fork();\n    if (child < 0) {\n        perror(\"fork\"); close(sv[0]); close(sv[1]); return 1;\n    }\n    if (child == 0) {\n        int ok = close(sv[0]) == 0 && respond(sv[1]);\n        if (close(sv[1]) == -1) ok = 0;\n        _exit(ok ? 0 : 1);\n    }\n\n    const unsigned char samples[5] = {9, 0, 31, 22, 18};\n    unsigned char reply[2];\n    int ok = close(sv[1]) == 0 &&\n             send_frame(sv[0], samples, sizeof samples) &&\n             recv_frame(sv[0], reply, sizeof reply);\n    /* 即使通信失败也先关闭端点，再回收子进程。 */\n    if (close(sv[0]) == -1) ok = 0;\n    pid_t r;\n    do {\n        r = waitpid(child, &status, 0);\n    } while (r < 0 && errno == EINTR);\n    if (r < 0) { perror(\"waitpid\"); return 1; }\n    if (!ok || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {\n        fputs(\"exchange failed\\n\", stderr); return 1;\n    }\n    printf(\"min=%u max=%u\\n\", (unsigned)reply[0], (unsigned)reply[1]);\n    return 0;\n}",
+          "explanation": [
+            "两个端点都能收发。fork 后父进程保留 sv[0]，子进程保留 sv[1]，各自关闭另一端的副本。close 释放一个描述符，shutdown 作用于端点的通信方向。若保留多余副本，出错时仅靠对方 close 可能等不到 EOF。",
+            "SOCK_STREAM 没有消息边界。每次最多取 2 字节，5 字节请求至少要读 3 次。一次短读仍可能有后续数据。收发调用返回正数时，只跳过实际传输的字节。请求非零长度时，recv 返回 0 才表示该方向有序结束。提前结束说明帧被截断，收齐后再读出数据则违反单帧约定。",
+            "父进程先发请求并关闭写方向。子进程确认请求完整且已到 EOF，才计算极值、发送应答并关闭自己的写方向。双方各用一次半关闭，最后各自关闭保留的端点。",
+            "send、recv 和 waitpid 遇 EINTR 重试。MSG_NOSIGNAL 抑制本次发送可能引起的 SIGPIPE，仍须检查发送失败。父进程即使通信失败也会等待子进程。只有通信成功且子进程正常返回 0，才打印结果。"
+          ],
+          "output": "min=0 max=31"
         }
       ]
     },
