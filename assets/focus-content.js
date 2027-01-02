@@ -1606,6 +1606,11 @@ window.ATLAS_FOCUS = {
               "number": "02.02.04",
               "title": "Python 实例方法绑定与 super()",
               "body": "在 Python 的普通实例方法中，实例访问方法（例如 counter.read）会得到绑定方法（bound method），携带原实例；调用 counter.read() 时 Python 自动把 counter 作为第一个参数 self 传入。若直接通过类调用同一个普通函数，则写 Counter.read(counter)。self 只是约定的参数名，不是关键字。特别地，super() 返回一个代理对象，按方法解析顺序（MRO）在当前类之后继续查找属性；它不是创建一个父类实例。单继承中，子类构造器通常用 super().__init__(...) 复用基类初始化，self 已绑定，不重复传入。注意括号：super 是类型，super() 才是在合适上下文中创建代理；若子类自行定义 __init__，基类的 __init__ 不会因此自动执行。"
+            },
+            {
+              "number": "02.02.05",
+              "title": "Python 相等比较与对象身份",
+              "body": "Python 的 == 询问两个对象是否按其类型规定的规则相等；is 则询问两边是否是同一个对象，不能重载。自定义类可以实现 __eq__(self, other)，用明确的领域属性决定相等性。例如平面坐标的相等只比较 x 和 y，不要求两个引用指向同一实例。对不支持的操作数类型，通常返回 NotImplemented（它不是异常，也不等同于 False）；Python 会尝试另一侧相应的比较实现，双方都不支持时 == 与 != 使用身份判定的默认行为。常用的 isinstance 检查也接受子类；若子类加入影响相等性的新字段，则必须重新设计双方一致的相等契约。实现 __eq__ 不应随意保留基于身份的哈希：默认情况下，定义 __eq__ 而未定义 __hash__ 的类不可哈希。对相等对象须保证相同哈希值，并且作为集合成员或字典键期间哈希值不能变化。可变坐标类不提供哈希是合理选择。"
             }
           ],
           "examples": [
@@ -1616,6 +1621,10 @@ window.ATLAS_FOCUS = {
             {
               "prompt": "简单计数类 Counter 的构造器接受 start，方法 read 返回 self.value。子类 StepCounter 在 __init__(self, start, step) 中执行 super().__init__(start)，然后保存 self.step。实例 c = StepCounter(4, 2)，执行 c.read() 和 Counter.read(c) 分别得到什么？若漏掉基类初始化且没有其他代码创建 value，会怎样？",
               "solution": "两个调用都返回 4。前者自动绑定 c，后者显式传入 c。遗漏基类初始化且 value 未建立时，read 读取 self.value 会触发 AttributeError。super() 不改变 c 的身份，也没有新建一个 Counter 实例。"
+            },
+            {
+              "prompt": "两个不同的 Coordinate(2, 5) 实例按 x、y 比较相等；另有一个引用 alias 指向第一个实例。若比较 a == b、a is b、a is alias，结果分别是什么？",
+              "solution": "True、False、True。两个独立实例拥有相同坐标，按值相等，但身份不同；alias 和 a 指向同一对象。注意这里由类自己的 __eq__ 决定比较哪些值，不能将所有对象的 == 一律解释成逐个属性比较。"
             }
           ],
           "example": "两个不相关类均提供 area()，且都返回几何面积。函数 total_area(objects) 依次调用各对象的 area() 并求和。这体现了哪种性质？如果其中一个 area() 改为返回周长，调用还能否正确？",
