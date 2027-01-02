@@ -1324,6 +1324,11 @@ window.ATLAS_FOCUS = {
               "number": "01.03.05",
               "title": "把三条接口连成一次运行",
               "body": "典型单线程父进程启动工具：先 fork 检查结果；父进程在大于0的返回分支继续工作，或稍后 waitpid 取得子进程退出结果；子进程在返回0的分支调用 execve。若 execve 失败，子进程应报告或按既定协议结束，通常使用 _exit 避免重复执行父进程后续逻辑及重复刷新继承的标准库缓冲。父进程不能通过等待直接获得子进程所有内存数据，进程间数据交换另需 IPC。"
+            },
+            {
+              "number": "01.03.06",
+              "title": "谁先退出，谁先被回收？",
+              "body": "设单线程父进程只创建 A、B，按默认方式处理 SIGCHLD。A 已终止，B 要收到父进程的令牌才会退出。此时 wait(&status) 能取走 A 的状态。若用 B 的进程号 b 调用 waitpid(b, &status, WNOHANG)，返回 0 只说明 B 暂无可报告的状态，不能解读 status。若在发令牌前阻塞等待 B，双方就会一直等下去。想查看 A 的结果并留到稍后回收，可用 waitid 指定 A，选 WEXITED 和 WNOWAIT。成功时从 siginfo_t 读取事件，si_code 为 CLD_EXITED 时，si_status 才是正常退出码。WNOWAIT 保留可等待状态，WNOHANG 控制是否阻塞。Linux 上若已挂载 procfs 且有权限，可在回收 A 前查看 /proc/<pid>/status，State 字段为 Z。这是 Linux 的观察方式，POSIX 程序可直接用等待接口验证。"
             }
           ],
           "examples": [
@@ -1334,6 +1339,10 @@ window.ATLAS_FOCUS = {
             {
               "prompt": "单线程任务在 \\(t=0\\) 进入就绪，\\(t=2\\) 被调度运行，\\(t=4\\) 发起必须等待的 I/O，\\(t=7\\) I/O 完成，但 \\(t=9\\) 才再次获 CPU。指出各时段状态。",
               "solution": "\\([0,2)\\) 就绪，\\([2,4)\\) 运行，\\([4,7)\\) 阻塞，\\([7,9)\\) 就绪，9时刻再次运行。I/O 完成不是必然直接运行；阻塞段不属于就绪等待。"
+            },
+            {
+              "prompt": "父进程依次创建 A、B。A 已以退出码 21 终止，父进程用 waitid 和 WNOWAIT 确认过。现在父进程放行 B，先用 waitpid 指定 B 并成功取走退出码 22，再调用 wait。后一次调用会得到谁？如果放行后等到两者都已终止，第一次回收就改用 wait 呢？",
+              "solution": "第一种情形只剩 A 可供回收，wait 返回 A 的 PID。检查 WIFEXITED 后可读到 21。第二种情形两个状态都可取，POSIX 未规定 wait 先交付哪一个。应以返回的 PID 区分来源。两者都回收后再等待，返回 −1 且 errno 为 ECHILD，和仍有匹配子进程但暂时没有状态时的非阻塞返回值 0 不同。"
             }
           ],
           "example": "初始只有一个单线程进程 P。它调用 fork 成功，子进程随后成功 execve 加载另一个程序。父进程调用 waitpid 等待该子进程。fork 后一共有几个进程？execve 是否再创建第三个进程？正常退出后父进程如何读退出码？",
@@ -1354,6 +1363,19 @@ window.ATLAS_FOCUS = {
             "两行输出都由父进程在成功等待后打印，因此本例输出顺序固定；这不意味着 fork 后父子进程一般按某种固定顺序执行。退出码只能传递有限状态，不能用作任意进程数据传输。"
           ],
           "output": "Parent value: 10\nChild exit status: 17"
+        },
+        {
+          "title": "编程示例：两个子进程，哪一个先被回收？",
+          "language": "c",
+          "intro": "在支持 waitid 的 POSIX 系统上，将代码保存为 wait_pair.c，执行 cc -std=c11 -Wall -Wextra -pedantic wait_pair.c -o wait_pair，再执行 ./wait_pair。每轮单线程父进程只创建 A、B，退出码分别为 21、22。第一轮让 A 先退出，第二轮让 B 先退出。预测两轮的回收顺序。程序不需要读取 Linux 的 /proc。",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <signal.h>\n#include <stdio.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\n/* any 为 1 时用 wait，忽略 pid 和 flags；为 0 时指定 PID。 */\nstatic pid_t take(int any, pid_t pid, int *status, int flags) {\n    pid_t p;\n    do {\n        p = any ? wait(status) : waitpid(pid, status, flags);\n    } while (p == -1 && errno == EINTR);\n    return p;\n}\n\nstatic int collect(int any, pid_t expected, int code) {\n    int status;\n    pid_t p = take(any, expected, &status, 0);\n    if (p == -1) { perror(\"wait family\"); return 0; }\n    if (p != expected || !WIFEXITED(status)) {\n        if (WIFSIGNALED(status))\n            fprintf(stderr, \"signal %d\\n\", WTERMSIG(status));\n        return 0;\n    }\n    return WEXITSTATUS(status) == code;\n}\n\n/* 始终先创建 A 再创建 B。first 取 0 或 1，指定先退出者。 */\nstatic int run(int first) {\n    int gate[2], status, ok = 0, late = 1 - first;\n    pid_t id[2];\n    if (pipe(gate) == -1) { perror(\"pipe\"); return 0; }\n    for (int i = 0; i < 2; ++i) {\n        id[i] = fork();\n        if (id[i] == -1) { perror(\"fork\"); goto done; }\n        if (id[i] == 0) {\n            if (i == late) {\n                char token;\n                ssize_t n;\n                if (close(gate[1]) == -1) _exit(120);\n                do {\n                    n = read(gate[0], &token, 1);\n                } while (n == -1 && errno == EINTR);\n                if (n != 1) _exit(121);  /* 父进程出错时可能读到 EOF */\n            }\n            _exit(21 + i);\n        }\n    }\n\n    /* 父进程只写。两个子进程都已继承自己的描述符。 */\n    int closed = close(gate[0]);\n    gate[0] = -1;\n    if (closed == -1) { perror(\"close\"); goto done; }\n    siginfo_t info = {0};\n    int r;\n    do {\n        r = waitid(P_PID, (id_t)id[first], &info, WEXITED | WNOWAIT);\n    } while (r == -1 && errno == EINTR);\n    if (r == -1) { perror(\"waitid\"); goto done; }\n    if (info.si_pid != id[first] || info.si_code != CLD_EXITED ||\n        info.si_status != 21 + first) goto done;\n\n    pid_t p = take(0, id[late], &status, WNOHANG);\n    if (p == -1) { perror(\"waitpid\"); goto done; }\n    if (p != 0) goto done;  /* 返回 0 时不能解读 status */\n    printf(\"peek %c=%d, poll %c=0\\n\", 'A' + first,\n           info.si_status, 'A' + late);\n\n    /* B 先退出时，先让 wait 取走唯一可回收的 B。 */\n    if (first == 1 && !collect(1, id[1], 22)) goto done;\n    ssize_t n;\n    do {\n        n = write(gate[1], \"x\", 1);\n    } while (n == -1 && errno == EINTR);\n    if (n != 1) { perror(\"write\"); goto done; }\n\n    /* 指定刚放行的进程。若 A 先退出，它一直留到最后。 */\n    if (!collect(0, id[late], 21 + late)) goto done;\n    if (first == 0 && !collect(1, id[0], 21)) goto done;\n    ok = 1;\n\ndone:\n    /* 先关闭管道，让尚在等令牌的子进程也有退出路径。 */\n    if (close(gate[1]) == -1) { perror(\"close\"); ok = 0; }\n    if (gate[0] >= 0 && close(gate[0]) == -1) ok = 0;\n    while (take(1, 0, &status, 0) > 0) ok = 0;\n    if (errno != ECHILD) { perror(\"cleanup\"); return 0; }\n    if (ok) puts(first == 0 ? \"waitpid B=22, wait A=21\"\n                            : \"wait B=22, waitpid A=21\");\n    return ok;\n}\n\nint main(void) {\n    if (signal(SIGCHLD, SIG_DFL) == SIG_ERR ||\n        signal(SIGPIPE, SIG_IGN) == SIG_ERR) {\n        perror(\"signal\");\n        return 1;\n    }\n    if (!run(0) || !run(1)) {\n        fputs(\"experiment failed\\n\", stderr);\n        return 1;\n    }\n    return 0;\n}",
+          "explanation": [
+            "两轮都先创建 A。晚退出者必须从管道读到一个字节才能正常结束。父进程确认另一方已退出才写入，即使读操作尚未开始，令牌也会保留在管道中。由此确定的是退出顺序，调度先后仍可变化。",
+            "peek 行来自 waitid 保留的终止记录。poll 的 0 是 waitpid 的返回值，只针对被令牌挡住的那个 PID。此时已有另一个子进程可以回收。",
+            "第一轮先放行 B，再指定 B 等待，最后 wait 取回 A。第二轮先让 wait 取走 B，再放行 A，最后指定 A 等待。两轮都先回收 B。每次都核对实际 PID、终止方式和退出码后才报告成功。",
+            "程序恢复 SIGCHLD 的默认处置，忽略 SIGPIPE 以便处理写端错误。等待和读写遇 EINTR 重试。出错时父进程先关管道再清理，未收到令牌的读者可因文件结束而退出。收尾时预期 wait 立即报告 ECHILD。若还回收了其他子进程，说明之前有遗漏，实验判为失败。"
+          ],
+          "output": "peek A=21, poll B=0\nwaitpid B=22, wait A=21\npeek B=22, poll A=0\nwait B=22, waitpid A=21"
         }
       ]
     },
