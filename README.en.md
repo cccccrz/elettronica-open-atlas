@@ -35,9 +35,11 @@ The authoritative collaboration baseline is `main`, containing reviewed content 
 
 ## Contribute
 
+Start with the [project specification](docs/project-spec.md), [behavior-level feature map](docs/feature-map.md), and [delivery quality signals](docs/release-metrics.md). Use a lightweight ticket for established content; explicitly specify significant functionality, shared architecture, and consequential boundaries before implementation.
+
 Report problems or propose improvements through [Issues](https://github.com/cccccrz/elettronica-open-atlas/issues). Before contributing, read the [English contribution guide](CONTRIBUTING.en.md) or [Chinese version](CONTRIBUTING.md) for knowledge organization, originality, sources, math typesetting, interaction, privacy, independent QA and pull request acceptance rules. Copyrighted contributions must respect the licensing statement below.
 
-For multi-person or multi-agent work, start with the [collaboration workflow (Chinese)](docs/collaboration.md) and follow the [PR template (Chinese)](.github/PULL_REQUEST_TEMPLATE.md). The project follows [AI Engineering Workflows v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/README.en.md), including the [shared Skill catalog](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.en.md) and [branch lifecycle](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.en.md). Specific tools are replaceable; independent QA and closeout records are required.
+For multi-person or multi-agent work, start with the [collaboration workflow (Chinese)](docs/collaboration.md) and follow the [PR template (Chinese)](.github/PULL_REQUEST_TEMPLATE.md). The project follows [AI Engineering Workflows v0.5](https://github.com/cccccrz/ai-engineering-workflows-open/blob/b418b4849ac1a670bd5cc8a211edfa7ef2a41997/README.en.md), including the [shared Skill catalog](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.en.md) and [branch lifecycle](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.en.md). Specific tools are replaceable; independent QA and closeout records are required.
 
 ## Licensing and public scope
 

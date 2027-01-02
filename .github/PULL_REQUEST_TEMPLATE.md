@@ -9,6 +9,8 @@
 - 学习目标、用户可见改动、负责文件及依赖：
 - 明确不改动的范围 / 原有 ID、深链和共享正文保护：
 - 范围认领及冲突状态（无重叠或维护者确认的整合顺序）：
+- 轻量/完整档、既有 [ATL requirement](https://github.com/cccccrz/elettronica-open-atlas/blob/main/docs/project-spec.md) 或 canonical ID、可观察验收 AC、关键歧义及决定来源（适用）：
+- 收敛：预期→实际行为、证据覆盖和不变范围；若需求确实改变，说明修订及独立批准，不把擅增范围列为完成：
 
 ## Skill / 能力选择（参阅 [Atlas 场景矩阵](https://github.com/cccccrz/elettronica-open-atlas/blob/main/CONTRIBUTING.md#41-skill-选用与知识库场景) / [English](https://github.com/cccccrz/elettronica-open-atlas/blob/main/CONTRIBUTING.en.md#41-skill-selection-for-atlas-work)）
 

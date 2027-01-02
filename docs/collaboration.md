@@ -1,6 +1,6 @@
 # Elettronica · 多 AI 与多人协作流程
 
-本项目采用与[AI 协作流程 v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/collaboration-mirror.md) 一致的任务边界、唯一权威源和独立 QA。人工贡献者与 AI 辅助贡献者遵循相同标准；不要求安装新的插件、开启自动同步或授予额外权限。具体内容要求见 [贡献规范](../CONTRIBUTING.md)。通用[共享 Skill 目录](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.md)和[分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md)为项目共同规则，不依赖任何个人技能安装清单。
+本项目采用与[AI 协作流程 v0.5](https://github.com/cccccrz/ai-engineering-workflows-open/blob/b418b4849ac1a670bd5cc8a211edfa7ef2a41997/docs/collaboration-mirror.md) 一致的任务边界、唯一权威源和独立 QA。人工贡献者与 AI 辅助贡献者遵循相同标准；不要求安装新的插件、开启自动同步或授予额外权限。具体内容要求见 [贡献规范](../CONTRIBUTING.md)。通用[共享 Skill 目录](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.md)和[分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md)为项目共同规则，不依赖任何个人技能安装清单。
 
 ## 1. 主线、候选与已发布版本
 
@@ -21,6 +21,8 @@
 `publish` 从精确已验证 R33 同树迁移，旧 `release-focus-r33` 和 R32 快照保留；同树工作流及匿名文件回验通过。R34 再以普通 fast-forward 推进到已经独立审核的合并提交（工作流和线上回读实际通过）。以后只有一个发布负责人，将通过完整适用 G0–G4 的指定 SHA 正常 fast-forward 到 `publish`；不每次改 Pages 设置，不以合并本身代替发布，不强推、不自动从未审 main 发布。若候选不是后代或普通推送没有产生预期实际部署，停止并核对，不绕过权限或强推。发布后 README 指向完整固定提交 ZIP，保留历史发出的链接和上次验证 SHA，异常时用受审核的还原提交保留历史，或经授权切回已验证的历史源并再次回验。GitHub 的 Actions 内置 `GITHUB_TOKEN` 推送不会触发 branch-based Pages 构建；不得据此假定任意凭据均会触发，始终核对实际部署。
 
 ## 2. Issue 是唯一任务票据
+
+以[项目规范](project-spec.md)的 ATL 需求 ID 和[行为验证地图](feature-map.md)为项目行为契约。单章内容等已明确、低风险修改使用一个简洁票据；新功能、共享组件、数据/权限与架构变化采用[规格驱动完整档](https://github.com/cccccrz/ai-engineering-workflows-open/blob/b418b4849ac1a670bd5cc8a211edfa7ef2a41997/docs/spec-driven-development.md)，记录需求、关键歧义/异常、设计和验收追踪。每个变更可关联具体 REQ/AC 或 canonical ID，实施后对照原规格、实际功能、测试及非目标完成收敛，不靠放宽测试或修改预期追认偏离。Issue 可用[知识点模板](../.github/ISSUE_TEMPLATE/knowledge-point.md)或[故障模板](../.github/ISSUE_TEMPLATE/bug.md)。
 
 任何新内容或修改，先搜索现有章节、canonical ID、关联入口、Issue 和 PR。优先接续未完成的同一工作；不要为追求并行规模而重复建设。提交 Issue 或维护者确认的票据，用下面的最小字段描述任务：
 
@@ -62,6 +64,8 @@
 - Lean：仅去除有证据的冗余测试；Fast：记录相同范围、环境和耗时，不比较不同覆盖层的速度比；Robust：从真实行为不变量和漏检 Bug 增加可复现回归。验收条件独立固定，不得为使测试通过而放宽。Bug 应先复现旧版失败，再验证修复版；必要的测试变更须独立审核。详细见[快速预检的适用边界与复现实验](../qa/README.md)。
 
 ## 5. 合并、发布、回读
+
+按[质量与交付度量](release-metrics.md)记录适用的首次独立审查、预发布返工、发布摩擦和成熟观察窗口；不要为提升指标而降低独立质量门禁。
 
 - 维护者/指定整合者确认所有候选的基线、依赖和权限，再将相容的已审变更合并为单一整合候选，明确与当前主线的差异。存在冲突时停止冲突范围并重新协调；合并期间主线变化要核对、复测。
 - 仅在明确获得维护者批准且相关 G0–G4 通过后合并到权威主线。独立 QA 是质量门槛，不代替维护者的合并及发布决定。不能仅凭 AI 推荐、外部贡献或自动化测试通过自动接受。
