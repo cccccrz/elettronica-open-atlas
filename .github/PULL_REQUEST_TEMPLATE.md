@@ -35,6 +35,12 @@
 
 已知问题、未测项、阻塞或适用的回退方法（不得以计划代替结果）：
 
+## 分级验证 / Verification loop
+
+- L0 快速预检：任务类型、预定范围、实际命令、基线/候选 SHA、检查耗时、PASS/FAIL/BLOCKED/N/A（[内容专用检查](https://github.com/cccccrz/elettronica-open-atlas/blob/main/qa/README.md)）；非 content-only 更改不得使用该检查冒充完整验证。
+- L1 独立范围验证：固定验收标准、真实用户入口、独立计算与原失败→修复后复测；测试标准修改须单独解释并审核。
+- L2 集成与发布：适用 G0–G4、准确部署 SHA、实际匿名回读及回退约束；不同覆盖层的耗时不得当同质量加速比。
+
 ## 独立 QA（由未参与实施的审核者填写）
 
 整合候选完整 SHA：
