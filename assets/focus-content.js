@@ -15100,6 +15100,290 @@ window.ATLAS_FOCUS = {
           "diagram": "ca-error"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "programming-design",
+      "chapterTitle": "软件设计与模块化",
+      "intro": "沿既有抽象与接口知识，进一步从真实的软件契约、依赖边界和变化点组织可独立测试的模块。以建筑温度离线报告为同一应用示例，理解规则、输入与输出如何协作。",
+      "lessons": [
+        {
+          "id": "programming-design-specifications",
+          "title": "前置条件、后置条件与不变量",
+          "english": "Preconditions, postconditions and invariants",
+          "number": "03.01",
+          "definition": "**软件契约**（Software contract）描述一个操作在什么条件下可以调用、正常返回时必须满足什么结果，以及对象在其公开的有效状态中必须保持哪些性质。它关注调用者可依赖的行为，不把实现中的每条语句都当作规范。",
+          "formula": "\\[\\{P\\}\\ C\\ \\{Q\\}\\]",
+          "sections": [
+            {
+              "number": "03.01.01",
+              "title": "前置条件说明调用的适用范围",
+              "body": "**前置条件**（Precondition）是调用操作前必须满足的条件，上式中的数学符号\\(P\\)表示它，\\(C\\)表示操作。受控内部接口可以通过文档或类型表达调用责任；来自文本、网络或设备的输入不能只靠文档保证正确，必须在输入边界验证。例如本章建筑温度报告示例约定传感器名称非空且读数为有限实数、在 −40 至 80 摄氏度范围内。这只是示范应用的采集协议，不是所有实际传感器的物理范围。"
+            },
+            {
+              "number": "03.01.02",
+              "title": "后置条件不仅是返回类型",
+              "body": "**后置条件**（Postcondition）描述当满足前置条件且操作正常返回时必须成立的性质，上式中的\\(Q\\)表示它。若一个规则返回报告列表，后置条件还应说明报告何时生成、与输入顺序和读数的关系，而非只写“返回列表”。对错误输入的行为应另行约定，例如拒绝构造并抛 ValueError；异常路径不能宣称已经满足正常返回结果。前后置的形式表达这里只描述正常结束时的正确性，不自动证明程序一定终止。"
+            },
+            {
+              "number": "03.01.03",
+              "title": "不变量在有效状态和操作边界保持",
+              "body": "**不变量**（Invariant）是在对象的公开有效状态中必须为真的性质，例如 Reading 的名称始终非空、温度报告值在约定范围。构造成功时建立不变量，随后公开修改操作应保持它；内部计算过程可临时改变局部状态，但未恢复前不得把无效状态暴露给调用者。示例用不可变数据类和构造检查保持性质：普通公开操作不允许字段重新赋值，但这不是安全沙箱或对底层反射的强制保护。边界测试应覆盖允许端点、近边界、非法类型/NaN 及错误处理，而不只是正常案例。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "建筑温度报告采用策略 high：合法读数达到 28 °C 时报告“偏高”，否则不报告。列出输入、输出条件及三类测试，说明 28.0、27.9 和 NaN 分别如何处理。",
+              "solution": "输入约定：合法名称、有限数值且采集协议范围 −40..80 °C。正常结果约定：当温度至少28时返回“偏高”，否则返回 None；计算规则不更改输入。正常边界测试 28.0 应报告，27.9 不报告；NaN 不是有限数值，在构造合法 Reading 之前就必须拒绝，不交给策略处理。本章编程示例验证这几类输入及不可变字段约定。"
+            }
+          ],
+          "example": "建筑温度报告采用策略 high：合法读数达到 28 °C 时报告“偏高”，否则不报告。列出输入、输出条件及三类测试，说明 28.0、27.9 和 NaN 分别如何处理。",
+          "mistake": "不要把 assert 当作所有外部输入的安全验证；它可能被优化模式关闭。契约还要明确异常及正常状态，不只是类型注解。",
+          "diagram": "design-contract-flow"
+        },
+        {
+          "id": "programming-design-architecture",
+          "title": "分层、依赖与模块接口",
+          "english": "Layering, dependencies and module interfaces",
+          "number": "03.02",
+          "definition": "**模块化设计**（Modular design）把系统按职责分为可理解的部件，通过明确接口协作。分层不是安排文件夹的艺术，而是分隔哪些部件负责输入输出、哪些负责业务规则、哪些负责协调操作，以及它们允许依赖什么。",
+          "formula": "\\[\\text{输入数据}\\longrightarrow\\text{规则结果}\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "高内聚、低耦合落实在职责边界",
+              "body": "**内聚**（Cohesion）描述同一模块中职责的关联程度；高内聚意味着相关工作放在一起。**耦合**（Coupling）描述模块之间依赖的强度；低耦合并不是零依赖，而是调用方依赖稳定的最小接口，避免知道别的模块的内部数据布局或任意修改其状态。若把温度解析、阈值判断、命令行输出全部写在同一函数，修改输入格式就可能牵动规则；分成小部件后，纯计算更容易单独测试。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "依赖方向不同于运行时数据流",
+              "body": "典型分层可区分输入适配（Input adapter）、应用协调（Application orchestration）、领域规则（Domain logic）和输出适配（Output adapter）。在示例中 main 协调调用文本解析、领域评估和报告输出；领域评估只认识 Reading 与策略的调用约定，并不知道命令行、文件或打印实现。输入数据可能从适配器流入领域，结果又流向输出，而源码依赖应隔离具体 I/O，避免业务规则反向依赖界面实现。图中箭头表示协调者的调用方向，不是物理传感器数据总线。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "接口稳定性与失败边界",
+              "body": "接口应声明单位、参数、正常结果、异常和可观察副作用。可把外部设备接口替换成命令行样例或测试替身，使相同规则无需真实设备也能验证。示例的 parse_reading 把字符串转换为有效 Reading，不认识业务阈值；assess 接收读数及约定无副作用的策略，计算报告元组，不打印；dispatch 明确产生回调副作用。若输出失败，不能假装报告已经送达；本例的同步回调异常向外传播，并不提供事务、重试、持久化或线程安全保证。实际工程只在有需要时加这些能力。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "将现有建筑温度报告从命令行录入改为从 CSV 文件批量读入，同时保持 high 策略的报告规则不变。哪些部件应修改，哪些不应修改？怎样验证？",
+              "solution": "新增 CSV 读取适配器（实际读取与权限检查属于输入边界），把每行转为合法 Reading；协调层改用该适配器。领域 assess/high 无需知道新文件格式，不应改阈值或返回约定。测试先验证正常行、缺列、非法温度等解析情况，再向领域规则直接送同一组 Reading，比较报告结果不变。文件 I/O 失败则由协调层按定义处理，不能擅自忽略错误继续报“成功”。"
+            }
+          ],
+          "example": "将现有建筑温度报告从命令行录入改为从 CSV 文件批量读入，同时保持 high 策略的报告规则不变。哪些部件应修改，哪些不应修改？怎样验证？",
+          "mistake": "文件分开不自动表示依赖被隔离；若业务规则直接读取具体 UI 或数据库全局状态，换适配器仍会牵动核心。",
+          "diagram": "design-layer-calls"
+        },
+        {
+          "id": "programming-design-patterns",
+          "title": "策略、工厂、观察者等设计模式",
+          "english": "Strategy, factory and observer patterns",
+          "number": "03.03",
+          "definition": "**设计模式**（Design pattern）是反复出现的设计问题的一种可复用解决思路。它描述对象或函数承担的角色及协作方式，而不要求复制某种类结构；应由实际变化点和复杂性决定是否使用。",
+          "formula": "\\[\\text{配置}\\to\\text{可替换规则}\\to\\text{事件}\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "策略模式隔离容易变化的算法",
+              "body": "**策略模式**（Strategy pattern）把可替换的算法封装在共同调用约定后。建筑报告示例中 high 与 band 均接收 Reading，并在正常调用时返回报告原因字符串或 None；assess 无需根据模式名称写 if/else，只调用注入的策略。Python 中简单的可调用函数已足够，不必先创建一组抽象父类。不同策略的业务阈值可不同，但必须满足共享契约；否则调用方不能无条件替换。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "工厂集中根据配置选择实现",
+              "body": "**工厂**（Factory）用于根据输入条件选择或构造适当的实现，把这一决策放到调用业务规则之前。示例 make_policy(mode) 将已知配置映射为函数；错误配置明确拒绝，而不是默认随意选择一种规则。它是一个简单工厂，不必等同于依赖继承的 Factory Method 等其他变体；若只需一个固定选择，直接调用即可，无需再加一层。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "观察者分开事件生成与响应",
+              "body": "**观察者模式**（Observer pattern）让发布方根据约定通知订阅者，而不绑定每种后续行为。示例中评估先生成报告事件，dispatch 按事件顺序和订阅顺序同步调用观察者；可以用控制台输出观察者或测试用的列表追加观察者。同步只表示当前调用栈中逐个执行，没有自动后台线程；某个回调抛异常时，本例会停止后续调用，已执行的输出不会自动回滚。若需要隔离失败、异步投递或并发安全，必须另作契约和测试。图中三个模式协作但职责不混淆。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "同一组读数 A=24、B=29、C=16 °C，运行 high（至少28才报告偏高）和 band（超出闭区间18..26才报告偏高或偏低）。不改 assess 函数，分别应得到什么报告？若希望同时在控制台和内存记录，怎样扩展？",
+              "solution": "high 只报告 B 偏高，数量1；band 报告 B 偏高、C 偏低，数量2，仍按输入顺序。用工厂选择不同策略即可，不改 assess。将打印函数和记录函数同时传入订阅列表，dispatch 对同一个事件依序调用它们。若记录函数可能出错，必须明确后续订阅是否继续；本例选择异常传播，不提供可靠消息队列。"
+            }
+          ],
+          "example": "同一组读数 A=24、B=29、C=16 °C，运行 high（至少28才报告偏高）和 band（超出闭区间18..26才报告偏高或偏低）。不改 assess 函数，分别应得到什么报告？若希望同时在控制台和内存记录，怎样扩展？",
+          "mistake": "设计模式不是强制增加抽象层的理由；观察者模式也不自动保证异步、并发安全、消息恰好一次或事务回滚。",
+          "diagram": "design-pattern-flow"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：建筑温度报告的契约与模块协作",
+          "language": "python",
+          "intro": "将以下完整代码保存为 design_demo.py，使用 Python 3 运行 python design_demo.py --mode band。可用 --mode high 切换规则，用 --reading 名称,温度 重复指定输入；python design_demo.py --self-test 运行内置小测试。为了读者可直接运行，示例将逻辑模块放在同一个文件中，用类和函数边界隔离职责；实际项目可按此边界拆为独立文件。仅用标准库和离线示例数据，不操作实际传感器或控制设备。",
+          "code": "import argparse\nimport math\nfrom dataclasses import dataclass, FrozenInstanceError\n\n\n@dataclass(frozen=True)\nclass Reading:\n    sensor: str\n    celsius: float\n\n    def __post_init__(self):\n        # 示例采集协议：传感器名非空，读数有限且在约定范围内。\n        if not isinstance(self.sensor, str) or not self.sensor.strip():\n            raise ValueError(\"传感器名不能为空\")\n        if (type(self.celsius) not in (int, float)\n                or not -40 <= self.celsius <= 80\n                or not math.isfinite(self.celsius)):\n            raise ValueError(\"温度须在 -40..80 °C 内\")\n\n\ndef parse_reading(text):\n    # 输入适配：文本只在边界转换，规则层不认识 CSV 字符串。\n    sensor, separator, value = text.partition(\",\")\n    if not separator:\n        raise ValueError(\"输入格式应为 名称,温度\")\n    try:\n        celsius = float(value)\n    except ValueError as exc:\n        raise ValueError(\"温度应为数值\") from exc\n    return Reading(sensor.strip(), celsius)\n\n\ndef high(reading):\n    # 策略一：达到 28 °C 时报告（包含边界）。\n    return \"偏高\" if reading.celsius >= 28 else None\n\n\ndef band(reading):\n    # 策略二：舒适区间 [18,26]，两个端点均不报告。\n    if reading.celsius < 18:\n        return \"偏低\"\n    if reading.celsius > 26:\n        return \"偏高\"\n    return None\n\n\ndef make_policy(mode):\n    # 工厂：把名称转换为遵守同一返回约定的策略。\n    policies = {\"high\": high, \"band\": band}\n    if mode not in policies:\n        raise ValueError(\"未知策略\")\n    return policies[mode]\n\n\ndef assess(readings, policy):\n    # 核心仅计算报告，不读取文件、不发消息、不修改读数。\n    result = []\n    for reading in readings:\n        reason = policy(reading)\n        if reason is not None:\n            result.append((reading, reason))\n    return tuple(result)\n\n\ndef dispatch(events, observers):\n    # 同步观察者：按事件、订阅顺序调用；异常向调用者传播。\n    for event in events:\n        for observer in observers:\n            observer(event)\n\n\ndef print_event(event):\n    reading, reason = event\n    print(f\"{reading.sensor}: {reading.celsius:.1f} °C, {reason}\")\n\n\ndef self_test():\n    # 测试包含边界、错误输入和通知顺序，不依赖外部设备。\n    assert high(Reading(\"A\", 28)) == \"偏高\"\n    assert high(Reading(\"A\", 27.9)) is None\n    assert band(Reading(\"A\", 18)) is None\n    assert band(Reading(\"A\", 26)) is None\n    assert band(Reading(\"A\", 16)) == \"偏低\"\n    for text in [\"A,nan\", \"A,81\", \",20\", \"A\", \"A,abc\"]:\n        try:\n            parse_reading(text)\n        except ValueError:\n            pass\n        else:\n            raise AssertionError(f\"错误输入未被拒绝: {text}\")\n    for invalid in [True, float(\"inf\"), 10**1000]:\n        try:\n            Reading(\"A\", invalid)\n        except ValueError:\n            pass\n        else:\n            raise AssertionError(\"非法直接构造未被拒绝\")\n    try:\n        make_policy(\"unknown\")\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(\"未知策略未被拒绝\")\n    readings = tuple(map(parse_reading, [\"A,24\", \"B,29\", \"C,16\"]))\n    try:\n        readings[0].celsius = 90\n    except FrozenInstanceError:\n        pass\n    else:\n        raise AssertionError(\"公开字段未保持不可变\")\n    events = assess(readings, make_policy(\"band\"))\n    assert [r.sensor for r, _ in events] == [\"B\", \"C\"]\n    seen = []\n    dispatch(events, [seen.append])\n    assert tuple(seen) == events and len(readings) == 3\n    dispatch((), [seen.append])\n    assert tuple(seen) == events\n    order = []\n    dispatch(events, [lambda e: order.append((1, e[0].sensor)),\n                      lambda e: order.append((2, e[0].sensor))])\n    assert order == [(1, \"B\"), (2, \"B\"), (1, \"C\"), (2, \"C\")]\n    def fail(_event):\n        raise RuntimeError(\"模拟输出失败\")\n    before = len(seen)\n    try:\n        dispatch(events, [fail, seen.append])\n    except RuntimeError:\n        pass\n    else:\n        raise AssertionError(\"输出异常未传播\")\n    assert len(seen) == before\n    print(\"所有测试通过\")\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=\"建筑温度报告示例\")\n    parser.add_argument(\"--mode\", choices=[\"high\", \"band\"], default=\"high\")\n    parser.add_argument(\"--reading\", action=\"append\", metavar=\"名称,温度\")\n    parser.add_argument(\"--self-test\", action=\"store_true\")\n    args = parser.parse_args()\n    if args.self_test:\n        self_test()\n        return\n    raw = args.reading if args.reading is not None else [\"A,24\", \"B,29\", \"C,16\"]\n    try:\n        readings = tuple(map(parse_reading, raw))\n    except ValueError as exc:\n        parser.error(str(exc))\n    events = assess(readings, make_policy(args.mode))\n    dispatch(events, [print_event])\n    print(f\"报告数: {len(events)}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+          "explanation": [
+            "Reading 是冻结的数据类，其构造约定检查合法数值和名称；parse_reading 处理字符串到数据的转换，不把外部输入检查仅交给 assert。非法温度、NaN 等以 ValueError 拒绝，命令行由 argparse 报错（实测 python design_demo.py --reading A,nan 退出码2）。",
+            "两个策略 high 与 band 使用相同调用约定，make_policy 是简单工厂。assess 依赖传入策略而非配置名称，返回不可变报告元组，输入记录及业务计算不依赖打印方式。",
+            "dispatch 是同步观察者调用：先按事件顺序，再按订阅者顺序。返回报告数量不是通知可靠送达的保证；若观察者异常则向外传播，本例无重试或回滚。",
+            "实际用 Python 3.12.16 验证：--mode band 输出如下；--mode high 只报告 B、数量1；--mode band --reading A,18 --reading B,26 输出“报告数: 0”；--self-test 输出“所有测试通过”（测试用 assert 应在非 -O 模式运行）。"
+          ],
+          "output": "B: 29.0 °C, 偏高\nC: 16.0 °C, 偏低\n报告数: 2\n"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "programming-quality",
+      "chapterTitle": "测试、调试与交付",
+      "intro": "用一个独立的温度报警逻辑示例贯通测试判定、故障定位、版本控制、持续集成和可验证的验收。示例是软件教学，不替代工业安全保护与认证。",
+      "lessons": [
+        {
+          "id": "programming-quality-testing",
+          "title": "单元测试、边界用例与覆盖率",
+          "english": "Unit testing, edge cases and coverage",
+          "number": "04.01",
+          "definition": "**单元测试**（Unit test）以受控输入检验一个可隔离的软件单元的行为。每个测试需要预先定义预期结果或不变量，即测试判定依据（Test oracle）；运行未报错并不等于结果正确。集成测试检查模块间的配合，系统验收则面向整体要求。",
+          "formula": "\\[C_{\\mathrm{stmt}}=\\frac{N_{\\mathrm{executed}}}{N_{\\mathrm{total}}}\\times100\\%\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "用需求选择输入",
+              "body": "对温度报警函数，约定温度 0 至 100 °C，达到 75 °C 打开，降至 70 °C 关闭，其间保留之前的报警状态；非法参数触发错误。把输入分成等价类：低温区、高温区、中间区、非法输入。测试每类代表点，并专门检查两个切换阈值、合法量程两端、错误类型及非有限值。中间区必须检查两种旧状态，不能只测一种。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "普通路径、边界与故障",
+              "body": "通常先组织准备（Arrange）、执行（Act）和断言（Assert）；必要时进行清理。测试应能重复，避免依赖真实时间、网络或硬件噪声。对于故障路径，验证异常类型或错误返回值以及是否错误修改状态；不能只把捕获异常当作成功。测试例的期望值要根据需求独立给出，而不是调用被测函数本身生成。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "覆盖率不能替代正确性",
+              "body": "语句覆盖率是已执行的可执行语句数除以总可执行语句数（分母非零）；分支覆盖统计控制流的分支结果是否经过。即使语句全部执行，也可能漏掉临界值、输入组合或错误断言。例如需求为\\(T\\ge75\\)而实现误写为\\(T>75\\)时，测试80和65仍可能通过，只有检查75的预期才会区分。覆盖率是寻找遗漏的线索，本文没有运行覆盖率工具，不声称任何百分比。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "需求要求温度达到75即打开，低至70即关闭，中间保留原状态。原程序错误地使用 T > 75；设计最小能捕获错误的测试，并说明普通测试为何可能漏掉。",
+              "solution": "输入温度75、旧状态 False，预期 True。如果错误实现用了严格大于，则没有命中高温条件，也没有命中低温条件，而返回 False，断言失败。用80测试打开、65测试关闭均无法发现这项边界错误。再补70、72的两种旧状态以及非法输入可验证其余要求。"
+            }
+          ],
+          "example": "需求要求温度达到75即打开，低至70即关闭，中间保留原状态。原程序错误地使用 T > 75；设计最小能捕获错误的测试，并说明普通测试为何可能漏掉。",
+          "mistake": "覆盖高不代表断言正确；不能让被测程序自己决定每个测试的预期值。",
+          "diagram": "pq-testing"
+        },
+        {
+          "id": "programming-quality-debugging",
+          "title": "断点、日志和错误定位",
+          "english": "Breakpoints, logging and debugging",
+          "number": "04.02",
+          "definition": "**调试**（Debugging）是由可观察的故障证据推断原因并验证修正的过程。测试回答是否满足要求，调试回答为什么失败；有时二者反复配合，但修复完成后仍应回到测试和验收。",
+          "formula": "定位链：复现输入 → 缩小范围 → 检查变量/路径 → 假设 → 修正 → 回归验证。",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "复现与最小失败用例",
+              "body": "先记录可复现条件：程序版本、配置、输入、期望结果与实际结果。如果提交后首次出现失败，对比最后一个已知正常版本和当前版本；对于确定性且历史可复现的故障，可通过二分查找提交缩小范围。不要在复现前一次性改动多处。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "断点与日志的差别",
+              "body": "**断点**（Breakpoint）暂停程序，便于检查变量、调用栈、单步执行路径；条件断点只在指定条件满足时暂停。Python 可用标准库 pdb 或内置 breakpoint() 与调试器交互。**日志**（Logging）记录事件、时间、输入摘要和错误信息，可用于无人值守或难以现场复现的问题；日志本身不是断言。并发或实时程序暂停和密集日志可能改变时序，须选择低干扰手段，并避免将机密输入、凭证等写入日志。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "定位不等于改到测试通过",
+              "body": "报警温度75旧状态 False 时错返回 False。若断点显示比较条件为 False，可以检查是否误用了严格大于；修复只改变这一处比较，保留其余滞回逻辑。随后重跑边界测试和正常、错误输入测试，以防止修复引入新回归。若修改测试预期以适应错误实现，就不是真正解决问题。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "报警函数在温度75时错误关着，但80时正常打开。应如何定位，并避免影响其他路径？",
+              "solution": "先锁定输入75和旧状态 False；在高温判断之前查看实际温度、旧状态与比较表达式，确认没有单位转换或输入解析错误。若发现用了 >，按需求改为 >=。先重跑75边界断言，再运行70、72、80、65及非法输入等回归；不需要更换整个函数设计。"
+            }
+          ],
+          "example": "报警函数在温度75时错误关着，但80时正常打开。应如何定位，并避免影响其他路径？",
+          "mistake": "不要把日志当作自动测试，也不要把调试器中一次正常观察当作并发程序永远正确的证明。",
+          "diagram": "pq-debug"
+        },
+        {
+          "id": "programming-quality-versioning",
+          "title": "版本控制、构建与持续集成",
+          "english": "Version control, build and continuous integration",
+          "number": "04.03",
+          "definition": "**版本控制**（Version control）记录文件和修改历史，使团队能比较、恢复和合并版本。**持续集成**（Continuous integration, CI）是频繁将受控改动与共享基线结合，并自动运行必要构建和测试检查。",
+          "formula": "工作区 → 提交 commit → 候选分支 → 审查/CI → 主线 → 构建产物与发布记录。",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "Git 提交和分支是什么",
+              "body": "Git 的提交保存一个项目树快照及其父提交等信息，分支是指向某个提交的可移动引用。典型命令 git status 检查状态，git diff 查看未暂存修改，git add 暂存选定文件，git commit 创建提交。git push 将本地引用及相关对象推到远端；推送候选分支并不表示合并主线，更不表示部署。合并或变基可能出现冲突，需理解双方意图后解决并重新验证。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "构建与可复现环境",
+              "body": "**构建**（Build）将源代码和依赖转换成可运行或可分发产物；解释型项目也可有打包、静态分析或测试准备步骤。本章 Python 示例无第三方依赖，使用标准库；复杂工程应记录工具链版本、构建参数和依赖版本，必要时记录产物校验值。即使源码提交相同，环境差异也可能造成行为或产物不同。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "CI 门禁、部署和回退",
+              "body": "候选分支上的每次有效变更触发项目配置的构建和测试；如果检查失败，应阻止按该门禁合并。CI 的通过只表明指定任务在指定环境成功，不代表所有业务要求都覆盖。发布是单独动作，需要确认发布目标、实际版本和必要上线验证。保留可定位历史提交、版本或不可变产物，便于回退；合并后清理已无用且无依赖的工作分支，但不得据此删除仍未合并的工作或必要版本引用。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "候选分支已推送，CI 显示5项测试通过，但正式温度监测程序仍是旧版本。可以宣称修复已发布吗？",
+              "solution": "不可以。推送只说明远端候选存在；CI 仅证明指定候选通过预设检查。还须确认它已按项目流程合并或批准发布，构建产物对应正确版本，部署完成并验证实际运行版本。应分别记录候选提交、检查结果和发布状态。"
+            }
+          ],
+          "example": "候选分支已推送，CI 显示5项测试通过，但正式温度监测程序仍是旧版本。可以宣称修复已发布吗？",
+          "mistake": "不要把提交、推送、CI 通过、合并、部署混为一个状态。",
+          "diagram": "pq-version"
+        },
+        {
+          "id": "programming-quality-review",
+          "title": "代码审查与验收标准",
+          "english": "Code review and acceptance criteria",
+          "number": "04.04",
+          "definition": "**代码审查**（Code review）是由审查者根据需求、改动、风险和证据评价软件变更。**验收标准**（Acceptance criteria）则把期望行为写成可检验的条件，明确何时可以认为工作完成。审查、自动测试和最终验收各有职责。",
+          "formula": "验收示例：75 °C 必须打开；70 °C 必须关闭；中间保留旧状态；非法输入明确报错。",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "从需求到可执行判定",
+              "body": "好的验收条件应具体、可复现，描述输入、操作与期望，而不是“体验良好”或“代码没有问题”。对报警逻辑列出阈值、中间区两种状态、输入范围及错误行为；将每条条件对应测试或人工检查，避免成功运行却遗漏一项要求。实际硬件安全性和现场认证不属于这个纯软件演示。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "审查关注改动及风险",
+              "body": "审查先确认范围与基线，再查看 diff、契约、边界情况、异常、可读性、资源管理，以及测试是否真正覆盖风险。自动格式化和测试可减少机械检查；独立审查有助于发现作者未意识到的误解。只批准已审核的版本，新提交影响原结论时需要针对变化重新检查。小改动不必重复所有人工步骤，但不可绕过与实际风险相关的门禁。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "通过、退回与完成状态",
+              "body": "发现影响正确性的问题应给出具体位置、复现输入和预期，不以笼统评价代替证据。可记录必须修复与非阻塞建议；修订后复验受影响风险，必要时扩大回归。对已验收并发布的任务，记录准确版本和实际结果；未发布或部分完成则明确标记，不可用计划状态代替事实。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "某提交将报警高温判断改为严格大于75，普通测试通过，且代码更简短。审查应怎样反馈？",
+              "solution": "指出它违反验收条件“达到75即打开”；给出温度75、旧状态 False 的反例，预期 True，实际 False。要求补充该边界测试并修正比较符；检查修订版本结果。代码更短属于形式上的优点，但不能覆盖行为不一致的缺陷。"
+            }
+          ],
+          "example": "某提交将报警高温判断改为严格大于75，普通测试通过，且代码更简短。审查应怎样反馈？",
+          "mistake": "审查意见要有证据，不要因为测试全部绿色、代码整洁或作者资历而忽略验收要求。",
+          "diagram": "pq-review"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "编程示例：温度报警逻辑的可重复单元测试",
+          "language": "python",
+          "intro": "保存为 monitor_test.py，运行 python3 monitor_test.py（仅 Python 3 标准库）。约定输入为 0 至 100 °C 的 int 或 float（不接受布尔型温度），旧状态为 bool；75 含边界打开，70 含边界关闭，滞回区保留原状态。",
+          "code": "import unittest\n\n\ndef alarm_state(temp_c, was_on):\n    # 只接受有限的 0 至 100 °C 数值及布尔状态。\n    if type(temp_c) not in (int, float):\n        raise ValueError(\"temperature type\")\n    if not 0 <= temp_c <= 100:\n        raise ValueError(\"temperature range\")\n    if type(was_on) is not bool:\n        raise ValueError(\"alarm state\")\n\n    # 两个阈值构成滞回，避免在中间区反复切换。\n    if temp_c >= 75:\n        return True\n    if temp_c <= 70:\n        return False\n    return was_on\n\n\nclass AlarmTests(unittest.TestCase):\n    def test_turn_on(self):\n        self.assertTrue(alarm_state(80, False))\n\n    def test_turn_off(self):\n        self.assertFalse(alarm_state(65, True))\n\n    def test_thresholds(self):\n        self.assertTrue(alarm_state(75, False))\n        self.assertFalse(alarm_state(70, True))\n\n    def test_hold_state(self):\n        self.assertTrue(alarm_state(72, True))\n        self.assertFalse(alarm_state(72, False))\n\n    def test_input_validation(self):\n        # 两端合法；错误类型、越界和非有限值必须拒绝。\n        self.assertFalse(alarm_state(0, True))\n        self.assertTrue(alarm_state(100, False))\n        for bad in (-1, 101, float(\"nan\"), float(\"inf\"),\n                    \"75\", True, None):\n            with self.subTest(bad=bad):\n                with self.assertRaises(ValueError):\n                    alarm_state(bad, False)\n        with self.assertRaises(ValueError):\n            alarm_state(72, 1)\n\n\nif __name__ == \"__main__\":\n    unittest.main(verbosity=2)",
+          "explanation": [
+            "alarm_state 是无外部副作用的纯函数：由温度和旧状态返回新状态；调用者负责保存状态。范围判断拒绝 NaN 和无穷，严格类型检查避免把 True 当作数字或把 1 当作报警状态。",
+            "五个测试方法覆盖正常开关、两个临界值、中间区两种旧状态、量程端点和错误输入；subTest 标识具体非法参数，assertRaises 验证异常契约。",
+            "本例实际使用 Python 3 执行五项测试全部通过。临时将 >=75 改成 >75 再运行，test_thresholds 失败，说明测试能捕获目标边界错误；修复后应再次完整运行。",
+            "本例没有执行真实硬件、网络、CI 平台或覆盖率工具；输出的运行时长会随机器变化。"
+          ],
+          "output": "test_hold_state ... ok\ntest_input_validation ... ok\ntest_thresholds ... ok\ntest_turn_off ... ok\ntest_turn_on ... ok\n\nRan 5 tests\nOK\n（省略 Python 输出中的模块限定名及可变耗时）"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -16318,6 +16602,34 @@ window.ATLAS_FOCUS = {
     "ca-error": {
       "caption": "前向差分算例的绝对截断误差 E(h)=h，两个采样点 h=0.05 和0.10 的误差恰为对应步长；这里只表示精确实数计算，不含舍入。",
       "body": "<line x1=\"33\" y1=\"140\" x2=\"196\" y2=\"140\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"44\" y1=\"150\" x2=\"44\" y2=\"28\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"44\" y1=\"140\" x2=\"184\" y2=\"40\" stroke=\"#075e92\" stroke-width=\"2.4\"/><circle cx=\"114\" cy=\"90\" r=\"3.5\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"1.8\"/><circle cx=\"184\" cy=\"40\" r=\"3.5\" fill=\"#075e92\" stroke=\"#075e92\" stroke-width=\"1.8\"/><line x1=\"114\" y1=\"140\" x2=\"114\" y2=\"90\" stroke=\"#627d97\" stroke-width=\"1.5\" stroke-dasharray=\"4 3\"/><text x=\"44\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"114\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.05</text><text x=\"184\" y=\"162\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.10</text><text x=\"30\" y=\"31\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">E</text><text x=\"207\" y=\"46\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">误差 E=h</text><text x=\"207\" y=\"81\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">步长减半</text><text x=\"207\" y=\"116\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">误差减半</text>"
+    },
+    "design-contract-flow": {
+      "caption": "软件契约的两类路径：验证输入合法才执行规则并正常返回（后置条件适用）；非法输入在边界拒绝。对象有效状态应保持已声明的不变量，异常路径需另行说明。",
+      "body": "<rect x=\"9\" y=\"24\" width=\"90\" height=\"40\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"119\" y=\"24\" width=\"91\" height=\"40\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"229\" y=\"24\" width=\"92\" height=\"40\" rx=\"5\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"54\" y=\"50\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">合法性</text><text x=\"165\" y=\"50\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">执行规则</text><text x=\"275\" y=\"50\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">正常返回</text><line x1=\"99\" y1=\"44\" x2=\"119\" y2=\"44\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M112.9 47.4 L119 44 L112.9 40.6\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><line x1=\"210\" y1=\"44\" x2=\"229\" y2=\"44\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M222.9 47.4 L229 44 L222.9 40.6\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><text x=\"89\" y=\"94\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">不合法</text><line x1=\"54\" y1=\"64\" x2=\"54\" y2=\"104\" stroke=\"#923b25\" stroke-width=\"1.8\"/><path d=\"M50.6 97.9 L54 104 L57.4 97.9\" stroke=\"#923b25\" fill=\"none\" stroke-width=\"1.8\"/><rect x=\"9\" y=\"104\" width=\"90\" height=\"42\" rx=\"5\" fill=\"#fce5d8\" stroke=\"#923b25\" stroke-width=\"1.5\"/><text x=\"54\" y=\"131\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">拒绝</text><text x=\"165\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">保持约定</text><text x=\"275\" y=\"92\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">后置条件</text><text x=\"165\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">有效状态保持不变量</text>"
+    },
+    "design-layer-calls": {
+      "caption": "同一协调层调用输入解析、领域评估与输出适配，因为三者分工明确；领域规则框不依赖具体输入文本或输出打印。箭头表示协调者调用方向，并非数据流的先后顺序。",
+      "body": "<rect x=\"111\" y=\"13\" width=\"108\" height=\"38\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"165\" y=\"38\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">应用协调</text><rect x=\"9\" y=\"79\" width=\"106\" height=\"38\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"215\" y=\"79\" width=\"106\" height=\"38\" rx=\"5\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"111\" y=\"137\" width=\"108\" height=\"32\" rx=\"5\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"62\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输入适配</text><text x=\"268\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">领域规则</text><text x=\"165\" y=\"159\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">输出适配</text><line x1=\"138\" y1=\"51\" x2=\"62\" y2=\"79\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M66.6 73.7 L62 79 L68.9 80.0\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><line x1=\"192\" y1=\"51\" x2=\"268\" y2=\"79\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M261.1 80.0 L268 79 L263.4 73.7\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><line x1=\"165\" y1=\"51\" x2=\"165\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M161.6 130.9 L165 137 L168.4 130.9\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/>"
+    },
+    "design-pattern-flow": {
+      "caption": "工厂根据配置返回策略，领域评估产生报告事件；协调层把事件交给通知函数，后者将同一事件送给打印、记录等订阅者。图展示职责联系，不承诺并行或异步通知。",
+      "body": "<rect x=\"10\" y=\"20\" width=\"130\" height=\"38\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"20\" width=\"130\" height=\"38\" rx=\"5\" fill=\"#d5eee4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"75\" y=\"45\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">工厂选规则</text><text x=\"255\" y=\"45\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">策略计算</text><line x1=\"140\" y1=\"39\" x2=\"190\" y2=\"39\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M183.9 42.4 L190 39 L183.9 35.6\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><rect x=\"190\" y=\"79\" width=\"130\" height=\"38\" rx=\"5\" fill=\"#dbeaff\" stroke=\"#527da6\" stroke-width=\"1.5\"/><text x=\"255\" y=\"104\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">报告事件</text><line x1=\"255\" y1=\"58\" x2=\"255\" y2=\"79\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M251.6 72.9 L255 79 L258.4 72.9\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><rect x=\"10\" y=\"137\" width=\"130\" height=\"32\" rx=\"5\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><rect x=\"190\" y=\"137\" width=\"130\" height=\"32\" rx=\"5\" fill=\"#f7e9d8\" stroke=\"#9b6b32\" stroke-width=\"1.5\"/><text x=\"75\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">记录观察者</text><text x=\"255\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">打印观察者</text><line x1=\"255\" y1=\"117\" x2=\"255\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M251.6 130.9 L255 137 L258.4 130.9\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/><line x1=\"230\" y1=\"117\" x2=\"230\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"230\" y1=\"127\" x2=\"75\" y2=\"127\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"75\" y1=\"127\" x2=\"75\" y2=\"137\" stroke=\"#627d97\" stroke-width=\"1.8\"/><path d=\"M71.6 130.9 L75 137 L78.4 130.9\" stroke=\"#627d97\" fill=\"none\" stroke-width=\"1.8\"/>"
+    },
+    "pq-testing": {
+      "caption": "三类输入的逻辑区间示意，非线性比例；70和75两个端点分别归属关闭区与打开区，中间保留旧状态。合法量程外应报错。",
+      "body": "<rect x=\"12\" y=\"61\" width=\"97\" height=\"47\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"109\" y=\"61\" width=\"105\" height=\"47\" rx=\"7\" fill=\"#f7ecd5\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"214\" y=\"61\" width=\"102\" height=\"47\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"60\" y=\"88\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">关闭</text><text x=\"161\" y=\"88\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">保留旧态</text><text x=\"265\" y=\"88\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">打开</text><text x=\"109\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">70</text><text x=\"214\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">75</text><text x=\"30\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"300\" y=\"132\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">100</text><text x=\"109\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">边界</text><text x=\"214\" y=\"48\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">边界</text><text x=\"165\" y=\"160\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">温度 °C</text>"
+    },
+    "pq-debug": {
+      "caption": "调试闭环：复现失败输入，检查变量和执行路径，修正实际原因，再重跑原失败用例及其余回归测试。",
+      "body": "<rect x=\"13\" y=\"20\" width=\"137\" height=\"47\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"180\" y=\"20\" width=\"137\" height=\"47\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"13\" y=\"111\" width=\"137\" height=\"47\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"180\" y=\"111\" width=\"137\" height=\"47\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"81\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">复现输入</text><text x=\"248\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">检查变量</text><text x=\"248\" y=\"139\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">修正原因</text><text x=\"81\" y=\"139\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">回归验证</text><line x1=\"150\" y1=\"43\" x2=\"179\" y2=\"43\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"179\" y1=\"43\" x2=\"172.0\" y2=\"39.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"179\" y1=\"43\" x2=\"172.0\" y2=\"47.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"248\" y1=\"67\" x2=\"248\" y2=\"110\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"248\" y1=\"110\" x2=\"252.0\" y2=\"103.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"248\" y1=\"110\" x2=\"244.0\" y2=\"103.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"180\" y1=\"135\" x2=\"151\" y2=\"135\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"151\" y1=\"135\" x2=\"158.0\" y2=\"139.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"151\" y1=\"135\" x2=\"158.0\" y2=\"131.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/>"
+    },
+    "pq-version": {
+      "caption": "受控变更由候选提交进入审查和 CI；失败退回候选修正，通过后按批准流程合并，发布后还要验证实际版本。图示不意味着自动部署。",
+      "body": "<rect x=\"12\" y=\"21\" width=\"106\" height=\"47\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"171\" y=\"21\" width=\"146\" height=\"47\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"171\" y=\"113\" width=\"146\" height=\"47\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"12\" y=\"113\" width=\"106\" height=\"47\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"65\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">候选提交</text><text x=\"244\" y=\"49\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">审查与 CI</text><text x=\"244\" y=\"141\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">合并主线</text><text x=\"65\" y=\"141\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">发布验证</text><line x1=\"119\" y1=\"33\" x2=\"170\" y2=\"33\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"33\" x2=\"163.0\" y2=\"29.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"33\" x2=\"163.0\" y2=\"37.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"56\" x2=\"119\" y2=\"56\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"119\" y1=\"56\" x2=\"126.0\" y2=\"60.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"119\" y1=\"56\" x2=\"126.0\" y2=\"52.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"244\" y1=\"69\" x2=\"244\" y2=\"112\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"244\" y1=\"112\" x2=\"248.0\" y2=\"105.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"244\" y1=\"112\" x2=\"240.0\" y2=\"105.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"136\" x2=\"119\" y2=\"136\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"119\" y1=\"136\" x2=\"126.0\" y2=\"140.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"119\" y1=\"136\" x2=\"126.0\" y2=\"132.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><text x=\"136\" y=\"91\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">失败退回</text>"
+    },
+    "pq-review": {
+      "caption": "审查反馈的完整证据链：从明确验收条件出发，记录复现输入和期望、实际差异；当前例应退回修订。",
+      "body": "<rect x=\"12\" y=\"17\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"12\" y=\"71\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d7e8f4\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"12\" y=\"125\" width=\"306\" height=\"39\" rx=\"7\" fill=\"#d4eadd\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"165\" y=\"42\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">验收条件：75 即打开</text><text x=\"165\" y=\"96\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">证据：输入 75，旧态关闭</text><text x=\"165\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">审查：预期开，实际关 → 退回</text><line x1=\"165\" y1=\"56\" x2=\"165\" y2=\"70\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"70\" x2=\"169.0\" y2=\"63.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"70\" x2=\"161.0\" y2=\"63.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"110\" x2=\"165\" y2=\"124\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"124\" x2=\"169.0\" y2=\"117.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/><line x1=\"165\" y1=\"124\" x2=\"161.0\" y2=\"117.0\" stroke=\"#627d97\" stroke-width=\"1.5\"/>"
     }
   }
 };
