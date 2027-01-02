@@ -12115,6 +12115,316 @@ window.ATLAS_FOCUS = {
           "output": "tp=1.814 s, overshoot=16.30%, bound=4.056 s\nK=8: first=[1, 4, 3.0, 8], right-plane roots=0\nK=24: first=[1, 4, -1.0, 24], right-plane roots=2"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "parallel-threads",
+      "chapterTitle": "共享内存并行",
+      "chapterNo": "02",
+      "intro": "并行计算模型说明怎样分解任务，本章转向共享内存程序如何将分解付诸实现：先理解线程与数据属性，再确保共享数据正确，最后依据局部性和负载选择调度策略。",
+      "lessons": [
+        {
+          "id": "parallel-threads-openmp",
+          "title": "OpenMP 线程、数据作用域与归约",
+          "english": "OpenMP threads, data scope and reduction",
+          "number": "02.01",
+          "definition": "**OpenMP**（Open Multi-Processing）是一套面向共享内存并行的编程接口，使用编译指令、运行时库和环境变量描述工作分配与同步。**并行域**（Parallel region）建立线程团队，每个线程执行其对应的隐式任务；它不是自动把其中任意串行循环平分给团队。",
+          "formula": "\\[S=\\sum_{i=0}^{N-1}a_i\\]\\[S=\\sum_{j=0}^{P-1}S_j\\]",
+          "sections": [
+            {
+              "number": "02.01.01",
+              "title": "并行域与工作共享循环",
+              "body": "在 C 中，“#pragma omp parallel” 的结构化代码块由团队线程分别执行。如果直接在该块中写普通循环，每个线程通常都会执行整段循环。必须使用诸如 “#pragma omp for” 的工作共享指令，由已经建立的团队分配逻辑迭代，每个迭代执行一次。组合指令 “#pragma omp parallel for” 可同时创建并行域与分配循环。线程数可通过运行时设置请求，但实际团队大小受实现及运行时限制，不能简单假定请求数量一定生效。此处讨论具备相应编译支持、普通 CPU 上的 C 程序。"
+            },
+            {
+              "number": "02.01.02",
+              "title": "共享和私有数据",
+              "body": "数据属性决定每个变量是否指向同一存储位置。**共享变量**（Shared variable）由团队线程访问同一个对象；**私有变量**（Private variable）为每个相应隐式任务创建独立副本，在普通 “private” 中副本不继承原标量值。需要继承进入时的值可用 “firstprivate”。工作共享循环的循环索引有预先规定的私有属性。对数组元素进行独立写入且无跨迭代依赖时，可安全地并行处理；但共享指针并不意味着它指向的数据自动变私有。使用 “default(none)” 要求显式说明没有预定属性的引用变量，便于检查，不能代替正确性分析。"
+            },
+            {
+              "number": "02.01.03",
+              "title": "归约如何汇合局部结果",
+              "body": "**归约**（Reduction）使用指定组合运算先让参与任务处理私有部分，再在归约完成后合并到原变量。例如加法归约 “reduction(+:sum)” 的私有副本初值为加法单位元0；原变量此前值也参与最终组合，因此计算纯数组和前应令其为0。设共有 \\(P\\) 个实际参与线程，每个线程处理互不相交且合并覆盖全部下标的集合 \\(I_j\\)，则 \\(S_j=\\sum_{i\\in I_j}a_i\\)。数学上整数和相等，但应选不会溢出的数值类型；浮点加法不具严格结合性，运算重组可能导致低位差异。工作共享循环默认有隐式屏障（除非允许且使用 “nowait”）；归约值应在已确认完成的同步点后使用。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "数组 \\([2,4,6,8,10,12,14,16]\\) 由两个线程各处理连续四项。两个局部和及总和是什么？",
+              "solution": "\\(S_0=2+4+6+8=20\\)，\\(S_1=10+12+14+16=52\\)，总和 \\(S=20+52=72\\)。两线程的任务集合不相交且完整覆盖数组，所以归约没有遗漏或重复。"
+            },
+            {
+              "prompt": "一个加法归约的原变量初始为 \\(5\\)，两个私有副本最终分别得到 \\(20,52\\)。归约后原变量是多少？若目标是纯数组和应该怎样初始化？",
+              "solution": "组合包括原值，故结果为 \\(5+20+52=77\\)。纯数组和令原变量初值为0，则得 \\(72\\)。局部副本的初值是归约运算的单位元，不是从原变量复制5。"
+            }
+          ],
+          "example": "数组 \\([2,4,6,8,10,12,14,16]\\) 由两个线程各处理连续四项。两个局部和及总和是什么？",
+          "mistake": "并行域不同于工作共享循环；不能把每个线程都执行一次的普通循环误当作自动分配。",
+          "diagram": "pth-reduction"
+        },
+        {
+          "id": "parallel-threads-race",
+          "title": "并行数据共享的正确性",
+          "english": "Correctness of parallel data sharing",
+          "number": "02.02",
+          "definition": "**数据竞争**（Data race）是在没有必要同步保证的情况下，不同线程对同一内存位置发生冲突访问，至少一方为写入。在 C/OpenMP 中，非原子冲突访问若缺少规定的顺序关系，会使程序结果不再有规范保证；不能把某次看似正确的输出当作证明。",
+          "formula": "\\[s\\leftarrow s+a_i\\]",
+          "sections": [
+            {
+              "number": "02.02.01",
+              "title": "读改写操作与迭代独立性",
+              "body": "一个普通共享累加语句通常包含读取旧值、计算新值和写回三个步骤，不保证整体是原子的。若两个线程都读取同一个旧值，再各自写回，可能丢掉一个更新。图仅展示一种抽象交错说明风险，不是对竞争程序行为的预测。更根本的问题是未同步非原子冲突访问不符合语言内存模型，不能声称它一定输出某个值。循环并行之前检查数据是否存在跨迭代依赖，例如计算前缀和时下一项依赖前一项；不能仅靠并行指令令它正确。"
+            },
+            {
+              "number": "02.02.02",
+              "title": "原子、临界区和归约的选择",
+              "body": "**原子操作**（Atomic operation）保证规范限定的单个内存操作不可被其他相关原子操作拆开；OpenMP “atomic update” 可用于合规的简单累加表达式，对同一对象的其他并发访问也必须正确同步。**临界区**（Critical section）令同名临界区在相应竞争组内一次仅由一个线程执行；它适合需要保持多步共享更新一致性的局部代码，但可能引入串行瓶颈。纯求和通常优先归约，使大部分计算不竞争共享更新位置。不能把不同名字的临界区当作同一锁；也不能把原子更新扩展理解成自动保护多个变量组成的业务不变量。"
+            },
+            {
+              "number": "02.02.03",
+              "title": "同步位置和共享结果可见性",
+              "body": "**屏障**（Barrier）让团队相关线程在同步点汇合，按规范建立必要的内存同步关系；它不会消除屏障之前已经存在的数据竞争。需要在所有线程完成某一阶段后读取共享结果时，保留工作共享循环隐式屏障或建立等价的同步关系。独立数组元素并行写本身可无数据竞争，但若位于同一缓存行，写入仍可能产生**伪共享**（False sharing）和一致性流量，见多核体系结构；这是性能问题而非必然错误。测试要同时检查循环依赖、数据作用域和同步，再用串行参考结果作对照，而不是依据运行次数推断没有竞争。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两个任务分别想把共享和增加 \\(7\\) 与 \\(9\\)，初始为 \\(10\\)。正确结果是多少？若以抽象交错示意两任务均读取10，它们分别写回哪些值？",
+              "solution": "正确结果应为 \\(10+7+9=26\\)。若两任务都读取10，分别计算 \\(10+7=17\\)、\\(10+9=19\\)，最后写回者可能覆盖另一更新。17或19只是该抽象交错模型的示意结果，不是实际数据竞争程序的确定输出。使用归约或正确同步的原子更新可保持该整数加法结果。"
+            },
+            {
+              "prompt": "并行循环生成数组 \\(b_i=2a_i\\)，输入数组只读，输出数组与输入不重叠。每次迭代写不同下标。另一阶段求输出之和，能否任意去掉两个阶段之间的同步？",
+              "solution": "第一阶段在这些假设下没有跨迭代冲突。若第二阶段可读第一阶段由其他线程产生的元素，则必须保证这些写入已完成且可见，不能任意删掉同步。可用两个默认带隐式屏障的工作共享循环；第二个循环用归约合并和。"
+            }
+          ],
+          "example": "两个任务分别想把共享和增加 \\(7\\) 与 \\(9\\)，初始为 \\(10\\)。正确结果是多少？若以抽象交错示意两任务均读取10，它们分别写回哪些值？",
+          "mistake": "数据竞争的实际结果无保证，不应执行错误竞争代码来声称确定输出；伪共享不等于数据竞争。",
+          "diagram": "pth-race"
+        },
+        {
+          "id": "parallel-threads-affinity",
+          "title": "线程亲和性与负载均衡",
+          "english": "Thread affinity and load balancing",
+          "number": "02.03",
+          "definition": "**线程亲和性**（Thread affinity）描述线程分配或限制在特定处理器位置上的关系；**负载均衡**（Load balancing）力求使参与工作线程的有效工作量接近，减少等待最后完成者的时间。前者主要关注执行位置与数据局部性，后者关注迭代分配。",
+          "formula": "\\[W=\\sum_{j=0}^{P-1}W_j,\\quad T_{\\rm ideal}=\\max_j W_j\\]\\[\\eta_{\\rm load}=\\frac{W}{P\\max_j W_j}\\]",
+          "sections": [
+            {
+              "number": "02.03.01",
+              "title": "线程放置与局部性",
+              "body": "OpenMP 中 “OMP_PLACES” 可指定线程运行位置集合，例如 threads、cores 或 sockets（取决于实现支持）；应使用实际支持的名称。位置不一定对应单个物理核心，可能包含多个硬件线程。 “OMP_PROC_BIND” 或 “proc_bind” 控制放置策略；close 尽量靠近已有位置，spread 尽量在分区内分散。它们是绑定语义，不是性能保证，实际拓扑、被作业允许的 CPU、缓存共享及 NUMA 页位置都影响表现。线程绑定也不自动保证数据在本地 NUMA 节点；必须区分线程所在位置与数据所在位置。"
+            },
+            {
+              "number": "02.03.02",
+              "title": "静态、动态与 guided 调度",
+              "body": "“schedule(static,k)” 把逻辑迭代划分为大小为 \\(k\\) 的连续块，最后块可较小，按线程编号循环分配；若省略块大小，则采用规范所允许的近似平均划分，不能要求某一实现的确切边界。“schedule(dynamic,k)” 让线程完成当前块后再取得可用块，分配取决于运行状态。“schedule(guided,k)” 使用逐渐减少的块大小以平衡调度开销与尾端负载，保留最小块约束（最后块可更小），具体分配由实现决定。规则选择应考虑任务耗时差异、访存局部性和运行时成本；动态未必比静态快。"
+            },
+            {
+              "number": "02.03.03",
+              "title": "工作量上限和调度成本",
+              "body": "假设每个线程独立处理其分配任务，没有串行开销、资源冲突、依赖或迁移成本，单位工作量对应相同执行时间。令 \\(W_j\\) 为第 \\(j\\) 个线程的工作量，则完成时间由最慢线程决定，即 \\(T_{\\rm ideal}=\\max_j W_j\\)，均衡因子 \\(\\eta_{\\rm load}\\) 反映利用程度。这只是固定分配下忽略开销的模型，不能替代整体程序并行效率或实机测速。当任务大小不均，较小的块可减少尾部等待，却可能增加调度开销；把块调小是否值得，应以可复现的工作负载和实测数据判断。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "八个迭代的成本（时间单位）为 \\([8,8,8,8,1,1,1,1]\\)，两个线程。若 “static,4”，求无开销完成时间和均衡因子；再算 “static,1”。",
+              "solution": "\\(\\text{static},4\\) 时工作量为 \\(32,4\\)，理想完成时间 \\(32\\)，总工作 \\(36\\)，\\(\\eta_{\\rm load}=36/(2\\cdot32)=0.5625\\)。\\(\\text{static},1\\) 循环分配后，两边各有两个8和两个1，均为18，故时间18，均衡因子1。此结论只讨论给定合成成本且忽略调度、访存等开销。"
+            },
+            {
+              "prompt": "若另一个八项循环每项成本均为 \\(3\\)，两线程使用 “static,4”。在相同抽象假设下负载是否均衡？动态必然更快吗？",
+              "solution": "两组工作均为 \\(4\\cdot3=12\\)，\\(\\eta_{\\rm load}=1\\)。理想完成时间12；动态不能从工作量均衡上进一步改善，实际可能增加获取任务的成本。若真实工作负载或局部性不同，应重新测量。"
+            }
+          ],
+          "example": "八个迭代的成本（时间单位）为 \\([8,8,8,8,1,1,1,1]\\)，两个线程。若 “static,4”，求无开销完成时间和均衡因子；再算 “static,1”。",
+          "mistake": "亲和性不是线程数，调度不是绑定策略；抽象工作量不能声称是真机性能。",
+          "diagram": "pth-load"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "C/OpenMP：归约、原子更新与阶段同步",
+          "language": "c",
+          "intro": "保存为 threads_example.c，使用支持 OpenMP 的 GCC：gcc -std=c11 -O2 -Wall -Wextra -Werror -fopenmp threads_example.c -o threads_example；再运行 ./threads_example。可通过 OMP_NUM_THREADS 请求线程数，但实际数量由运行时决定。合成数组结果不依赖调度或团队大小。",
+          "code": "#include <stdio.h>\n#include <omp.h>\n\nint main(void) {\n    const int a[8] = {2,4,6,8,10,12,14,16};\n    long long sum = 0;\n    int count = 0;\n\n    // 归约私有局部和；索引i自动私有。\n    #pragma omp parallel for default(none) shared(a) reduction(+:sum)\n    for (int i = 0; i < 8; ++i) {\n        sum += a[i];\n    }\n\n    // 原子增加计数；普通的共享count++不安全。\n    #pragma omp parallel for default(none) shared(count)\n    for (int i = 0; i < 8; ++i) {\n        #pragma omp atomic update\n        count++;\n    }\n\n    // 并行域结束后归约与原子更新已完成。\n    printf(\"sum=%lld, count=%d\\n\", sum, count);\n\n    // 第二阶段必须等待第一阶段完成；两次for保留隐式屏障。\n    int b[8] = {0};\n    long long doubled = 0;\n    #pragma omp parallel default(none) shared(a,b,doubled)\n    {\n        #pragma omp for schedule(static,2)\n        for (int i = 0; i < 8; ++i) b[i] = 2*a[i];\n        #pragma omp for schedule(dynamic,1) reduction(+:doubled)\n        for (int i = 0; i < 8; ++i) doubled += b[7-i];\n    }\n    printf(\"doubled=%lld\\n\", doubled);\n    return 0;\n}",
+          "explanation": [
+            "第一段的归约合并整数组，每个逻辑迭代一次；第二段的原子更新保证共享计数，不执行任何不受控竞态。",
+            "后两个工作共享循环位于同一并行域，第一次循环的隐式屏障保证第二次逆序读取的所有数组元素可见；第二次使用归约。输出中只有总和及计数，不宣称运行速度、线程绑定或任务分配的实际情况。"
+          ],
+          "output": "sum=72, count=8\ndoubled=144"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "statistics-simulation",
+      "chapterTitle": "重抽样、模拟与不确定度",
+      "intro": "本章将抽样分布和统计推断转化为可操作的模拟、重抽样、学习流程验证与测量不确定度计算。理解每种方法估计的对象、抽样单位和近似成立条件。",
+      "lessons": [
+        {
+          "id": "statistics-simulation-monte-carlo",
+          "title": "Monte Carlo 数值估计",
+          "english": "Monte Carlo estimation",
+          "number": "05.01",
+          "definition": "**蒙特卡洛方法**（Monte Carlo method）使用从目标概率模型生成的随机样本来近似积分、概率或其他平均量。如果多次独立试验的代价可接受，就能用样本统计量求解本来难以直接积分的问题，但有限次试验必然有随机误差。",
+          "formula": "\\[\\theta=E[g(X)],\\quad\\hat\\theta_N=\\frac1N\\sum_{i=1}^{N}g(X_i).\\]\\[\\operatorname{Var}(\\hat\\theta_N)=\\frac{\\sigma_g^2}{N}.\\]",
+          "sections": [
+            {
+              "number": "05.01.01",
+              "title": "把积分和概率变成平均值",
+              "body": "假设能从目标分布生成独立同分布的样本\\(X_1,\\ldots,X_N\\)，并在每个样本上计算同一个函数\\(g\\)。当\\(E[|g(X)|]<\\infty\\)时，样本平均值是目标期望的无偏估计，并由大数定律趋向该期望。若求\\(I=\\int_a^b f(x)\\,dx\\)，可以让\\(X\\sim\\mathcal U(a,b)\\)并令\\(g(X)=(b-a)f(X)\\)。若求某事件概率，则让\\(g(X)\\)等于该事件发生时的指示函数，事件不发生则为零。实际使用中，随机数发生器、抽样模型与目标事件必须与要估计的对象一致。"
+            },
+            {
+              "number": "05.01.02",
+              "title": "标准误差与计算成本",
+              "body": "再假设\\(\\sigma_g^2=\\operatorname{Var}(g(X))<\\infty\\)。独立性使样本和的方差成为各项方差之和，除以\\(N^2\\)得到本节的方差表达式。因此**蒙特卡洛标准误差**（Monte Carlo standard error）为\\[\\mathrm{SE}(\\hat\\theta_N)=\\frac{\\sigma_g}{\\sqrt N}.\\]若\\(\\sigma_g\\)未知，以样本标准差\\(s_g\\)估计。近似正态且样本量足够时，可用\\(\\hat\\theta_N\\pm1.96s_g/\\sqrt N\\)构造约\\(95\\%\\)的蒙特卡洛置信区间；重尾、极少事件或模型失配时不宜机械套用。图中标准误差是理论值而非每次实际估计到真值的距离；增加到四倍试验次数才使该尺度减半。"
+            },
+            {
+              "number": "05.01.03",
+              "title": "相关性、稀有事件与可复现性",
+              "body": "若试验之间不独立，平均的方差还要计入各对样本协方差：\\[\\operatorname{Var}(\\hat\\theta_N)=\\frac{1}{N^2}\\sum_{i,j}\\operatorname{Cov}(g_i,g_j).\\]其中\\(g_i=g(X_i)\\)。对正相关序列，忽略协方差常低估误差；对适用的平稳、可求和相关模型可进一步估计有效样本量，而非把每个相关样本当独立试验。稀有事件中即使模拟没有观察到成功，也不说明真实概率为零。伪随机数种子用于复现一次运行；不同种子或独立重复运行有助于检验结果稳定性。样本量增加可以降低抽样误差，但不能修复错误的输入模型。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "用独立均匀样本估计\\(I=\\int_0^1x^2\\,dx\\)，若\\(N=1000\\)，求理论标准误差，并给出正常近似区间的半宽。",
+              "solution": "均匀变量的\\(E[X^2]=1/3\\)、\\(E[X^4]=1/5\\)，故\\(\\sigma_g^2=1/5-1/9=4/45\\)。标准误差为\\(\\sqrt{4/(45\\times1000)}\\approx0.00943\\)，正态近似下\\(95\\%\\)区间半宽约\\(1.96\\times0.00943=0.0185\\)。该区间须以实际模拟估计为中心，不能用真值冒充某次模拟结果。"
+            },
+            {
+              "prompt": "某模拟事件概率为\\(p=10^{-4}\\)。做\\(10^4\\)次独立试验，若一次也没发生，这种情况是否非常罕见？",
+              "solution": "事件次数服从二项分布，零次概率为\\((1-p)^{10000}=0.9999^{10000}\\approx0.36786\\)。即真实概率非零时，约\\(36.8\\%\\)的重复模拟仍会观察到零次。不能据此断定事件不可能发生，稀有事件需要更合适的样本量或估计方法。"
+            }
+          ],
+          "example": "用独立均匀样本估计\\(I=\\int_0^1x^2\\,dx\\)，若\\(N=1000\\)，求理论标准误差，并给出正常近似区间的半宽。",
+          "mistake": "标准误差不是某一次的实际误差；样本随机相关或模型错误都会使普通独立蒙特卡洛误差公式失效。",
+          "diagram": "sim-mc-error"
+        },
+        {
+          "id": "statistics-simulation-bootstrap",
+          "title": "Bootstrap 与抽样分布",
+          "english": "Bootstrap and sampling distributions",
+          "number": "05.02",
+          "definition": "**自助法**（Bootstrap）从已观测数据反复进行有放回抽样，并对每份再抽样数据重新计算目标统计量。它近似原统计量在未知总体反复抽样时的波动；不是简单复制数据来增加真实样本量。",
+          "formula": "\\[\\hat F_n=\\frac1n\\sum_{i=1}^n\\delta_{x_i}.\\]\\[\\hat\\theta_b^*=T(x_{b1}^*,\\ldots,x_{bn}^*).\\]\\[s_*^2=\\frac1{B-1}\\sum_{b=1}^{B}(\\hat\\theta_b^*-\\bar\\theta^*)^2.\\]",
+          "sections": [
+            {
+              "number": "05.02.01",
+              "title": "为什么要模拟抽样分布",
+              "body": "统计量\\(T\\)由有限样本得到，它随新的原始样本而变化。若无法再向总体取许多份数据，经验分布\\(\\hat F_n\\)将概率质量\\(1/n\\)赋给每个观察位置（重复值可合并）。这里\\(\\delta_{x_i}\\)表示位于观测值的点质量概率测度。普通非参数自助法把它视作总体的近似：每份新样本仍有\\(n\\)个观测，但按观测位置随机有放回抽取。每次计算同一统计量，重复\\(B\\)次得到条件于原样本的自助分布。原样本\\(n\\)与重复次数\\(B\\)绝不等价。"
+            },
+            {
+              "number": "05.02.02",
+              "title": "标准误差、偏差和区间的近似",
+              "body": "设\\(\\bar\\theta^*=B^{-1}\\sum_b\\hat\\theta_b^*\\)，重复数大于1时，从本节公式估计自助标准误差\\(s_*\\)。还可比较\\(\\bar\\theta^*-\\hat\\theta\\)来估计抽样偏差。**百分位自助区间**（Percentile bootstrap interval）以自助统计量分布的适当分位数作为上下界，例如\\(95\\%\\)区间采用\\(2.5\\%\\)和\\(97.5\\%\\)分位数。分位数的有限样本计算有多种插值约定，报告时应说明。区间覆盖率依赖原样本是否代表总体、统计量的规律性与样本量；对样本最大值等由尾端主导的统计量，普通经验重抽样可能明显失效，因为它无法产生未被观测到的更极端数值。图中两样本的精确枚举仅为理解条件分布，不宣称它是可靠置信区间。"
+            },
+            {
+              "number": "05.02.03",
+              "title": "确定正确的独立抽样单位",
+              "body": "普通逐行有放回抽样以原观测可视为独立同分布为前提。同一对象的多次测量、同一设备的多段信号或相邻时间点常存在关联。此时可按对象或独立设备组成簇，按簇进行重抽样并保留内部相关性；对适当近似平稳的相关时间序列，可考虑抽取连续时间块的块自助法（Block bootstrap），选择块长需要兼顾相关长度和可用块数。两列配对测量应成对抽取，不应分别打乱配对。如果分组机制、时间模型或缺失模式不合理，单纯增大\\(B\\)只降低对错误经验重抽样分布的模拟误差。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "原观测值为\\(1,3\\)，统计量为样本均值。精确枚举全部有放回、长度为2的有序再样本，求自助均值的条件分布与标准差。",
+              "solution": "四个等概率样本为\\((1,1),(1,3),(3,1),(3,3)\\)，均值分别为\\(1,2,2,3\\)。均值为2，条件方差为\\((1+0+0+1)/4=1/2\\)，标准差为\\(1/\\sqrt2\\approx0.7071\\)。这里全部可能抽样已枚举，求条件分布方差除以4；若用有限次随机再样本估计该方差，才以\\(B-1\\)为样本方差分母。"
+            },
+            {
+              "prompt": "对四台设备各测量50次，一共200行数据，目标是估计设备间总体平均性能波动；各设备是独立抽样的对象。应如何选择自助抽样单位？",
+              "solution": "以设备为单位，有放回抽取四台设备，保留被抽中的设备的全部内部记录，再按既定统计量计算性能。不同设备可能重复或缺席。直接对200行独立抽样会破坏设备内依赖，并通常产生过于乐观的设备层面不确定性；仅四个独立设备也意味着自助估计本身可能不稳定。"
+            }
+          ],
+          "example": "原观测值为\\(1,3\\)，统计量为样本均值。精确枚举全部有放回、长度为2的有序再样本，求自助均值的条件分布与标准差。",
+          "mistake": "Bootstrap 不是重新获得真实样本；分位区间不自动保证覆盖率，重复次数大不能消除抽样单位错误。",
+          "diagram": "sim-bootstrap"
+        },
+        {
+          "id": "statistics-simulation-cross-validation",
+          "title": "重抽样与交叉验证",
+          "english": "Resampling and cross-validation",
+          "number": "05.03",
+          "definition": "**交叉验证**（Cross-validation, CV）将已有数据反复划分为训练子集和验证子集，每次重新拟合模型，再用没有参与该次拟合的验证数据估计泛化性能。它主要估计学习流程对新样本的表现，而不是对同一统计量做有放回抽样。",
+          "formula": "\\[\\widehat R_{\\mathrm{CV}}=\\frac1n\\sum_{j=1}^K\\sum_{i\\in V_j}\\ell(y_i,\\hat f_{-j}(x_i)).\\]",
+          "sections": [
+            {
+              "number": "05.03.01",
+              "title": "互斥验证折与误差权重",
+              "body": "常见\\(K\\)折交叉验证先将\\(n\\)个独立观测划为互斥的验证折\\(V_1,\\ldots,V_K\\)，其并集覆盖全部观测。第\\(j\\)轮用其他折训练整个学习流程，得到\\(\\hat f_{-j}\\)，再对\\(V_j\\)预测。式中的损失\\(\\ell\\)可为平方误差等逐样本可加损失。按所有样本平均等价于按各折的大小加权；当各折大小相等时才等价于简单平均折损失。图中每列是一组样本，每行重新训练一次，青色为训练区、橙色为验证区。训练集合彼此重叠，因此不能把各折损失直接当独立样本，以简单标准误差公式给出精确置信区间。"
+            },
+            {
+              "number": "05.03.02",
+              "title": "预处理必须一起重拟合",
+              "body": "每一次划分内，填补缺失值、标准化、PCA维度变换、特征选择等会从数据估计参数的步骤，都必须只在当轮训练数据上拟合；然后用冻结的变换处理该轮验证数据。若预先用全体数据拟合这些变换，已经把验证信息泄露给训练，称为**数据泄漏**（Data leakage）。模型选择、超参数搜索同样消耗验证信息：使用普通CV选出最优参数后，该CV分数不能再当作完全独立的最终测试分数。可保留独立测试集；或在外层折估计完整调参流程、内层折仅用外层训练子集选参，即嵌套交叉验证（Nested cross-validation）。最终部署模型通常用选定流程在整个训练集重拟合，但须承认CV反映的是较小的训练折规模和相应分布条件。"
+            },
+            {
+              "number": "05.03.03",
+              "title": "面向对象和时间的划分",
+              "body": "对于同一对象的多次记录，应避免同一对象同时出现在训练与验证，若目标是泛化至新对象可使用按对象分组的划分。若要预测未来事件，应只从过去训练、向未来验证，不能随机打乱使未来信号泄漏到训练中。存在滑窗重叠或标签延迟时，边界处还要设置合适的隔离间隔，保证特征与目标的时间范围不互相泄漏。具体划分取决于实际预测任务；例如已知对象未来的预测不一定等同于完全新对象的泛化。交叉验证的数学权重正确也不保证所选数据分布与上线环境一致。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "教学数据的六个目标值为\\(1,3,5,7,9,11\\)，暂忽略输入特征，模型每轮只预测训练目标的均值。验证折依次为\\(\\{1,3\\},\\{5,7\\},\\{9,11\\}\\)，假设目标值排序仅是列表，不代表时间顺序。求三折CV的均方误差。",
+              "solution": "三轮训练均值分别为\\(8,6,4\\)。第一轮验证平方误差平均\\((49+25)/2=37\\)，第二轮\\((1+1)/2=1\\)，第三轮\\((25+49)/2=37\\)。三折大小相等，CV均方误差为\\((37+1+37)/3=25\\)。若在全部样本上拟合并计算训练误差，会得到较小的\\(35/3\\approx11.67\\)，但那并非样本外误差。"
+            },
+            {
+              "prompt": "一次非均匀折验证中，两折分别有2和4个验证样本，折内平均平方损失分别为\\(1\\)和\\(4\\)。全部样本平均损失是多少？",
+              "solution": "第一折平方损失总和为\\(2\\times1=2\\)，第二折为\\(4\\times4=16\\)。全部平均为\\((2+16)/6=3\\)，并非两折不加权平均\\((1+4)/2=2.5\\)。这里的比较只针对逐样本可加且定义一致的损失。"
+            }
+          ],
+          "example": "教学数据的六个目标值为\\(1,3,5,7,9,11\\)，暂忽略输入特征，模型每轮只预测训练目标的均值。验证折依次为\\(\\{1,3\\},\\{5,7\\},\\{9,11\\}\\)，假设目标值排序仅是列表，不代表时间顺序。求三折CV的均方误差。",
+          "mistake": "先划分后拟合，包括PCA和归一化；相关样本与时间顺序需按部署场景拆分，不把验证集当反复调参后的独立测试集。",
+          "diagram": "sim-cv"
+        },
+        {
+          "id": "statistics-simulation-uncertainty",
+          "title": "测量误差传播与区间表达",
+          "english": "Measurement uncertainty propagation and interval reporting",
+          "number": "05.04",
+          "definition": "**测量不确定度**（Measurement uncertainty）是描述合理赋予被测量数值的分散程度的量，不是某次测量已知的实际误差。若输出由多个带不确定度的输入推得，就要通过测量模型把输入的不确定度、相关性和灵敏度传递到输出。",
+          "formula": "\\[Y=f(X_1,\\ldots,X_m),\\quad c_i=\\left.\\frac{\\partial f}{\\partial x_i}\\right|_{\\mathbf x}.\\]\\[u_c^2(y)\\approx\\mathbf c^T\\boldsymbol\\Sigma\\mathbf c,\\quad u_c(y)=\\sqrt{u_c^2(y)}.\\]",
+          "sections": [
+            {
+              "number": "05.04.01",
+              "title": "输入标准不确定度与测量模型",
+              "body": "写出测量结果\\(y=f(x_1,\\ldots,x_m)\\)，输入估计\\(x_i\\)所附标准不确定度\\(u(x_i)\\)用标准差尺度表示。A类评定（Type A evaluation）由观测的统计分析得到，例如独立重复测量的平均值使用\\(s/\\sqrt n\\)作为标准不确定度；B类评定（Type B evaluation）来自其他信息，例如校准证书、仪器分辨率、经验界限等。后者需根据可信信息选用适当概率模型，不能把厂商最大允许误差直接当标准差。例如仅知道误差均匀落在\\([-a,a]\\)的模型时，其标准差为\\(a/\\sqrt3\\)。A、B类别是评定方式，不等于随机／系统误差的机械分类。已识别显著偏差应在测量模型中适当校正，再记录校正后的残余不确定度。"
+            },
+            {
+              "number": "05.04.02",
+              "title": "灵敏度、协方差及线性近似",
+              "body": "对输入估计附近的一阶泰勒展开，输出扰动近似为\\(\\delta Y=\\sum_i c_i\\delta X_i\\)，其中\\(c_i\\)称为灵敏度系数。设\\(\\Sigma_{ij}=\\operatorname{Cov}(X_i,X_j)\\)，由方差的双线性关系得到\\[\\begin{aligned}u_c^2(y)&\\approx\\sum_i c_i^2u^2(x_i)\\\\&\\quad+2\\sum_{i<j}c_ic_j\\Sigma_{ij}.\\end{aligned}\\]写成矩阵即本节主公式。如果输入不相关，协方差项为零，可以采用均方根合成；若共享基准或校准误差，则常存在相关性。相关项可能增加或减少输出方差，取决于系数符号；必须使用有效的协方差矩阵。对于线性测量模型及已知协方差，该方差关系是精确的；对强非线性、分母接近零、大范围扰动或非对称分布，一阶近似可能失效，应考虑非线性模型或按联合输入分布进行蒙特卡洛传播。"
+            },
+            {
+              "number": "05.04.03",
+              "title": "标准不确定度、扩展不确定度与报告",
+              "body": "**扩展不确定度**（Expanded uncertainty）通常写为\\(U=ku_c(y)\\)，并报告\\(y\\pm U\\)、单位、覆盖因子\\(k\\)、覆盖水平所依据的假设以及使用的测量模型。如果输出分布近似正态且标准不确定度可靠，\\(k=2\\)对应约\\(95\\%\\)的覆盖；自由度有限或分布偏斜时不能把该因子固定解释为\\(95\\%\\)。这与某参数的频率学置信区间或未来单个观测值的预测区间并非同一概念；报告必须说明目标对象和区间构造。图比较乘积输出中两输入相关性改变时的标准不确定度，正相关并不总是使任何模型的不确定度增大，例如差值模型常相反。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "计算直流负载功率\\(P=VI\\)，电压估计\\(10\\,\\mathrm V\\)、标准不确定度\\(0.1\\,\\mathrm V\\)，电流估计\\(2\\,\\mathrm A\\)、标准不确定度\\(0.03\\,\\mathrm A\\)。相关系数为\\(0.5\\)。求线性传播标准不确定度。",
+              "solution": "输出估计\\(20\\,\\mathrm W\\)，灵敏度\\(c_V=I=2\\,\\mathrm A\\)、\\(c_I=V=10\\,\\mathrm V\\)。协方差为\\(0.5\\times0.1\\times0.03=0.0015\\,\\mathrm{VA}\\)。于是\\(u_c^2(P)=0.04+0.09+0.06=0.19\\,\\mathrm{W^2}\\)，\\(u_c(P)\\approx0.436\\,\\mathrm W\\)。若有近似正态、覆盖因子2适用的依据，则扩展不确定度约\\(0.87\\,\\mathrm W\\)，可报告\\((20.00\\pm0.87)\\,\\mathrm W\\)，并说明因子与假设。"
+            },
+            {
+              "prompt": "两次电压估计各有\\(0.1\\,\\mathrm V\\)标准不确定度，共享参考导致相关系数\\(0.8\\)。求两读数差值的不确定度，并与零相关情况比较。",
+              "solution": "差值\\(Y=X_1-X_2\\)的系数是\\((1,-1)\\)。因此\\(u_c^2=0.01+0.01-2\\times0.8\\times0.01=0.004\\,\\mathrm{V^2}\\)，\\(u_c\\approx0.0632\\,\\mathrm V\\)。若零相关则\\(u_c=\\sqrt{0.02}\\approx0.1414\\,\\mathrm V\\)。共享误差可在差值中抵消，不能忽略协方差也不能假设所有共享误差完全相同。"
+            }
+          ],
+          "example": "计算直流负载功率\\(P=VI\\)，电压估计\\(10\\,\\mathrm V\\)、标准不确定度\\(0.1\\,\\mathrm V\\)，电流估计\\(2\\,\\mathrm A\\)、标准不确定度\\(0.03\\,\\mathrm A\\)。相关系数为\\(0.5\\)。求线性传播标准不确定度。",
+          "mistake": "标准不确定度不等于最大误差；不得把全部不确定度机械相加或忽略协方差，也不能无条件将覆盖因子2理解为\\(95\\%\\)。",
+          "diagram": "sim-uncertainty"
+        }
+      ],
+      "codingExamples": [
+        {
+          "title": "Python：蒙特卡洛与自助分布",
+          "language": "python",
+          "intro": "Python 3 标准库，原创新造数据和固定随机种子。第一部分估计已知积分，第二部分对已有四个观测值重抽样，末尾枚举小样本。",
+          "code": "from random import Random\nfrom statistics import mean, stdev\nfrom itertools import product\n\n# 固定 seed，独立生成均匀伪随机数，估计 E[U²]\nrng = Random(2027)\nmc = [rng.random()**2 for _ in range(6000)]\nprint(f\"MC: mean={mean(mc):.6f}, SE={stdev(mc)/len(mc)**0.5:.6f}\")\n\n# 自助均值：每份样本同样四个观测，有放回抽取\ndata = [2, 3, 7, 8]\nrng = Random(71)\nboot = [mean(rng.choices(data, k=len(data))) for _ in range(4000)]\nprint(f\"bootstrap: mean={mean(boot):.6f}, SE={stdev(boot):.6f}\")\n\n# 小样本的所有可能再样本可以精确枚举\nall_means = [mean(x) for x in product([1, 3], repeat=2)]\nprint(\"exact means:\", all_means)",
+          "explanation": [
+            "第一部分生成6000个均匀伪随机样本，计算平方后估计均值和蒙特卡洛标准误差。",
+            "第二部分从既有数据有放回抽取，每份恰好4个值；4000个自助均值估计条件抽样分布的波动，不是4000个真实新观测。",
+            "固定种子便于复验；模拟的均值与标准误差随抽样实现变化，最后的小样本枚举结果是精确值。"
+          ],
+          "output": "MC: mean=0.335049, SE=0.003883\nbootstrap: mean=4.993688, SE=1.274181\nexact means: [1, 2, 2, 3]"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -13009,6 +13319,34 @@ window.ATLAS_FOCUS = {
     "cttd-routh": {
       "caption": "三阶多项式的系数依次为1、4、5、8，图中为其 Routh 表。绿色第一列全正，零次项与补零不混淆。",
       "body": "<rect x=\"0\" y=\"0\" width=\"330\" height=\"176\" rx=\"8\" fill=\"#f5f8fc\"/><text x=\"34\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">幂次</text><text x=\"135\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">第一列</text><text x=\"232\" y=\"24\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">第二列</text><line x1=\"15\" y1=\"33\" x2=\"315\" y2=\"33\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s³</text><text x=\"135\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">1</text><text x=\"232\" y=\"55\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">5</text><line x1=\"15\" y1=\"65\" x2=\"315\" y2=\"65\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s²</text><text x=\"135\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">4</text><text x=\"232\" y=\"87\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">8</text><line x1=\"15\" y1=\"97\" x2=\"315\" y2=\"97\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s¹</text><text x=\"135\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">3</text><text x=\"232\" y=\"119\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><line x1=\"15\" y1=\"129\" x2=\"315\" y2=\"129\" stroke=\"#57738d\" stroke-width=\"0.8\"/><text x=\"35\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">s⁰</text><text x=\"135\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#176644\">8</text><text x=\"232\" y=\"151\" text-anchor=\"middle\" style=\"font-size:19px;fill:#142e46\">0</text><line x1=\"90\" y1=\"31\" x2=\"90\" y2=\"168\" stroke=\"#57738d\" stroke-width=\"1\"/><line x1=\"185\" y1=\"31\" x2=\"185\" y2=\"168\" stroke=\"#57738d\" stroke-width=\"1\"/>"
+    },
+    "pth-reduction": {
+      "caption": "连续四项分别由两个线程处理，归约汇合局部和。这里只演示分配与加法逻辑，不规定实际运行时的组合顺序。",
+      "body": "<rect x=\"10\" y=\"12\" width=\"145\" height=\"35\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"175\" y=\"12\" width=\"145\" height=\"35\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#7097B7\"/><text x=\"82\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2, 4, 6, 8</text><text x=\"248\" y=\"35\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10,12,14,16</text><path d=\"M82 47L82 72\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M82 72L78.34 66.03M82 72L85.66 66.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M248 47L248 72\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M248 72L244.34 66.03M248 72L251.66 66.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"42\" y=\"72\" width=\"80\" height=\"34\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"208\" y=\"72\" width=\"80\" height=\"34\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#7097B7\"/><text x=\"82\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">和 20</text><text x=\"248\" y=\"95\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">和 52</text><path d=\"M82 106L140 132\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M140 132L133.06 132.90M140 132L136.05 126.22\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M248 106L190 132\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M190 132L193.95 126.22M190 132L196.94 132.90\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"110\" y=\"132\" width=\"110\" height=\"35\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"165\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">总和 72</text>"
+    },
+    "pth-race": {
+      "caption": "抽象读改写冲突：两线程均看到旧值10，分别计算17、19，最后写入可能覆盖另一更新。图不是运行未同步竞争代码后所得结果。",
+      "body": "<text x=\"80\" y=\"22\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">线程 A</text><text x=\"250\" y=\"22\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">线程 B</text><rect x=\"25\" y=\"32\" width=\"110\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"195\" y=\"32\" width=\"110\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"80\" y=\"54\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">读 10</text><text x=\"250\" y=\"54\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">读 10</text><path d=\"M80 64L80 84\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M80 84L76.34 78.03M80 84L83.66 78.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 64L250 84\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 84L246.34 78.03M250 84L253.66 78.03\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"25\" y=\"84\" width=\"110\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><rect x=\"195\" y=\"84\" width=\"110\" height=\"32\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"80\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">写 17</text><text x=\"250\" y=\"106\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">写 19</text><path d=\"M80 116L132 142\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M132 142L125.03 142.60M132 142L128.30 136.06\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M250 116L198 142\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M198 142L201.70 136.06M198 142L204.97 142.60\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"104\" y=\"142\" width=\"122\" height=\"29\" rx=\"5\" fill=\"#F9E7CF\" stroke=\"#7097B7\"/><text x=\"165\" y=\"163\" text-anchor=\"middle\" style=\"font-size:18px;fill:#884619\">覆盖风险</text>"
+    },
+    "pth-load": {
+      "caption": "同一组合成成本的固定分配（无开销模型）：块4导致工作量32与4；块1循环分配为18与18，柱长与工作量成比例。",
+      "body": "<text x=\"10\" y=\"20\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">静态块4</text><text x=\"10\" y=\"50\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">线程0</text><text x=\"10\" y=\"83\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">线程1</text><rect x=\"82\" y=\"34\" width=\"160\" height=\"23\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"250\" y=\"52\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">32</text><rect x=\"82\" y=\"67\" width=\"20\" height=\"23\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#7097B7\"/><text x=\"110\" y=\"85\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">4</text><text x=\"10\" y=\"110\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">静态块1</text><text x=\"10\" y=\"142\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">线程0</text><text x=\"10\" y=\"170\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">线程1</text><rect x=\"82\" y=\"126\" width=\"90\" height=\"22\" rx=\"5\" fill=\"#DDEAF6\" stroke=\"#7097B7\"/><text x=\"180\" y=\"143\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">18</text><rect x=\"82\" y=\"154\" width=\"90\" height=\"22\" rx=\"5\" fill=\"#D2F1EE\" stroke=\"#7097B7\"/><text x=\"180\" y=\"171\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">18</text>"
+    },
+    "sim-mc-error": {
+      "caption": "估计均匀变量平方的期望，试验数每增至四倍，标准误差减半。条高由理论标准误差计算，标值四舍五入。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">标准误差（理论值）</text><line x1=\"27\" y1=\"128\" x2=\"305\" y2=\"128\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"43\" y=\"60.0\" width=\"38\" height=\"68.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"62\" y=\"53.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.0298</text><text x=\"62\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">100</text><rect x=\"115\" y=\"94.0\" width=\"38\" height=\"34.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"134\" y=\"87.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.0149</text><text x=\"134\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">400</text><rect x=\"187\" y=\"111.0\" width=\"38\" height=\"17.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"206\" y=\"104.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.0075</text><text x=\"206\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1600</text><rect x=\"259\" y=\"119.5\" width=\"38\" height=\"8.5\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"278\" y=\"112.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.0037</text><text x=\"278\" y=\"149\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">6400</text><text x=\"301\" y=\"171\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">N</text>"
+    },
+    "sim-bootstrap": {
+      "caption": "观测值1和3的长度为2、有放回有序再抽样，精确枚举四个等概率样本。自助均值等于1、2、3的概率分别为1/4、1/2、1/4。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">均值的条件概率</text><line x1=\"21\" y1=\"135\" x2=\"308\" y2=\"135\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"41\" y=\"97.5\" width=\"54\" height=\"37.5\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"68\" y=\"90.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1/4</text><text x=\"68\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"138\" y=\"60.0\" width=\"54\" height=\"75.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"165\" y=\"53.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1/2</text><text x=\"165\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"235\" y=\"97.5\" width=\"54\" height=\"37.5\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"262\" y=\"90.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1/4</text><text x=\"262\" y=\"156\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text>"
+    },
+    "sim-cv": {
+      "caption": "三折交叉验证：橙色的一折完全留作当轮验证，青色的其他折用于拟合包括预处理在内的整个模型。每一折只作为一次验证，但训练集合彼此重叠。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">三轮互斥验证</text><rect x=\"14\" y=\"32\" width=\"25\" height=\"18\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"47\" y=\"46\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">训练</text><rect x=\"132\" y=\"32\" width=\"25\" height=\"18\" rx=\"3\" fill=\"#F4DFBE\" stroke=\"#ad621d\" stroke-width=\"1.5\"/><text x=\"165\" y=\"46\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">验证</text><text x=\"25\" y=\"80\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"50\" y=\"62\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#F4DFBE\" stroke=\"#ad621d\" stroke-width=\"1.5\"/><text x=\"89.5\" y=\"80.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折1</text><rect x=\"137\" y=\"62\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"176.5\" y=\"80.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折2</text><rect x=\"224\" y=\"62\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"263.5\" y=\"80.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折3</text><text x=\"25\" y=\"114\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><rect x=\"50\" y=\"96\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"89.5\" y=\"114.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折1</text><rect x=\"137\" y=\"96\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#F4DFBE\" stroke=\"#ad621d\" stroke-width=\"1.5\"/><text x=\"176.5\" y=\"114.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折2</text><rect x=\"224\" y=\"96\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"263.5\" y=\"114.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折3</text><text x=\"25\" y=\"148\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><rect x=\"50\" y=\"130\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"89.5\" y=\"148.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折1</text><rect x=\"137\" y=\"130\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"176.5\" y=\"148.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折2</text><rect x=\"224\" y=\"130\" width=\"79\" height=\"26\" rx=\"3\" fill=\"#F4DFBE\" stroke=\"#ad621d\" stroke-width=\"1.5\"/><text x=\"263.5\" y=\"148.5\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">折3</text>"
+    },
+    "sim-uncertainty": {
+      "caption": "功率乘积模型中，两输入各自的标准不确定度保持不变，相关系数从−1到0到+1。沿用例题的电压与电流估计及其各自标准不确定度；纵向条高按线性传播标准不确定度，标值保留两位小数。",
+      "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">功率标准不确定度 / W</text><line x1=\"28\" y1=\"128\" x2=\"305\" y2=\"128\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"40\" y=\"111.0\" width=\"50\" height=\"17.000000000000007\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"65\" y=\"104.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.10</text><text x=\"65\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">-1</text><rect x=\"138\" y=\"66.70562831711217\" width=\"50\" height=\"61.29437168288782\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"163\" y=\"59.70562831711217\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.36</text><text x=\"163\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"236\" y=\"43.0\" width=\"50\" height=\"85.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"261\" y=\"36.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.50</text><text x=\"261\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"303\" y=\"170\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">ρ</text>"
     }
   }
 };
