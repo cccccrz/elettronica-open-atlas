@@ -12425,6 +12425,295 @@ window.ATLAS_FOCUS = {
           "output": "MC: mean=0.335049, SE=0.003883\nbootstrap: mean=4.993688, SE=1.274181\nexact means: [1, 2, 2, 3]"
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-time-convolution",
+      "chapterTitle": "时域响应与卷积",
+      "intro": "由滑动累加进一步学习如何定位离散与连续卷积的有效区间，并从冲激响应推断因果性及有界输入下的输出约束。",
+      "lessons": [
+        {
+          "id": "signal-systems-time-convolution-discrete-convolution",
+          "title": "离散卷积的索引及序列支撑",
+          "english": "Discrete convolution indexing and support",
+          "number": "03.02",
+          "definition": "**序列支撑**（Support）是样本不为零的索引集合。卷积中两个有限序列只有在输入支撑与反转、平移后的响应支撑交叠时才有乘积贡献。本节专注于任意起点和负索引的精确枚举，基本卷积意义参见上一节。",
+          "formula": "\\[y[n]=\\sum_{k=-\\infty}^{\\infty}x[k]h[n-k].\\]\\[k_{\\min}=\\max(a,n-d)\\]\\[k_{\\max}=\\min(b,n-c)\\]",
+          "sections": [
+            {
+              "number": "03.02.01",
+              "title": "由冲激叠加确定每一拍的贡献",
+              "body": "对于零状态 LTI 系统，把离散输入表示为\\[x[n]=\\sum_k x[k]\\delta[n-k].\\]其中单位冲激只在索引零等于一，其他索引为零。时不变性使延迟输入冲激的输出变为\\(h[n-k]\\)，线性使它按\\(x[k]\\)缩放并相加，因此得到卷积。有限输入可以直接使用线性性质；无限序列需保证求和及系统运算成立。固定\\(n\\)求一个输出样本，遍历\\(k\\)；两者不可混淆。"
+            },
+            {
+              "number": "03.02.02",
+              "title": "从不等式决定求和上下限",
+              "body": "设输入仅在整数区间\\([a,b]\\)内可能非零，响应仅在\\([c,d]\\)内可能非零，其中\\(a\\le b,c\\le d\\)。响应项非零要求\\(c\\le n-k\\le d\\)，换元得\\(n-d\\le k\\le n-c\\)。于是输入与响应共同允许的\\(k\\)是两区间交集，上下限见本节公式。若下限大于上限，和为零；支撑内部有零样本也可以按零计算。"
+            },
+            {
+              "number": "03.02.03",
+              "title": "输出索引与实际支撑",
+              "body": "允许的输出索引满足\\(a+c\\le n\\le b+d\\)。从\\(x\\)的起点和\\(h\\)的起点相加，而不是默认从零起。所覆盖的连续整数位置个数是\\((b-a+1)+(d-c+1)-1\\)。如果端点确为非零样本，则两个输出端点的唯一乘积也非零；内部可能因相消或零样本而空缺。图中取\\(n=0\\)，输入索引\\(-1,0,1\\)，响应反转平移后只覆盖\\(-1,0\\)，交集包含两个样本。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "令\\(x[-1]=2,x[0]=-1,x[1]=3\\)，\\(h[0]=1,h[1]=2\\)，其他为零。求所有输出样本。",
+              "solution": "允许的输出索引为\\(-1,0,1,2\\)。将每个\\(n\\)代入上下限：\\[y[-1]=2\\cdot1=2\\]\\[y[0]=2\\cdot2-1\\cdot1=3\\]\\[y[1]=-1\\cdot2+3\\cdot1=1\\]\\[y[2]=3\\cdot2=6.\\]其余索引无重叠，输出为零。可用另一种方式复核，把输出写成\\(2h[n+1]-h[n]+3h[n-1]\\)，各拍完全相同。"
+            }
+          ],
+          "example": "令\\(x[-1]=2,x[0]=-1,x[1]=3\\)，\\(h[0]=1,h[1]=2\\)，其他为零。求所有输出样本。",
+          "mistake": "支撑的端点是索引而不是样本幅值；不能把数组位置误作物理时间索引。两序列相乘与卷积不同；非零区间内也可能发生相消。",
+          "diagram": "conv-index-overlap"
+        },
+        {
+          "id": "signal-systems-time-convolution-continuous-convolution",
+          "title": "连续卷积的积分区间与重叠面积",
+          "english": "Continuous convolution and overlap",
+          "number": "03.03",
+          "definition": "**连续时间卷积**（Continuous-time convolution）在固定输出时刻\\(t\\)将输入与反转、平移的冲激响应相乘，再对积分变量\\(\\tau\\)累积。若两函数为有限矩形脉冲，乘积的积分正好等于重叠长度乘幅值；一般函数则需真正求积分。",
+          "formula": "\\[y(t)=\\int_{-\\infty}^{\\infty}x(\\tau)h(t-\\tau)\\,d\\tau.\\]\\[\\ell(t)=\\max(a,t-d)\\]\\[r(t)=\\min(b,t-c)\\]",
+          "sections": [
+            {
+              "number": "03.03.01",
+              "title": "把时间变化与积分变量分开",
+              "body": "从连续冲激分解\\(x(t)=\\int x(\\tau)\\delta(t-\\tau)\\,d\\tau\\)出发，利用零状态 LTI 的平移、线性叠加得到卷积积分（要求这一积分表示成立）。这里\\(\\delta\\)是单位面积的分布，不是取值无穷大的普通函数。计算固定\\(t\\)时，\\(\\tau\\)遍历输入时间；\\(t-\\tau\\)是相对时差。"
+            },
+            {
+              "number": "03.03.02",
+              "title": "两区间交集与分段边界",
+              "body": "若\\(x(\\tau)\\)仅在\\([a,b]\\)内非零，而\\(h(s)\\)仅在\\([c,d]\\)内非零，则\\(c\\le t-\\tau\\le d\\)推出\\(t-d\\le\\tau\\le t-c\\)。共同积分范围就是两个区间交集。若\\(\\ell(t)<r(t)\\)才对该区间积分；若两端相等或反序，普通可积函数乘积的积分为零。输出支撑最多覆盖\\([a+c,b+d]\\)。上、下限切换的位置来自四个端点和\\(a+c,a+d,b+c,b+d\\)，排序后逐区检查，不必机械套某一固定分段。"
+            },
+            {
+              "number": "03.03.03",
+              "title": "矩形与非矩形的区别",
+              "body": "输入为宽二、幅一的矩形脉冲，响应为宽一、幅一的矩形脉冲，均从零开始。图中\\(t=2.5\\)，输入覆盖\\([0,2]\\)，反转平移的响应覆盖\\([1.5,2.5]\\)，交集长\\(0.5\\)，所以该时刻输出为\\(0.5\\)。当输入或响应不是矩形，积分仍用正确的交叠区间，但被积函数随\\(\\tau\\)变化，不能只算长度。普通函数在单一端点的取值不影响积分；包含冲激的情况需按分布运算，不能套用这个长度判断。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "取\\(x(t)=u(t)-u(t-2)\\)，\\(h(t)=u(t)-u(t-1)\\)，求全部连续时间卷积（\\(u\\)为单位阶跃）。",
+              "solution": "二者重叠区间为\\([0,2]\\cap[t-1,t]\\)。当\\(t\\le0\\)或\\(t\\ge3\\)，重叠长度为零。\\(0<t<1\\)时交集为\\([0,t]\\)，输出\\(t\\)；\\(1\\le t\\le2\\)时交集为\\([t-1,t]\\)，输出一；\\(2<t<3\\)时交集为\\([t-1,2]\\)，输出\\(3-t\\)。因此输出为先升、再平、后降的梯形。边界\\(t=0,3\\)输出均为零，\\(t=1,2\\)均为一，分段连续。"
+            }
+          ],
+          "example": "取\\(x(t)=u(t)-u(t-2)\\)，\\(h(t)=u(t)-u(t-1)\\)，求全部连续时间卷积（\\(u\\)为单位阶跃）。",
+          "mistake": "先求交集再积分；不能固定积分下限为零，也不能把任意形状的重叠面积当作重叠长度。",
+          "diagram": "conv-cont-overlap"
+        },
+        {
+          "id": "signal-systems-time-convolution-causal-convolution",
+          "title": "冲激响应与因果、稳定性判断",
+          "english": "Causality and BIBO stability from impulse responses",
+          "number": "03.04",
+          "definition": "**因果系统**（Causal system）的当前输出只取决于当前及过去输入。**有界输入有界输出稳定性**（BIBO stability）要求每个有界输入产生有界输出。对于零状态 LTI 卷积系统，两种性质分别由冲激响应的负时间支撑和绝对可和/可积性判定，彼此独立。",
+          "formula": "\\[h[n]=0\\quad(n<0)\\]\\[\\sum_{m=-\\infty}^{\\infty}|h[m]|<\\infty\\]\\[h(t)=0\\quad(t<0)\\]\\[\\int_{-\\infty}^{\\infty}|h(s)|\\,ds<\\infty\\]",
+          "sections": [
+            {
+              "number": "03.04.01",
+              "title": "为什么负延迟代表未来输入",
+              "body": "卷积也可用相对延迟\\(m=n-k\\)写成\\[y[n]=\\sum_m h[m]x[n-m].\\]当\\(m<0\\)时，\\(n-m>n\\)，该输入来自未来；若所有负索引的响应均为零，则输出只依赖过去及当前输入。必要性可取单位冲激输入（在零时刻以前为零）：因果零状态系统在负时刻必须无输出，而该输出就是\\(h[n]\\)。连续普通冲激响应同理，严格地讲支撑条件按几乎处处成立；连续分布响应须用相应分布支撑。"
+            },
+            {
+              "number": "03.04.02",
+              "title": "用三角不等式证明充分性",
+              "body": "假设每个输入样本满足\\(|x[n]|\\le M\\)，其中\\(M<\\infty\\)。应用三角不等式和乘积模相乘性质：\\[|y[n]|\\le\\sum_m|h[m]||x[n-m]|\\]\\[\\le M\\sum_m|h[m]|.\\]右侧若有限且不依赖\\(n\\)，则所有输出都被同一有限常数约束。连续时间普通可积响应把求和改为积分，即得到本节最后一条条件。三角不等式给出的是上界，不是把绝对值直接消去成为等号。"
+            },
+            {
+              "number": "03.04.03",
+              "title": "必要性与反例的含义",
+              "body": "离散实系数响应若不绝对可和，可以选有界输入\\(x[-m]=\\operatorname{sgn}(h[m])\\)（零系数取零），使零时刻的卷积各项成为\\(|h[m]|\\)；和发散，因此不可能为所有有界输入提供有界输出。复数情况对非零系数取\\(x[-m]=\\overline{h[m]}/|h[m]|\\)，同样逐项非负。连续普通响应可以用对应有界符号或相位函数在零时刻进行同样论证。对于常规卷积映射，绝对可和/可积于是必要且充分；含\\(\\delta\\)的连续响应不能直接当作普通函数积分，纯延时或直通等有限冲激项应单独按其有界映射处理。图示上方为有一个负延迟冲激的提前系统，下方为因果累加器：前者稳定但非因果，后者因果但不稳定。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "比较\\(h_1[n]=\\delta[n+1]\\)、\\(h_2[n]=u[n]\\)和\\(h_3[n]=(1/2)^n u[n]\\)；其中\\(u[n]=1\\)当\\(n\\ge0\\)，否则为零。",
+              "solution": "第一者输出\\(y[n]=x[n+1]\\)，读取未来输入，因此非因果；绝对和为一，所以稳定。第二者只包含非负延迟，因果；绝对和发散。取有界阶跃输入\\(x[n]=u[n]\\)，输出在\\(n\\ge0\\)时为\\(n+1\\)，无界。第三者因果且绝对和\\(\\sum_{m=0}^{\\infty}(1/2)^m=2\\)，故稳定；若\\(|x[n]|\\le M\\)，则\\(|y[n]|\\le2M\\)。"
+            }
+          ],
+          "example": "比较\\(h_1[n]=\\delta[n+1]\\)、\\(h_2[n]=u[n]\\)和\\(h_3[n]=(1/2)^n u[n]\\)；其中\\(u[n]=1\\)当\\(n\\ge0\\)，否则为零。",
+          "mistake": "因果不代表稳定；非因果也不代表不稳定。阶跃响应本身不是一般 BIBO 判据，绝对值必须作用在冲激响应上。",
+          "diagram": "conv-causal-stability"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "chapterId": "signal-systems-frequency-analysis",
+      "chapterTitle": "频域表示与系统频率响应",
+      "chapterNo": "04",
+      "intro": "由线谱到连续谱，再从 LTI 的复指数响应理解幅相、滤波与功率。基础傅里叶定义见关联知识点，此章专注系统解释和复算。",
+      "lessons": [
+        {
+          "id": "signal-systems-frequency-analysis-harmonic-decomposition",
+          "number": "04.01",
+          "title": "周期信号离散线谱、非周期信号连续频谱",
+          "english": "Line spectra and continuous spectra",
+          "definition": "**线谱**（Line spectrum）用离散频率上的系数描述周期信号；**连续频谱**（Continuous spectrum）则用连续频率变量描述例如有限持续时间的可积信号。周期性决定频率间隔，但并不要求所有谐波都有能量。本节采用角频率 \\(\\omega\\)（弧度每秒），与频率 \\(f\\)（赫兹）的关系为 \\(\\omega=2\\pi f\\)。",
+          "formula": "\\[\\omega_0=2\\pi/T_0\\]\\[x(t)=\\sum_{k=-\\infty}^{\\infty}c_ke^{jk\\omega_0t}\\]",
+          "sections": [
+            {
+              "number": "04.01.01",
+              "title": "从重复周期到谐波间距",
+              "body": "对周期 \\(T_0\\) 内平方可积的信号，复傅里叶级数系数为 \\[c_k=\\frac1{T_0}\\int_{0}^{T_0}x(t)e^{-jk\\omega_0t}\\,dt.\\] 相差整数倍基频的复指数在一周期内正交；积分选出对应频率成分。级数至少按均方意义重建信号；若信号分段光滑，在跳变点收敛到两侧极限均值。实值信号的 \\(c_{-k}=c_k^*\\)，所以双边线谱的幅值相称。"
+            },
+            {
+              "number": "04.01.02",
+              "title": "从有限脉冲到连续频谱",
+              "body": "若非周期信号绝对可积，则可用普通傅里叶变换 \\[X(j\\omega)=\\int_{-\\infty}^{\\infty}x(t)e^{-j\\omega t}\\,dt.\\] 频率可连续变化。例如高度为一、持续 \\(T\\) 的对称矩形脉冲，直接积分得 \\(X(j\\omega)=2\\sin(\\omega T/2)/\\omega\\)，在零频取连续极限 \\(T\\)。周期信号不是一般绝对可积信号；若用广义变换，周期线谱写成 \\(2\\pi\\sum_k c_k\\delta(\\omega-k\\omega_0)\\)。冲激权重与级数系数之间有 \\(2\\pi\\) 因子，不能直接比较高度。"
+            },
+            {
+              "number": "04.01.03",
+              "title": "离散时间不等于离散频率",
+              "body": "离散时间的周期序列可以用离散傅里叶级数描述，其频率在模 \\(2\\pi\\) 意义下只有有限个独立值；非周期序列的离散时间傅里叶变换（DTFT）通常仍是连续的归一化角频率 \\(\\Omega\\) 的周期函数。采样导致频率周期化，不等于自动变为离散谱。傅里叶变换的基本定义与逆变换见关联知识点“傅里叶变换与频谱”。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "设 \\(x(t)=2+3\\cos(4\\pi t)+\\sin(8\\pi t)\\)，求基频及各非零复傅里叶级数系数。",
+              "solution": "基频 \\(f_0=2\\,\\mathrm{Hz}\\)，周期 \\(0.5\\,\\mathrm s\\)。利用欧拉公式得到 \\(c_0=2\\)，\\(c_{\\pm1}=1.5\\)，\\(c_2=-j/2\\)，\\(c_{-2}=j/2\\)。其余系数为零。正弦在正、负频率的相位不同，幅值相同。"
+            }
+          ],
+          "example": "设 \\(x(t)=2+3\\cos(4\\pi t)+\\sin(8\\pi t)\\)，求基频及各非零复傅里叶级数系数。",
+          "mistake": "不要把周期性的双边线谱画成普通连续曲线；非周期但不满足绝对可积条件的信号可能需要广义变换，不能断言所有非周期谱都连续。",
+          "diagram": "fa-lines"
+        },
+        {
+          "id": "signal-systems-frequency-analysis-complex-eigenfunction",
+          "number": "04.02",
+          "title": "复指数作为 LTI 特征函数与频率响应",
+          "english": "Complex-exponential eigenfunctions and frequency response",
+          "definition": "**特征函数**（Eigenfunction）是经过线性算子作用后仅乘以某个标量、函数形状不变的非零函数。对具有冲激响应 \\(h(t)\\) 的线性时不变系统（LTI system），若积分收敛，复指数 \\(e^{j\\omega t}\\) 是特征函数，对应标量就是**频率响应**（Frequency response）\\(H(j\\omega)\\)。此处讨论零状态响应。",
+          "formula": "\\[T\\{e^{j\\omega t}\\}=H(j\\omega)e^{j\\omega t}\\]\\[H(j\\omega)=\\int h(\\tau)e^{-j\\omega\\tau}\\,d\\tau\\]",
+          "sections": [
+            {
+              "number": "04.02.01",
+              "title": "为何频率不会改变",
+              "body": "由卷积关系 \\[y(t)=\\int h(\\tau)x(t-\\tau)\\,d\\tau\\] 代入 \\(x(t)=e^{j\\omega t}\\)，利用指数乘法分解：\\[e^{j\\omega(t-\\tau)}=e^{j\\omega t}e^{-j\\omega\\tau}.\\] 第一项与积分变量 \\(\\tau\\) 无关，移到积分外，剩余积分为 \\(H(j\\omega)\\)。若冲激响应绝对可积，则任意实频率的积分存在；更广泛情况需单独判断收敛。"
+            },
+            {
+              "number": "04.02.02",
+              "title": "从复指数回到实正弦",
+              "body": "若 \\(h(t)\\) 为实函数，则 \\(H(-j\\omega)=H(j\\omega)^*\\)。输入 \\(A\\cos(\\omega t+\\phi)\\) 可拆成共轭的两个指数项，输出为 \\[y(t)=A|H(j\\omega)|\\cos(\\omega t+\\phi+\\arg H).\\] 当增益为零时输出为零，相角无须定义。正弦若只从某一时刻开启，并非全时段复指数，可能包含另外的暂态。"
+            },
+            {
+              "number": "04.02.03",
+              "title": "离散时间的同一规律",
+              "body": "对绝对可和的离散冲激响应，设 \\(x[n]=e^{j\\Omega n}\\)。卷积同样提出 \\(e^{j\\Omega n}\\)，得到 \\[H(e^{j\\Omega})=\\sum_m h[m]e^{-j\\Omega m}.\\] 例如两点移动平均的 \\(h[0]=h[1]=1/2\\)，响应是 \\(H(e^{j\\Omega})=(1+e^{-j\\Omega})/2\\)。在零频响应为一，在 \\(\\Omega=\\pi\\) 时为零。前者表示常量通过，后者表示交替正负的序列完全抵消。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "两点移动平均系统的输入为 \\(2\\cos(\\pi n/2)\\)。求全时段输出。",
+              "solution": "\\(H(e^{j\\pi/2})=(1-j)/2\\)，模为 \\(1/\\sqrt2\\)，相角为 \\(-\\pi/4\\)。故 \\[y[n]=\\sqrt2\\cos(\\pi n/2-\\pi/4).\\] 例如 \\(n=0\\) 时输入当前为2、前一拍为0，输出1，吻合公式。"
+            }
+          ],
+          "example": "两点移动平均系统的输入为 \\(2\\cos(\\pi n/2)\\)。求全时段输出。",
+          "mistake": "全时段单一正弦在零状态 LTI 系统中不会产生新的谐波；只有全时段正弦的零状态响应或稳定系统的适当稳态才直接适用上述简化。",
+          "diagram": "fa-eigen"
+        },
+        {
+          "id": "signal-systems-frequency-analysis-magnitude-phase",
+          "number": "04.03",
+          "title": "幅频、相频与 Bode 图",
+          "english": "Magnitude, phase and Bode diagrams",
+          "definition": "**幅频响应**（Magnitude response）是复频率响应的模；**相频响应**（Phase response）是它的辐角。**波特图**（Bode plot）通常对正频率采用对数横轴，纵轴分别表示增益的分贝数和相角，便于比较跨多个数量级的响应。",
+          "formula": "\\[H(j\\omega)=|H(j\\omega)|e^{j\\phi(\\omega)}\\]\\[G_{\\rm dB}=20\\log_{10}|H|\\]",
+          "sections": [
+            {
+              "number": "04.03.01",
+              "title": "模和角怎样算",
+              "body": "若 \\(H=a+jb\\)，则 \\(|H|=\\sqrt{a^2+b^2}\\)，相角由复平面象限决定，可使用 \\(\\operatorname{atan2}(b,a)\\)。相角可以按 \\(2\\pi\\) 展开以获得连续曲线；零点处不定义。本文假定增益为同量纲幅度比，若是功率比则用 \\(10\\log_{10}\\) 而非20。"
+            },
+            {
+              "number": "04.03.02",
+              "title": "一阶低通的截止点",
+              "body": "设单位直流增益的一阶低通 \\(H(j\\omega)=1/(1+j\\omega\\tau)\\)，\\(\\tau>0\\)。有 \\[|H|=\\frac1{\\sqrt{1+(\\omega\\tau)^2}}\\]\\[\\phi=-\\arctan(\\omega\\tau).\\] 低频接近0 dB、相角接近零；在 \\(\\omega_c=1/\\tau\\) 时，精确增益为 \\(-3.01\\,\\mathrm{dB}\\)、相角为 \\(-45^\\circ\\)。高频分贝曲线渐近于每十倍频率下降20 dB。该折线是近似，不等于精确曲线。"
+            },
+            {
+              "number": "04.03.03",
+              "title": "相位和时延的区别",
+              "body": "对纯延迟 \\(y(t)=x(t-t_0)\\)，\\(H=e^{-j\\omega t_0}\\) 的幅频响应恒为一，相位随角频率线性下降。一般滤波器各频率的相位并非线性，从相角不能随意推出一个适用于所有成分的延迟；对于可微展开相位，群时延为 \\(-d\\phi/d\\omega\\)。纯延迟的波形不变，一阶低通却既改变幅度，也引入频率相关相位。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "一阶低通 \\(\\tau=0.1\\,\\mathrm s\\)，输入 \\(4\\cos(10t)\\)，求稳态输出、增益分贝数。再判断 \\(\\omega=100\\) 时增益。",
+              "solution": "截止角频率为 \\(10\\,\\mathrm{rad/s}\\)。输出 \\(2\\sqrt2\\cos(10t-\\pi/4)\\)，增益 \\(20\\log_{10}(1/\\sqrt2)\\approx-3.01\\,\\mathrm{dB}\\)。当 \\(\\omega=100\\) 时 \\(|H|=1/\\sqrt{101}\\)，约 \\(-20.04\\,\\mathrm{dB}\\)。"
+            }
+          ],
+          "example": "一阶低通 \\(\\tau=0.1\\,\\mathrm s\\)，输入 \\(4\\cos(10t)\\)，求稳态输出、增益分贝数。再判断 \\(\\omega=100\\) 时增益。",
+          "mistake": "不能混用赫兹和角频率，也不能以分贝增益当作实际振幅倍率；纯延迟幅值不变不代表相位不变。",
+          "diagram": "fa-bode"
+        },
+        {
+          "id": "signal-systems-frequency-analysis-filtering-duality",
+          "number": "04.04",
+          "title": "卷积、乘积与时移频移的系统解释",
+          "english": "Convolution, multiplication, shifts and filtering",
+          "definition": "**卷积定理**（Convolution theorem）给出时域卷积与频域乘积的对应关系。对线性时不变系统，这使得过滤每个频率成分变成一次乘法。与此不同，时域逐点乘积对应频域卷积，常用于解释调制。",
+          "formula": "\\[y=x*h\\quad\\Longleftrightarrow\\quad Y=XH\\]\\[xy\\quad\\Longleftrightarrow\\quad \\frac1{2\\pi}(X*Y)\\]",
+          "sections": [
+            {
+              "number": "04.04.01",
+              "title": "一条频域乘法代替卷积积分",
+              "body": "先假定输入与冲激响应绝对可积；采用前节变换约定，互换双重积分有充分依据。将 \\(y(t)=\\int h(\\tau)x(t-\\tau)d\\tau\\) 代入变换，令 \\(v=t-\\tau\\)，获得 \\[Y(j\\omega)=\\left(\\int h(\\tau)e^{-j\\omega\\tau}d\\tau\\right)X(j\\omega).\\] 因而滤波器的幅值抑压或放大某些频率，其相角则改变这些成分的相位。"
+            },
+            {
+              "number": "04.04.02",
+              "title": "乘积造成的频率搬移",
+              "body": "假设两个信号足够规则，使傅里叶反演及频域卷积成立，例如取光滑快速衰减函数，则时域乘积的频域为 \\((X*Y)/(2\\pi)\\)，因子来自逆变换。乘复指数可以直接代入变换得到 \\[x(t)e^{j\\omega_mt}\\longleftrightarrow X(j(\\omega-\\omega_m)).\\] 若乘实余弦，则由欧拉公式得到左右两个各乘以一半的频谱副本；这是调制，不是普通 LTI 滤波。"
+            },
+            {
+              "number": "04.04.03",
+              "title": "时间平移与频率平移",
+              "body": "时移 \\(x(t-t_0)\\) 经过变量替换后得到 \\(e^{-j\\omega t_0}X(j\\omega)\\)，频谱幅值不变。乘复指数则移动频谱而非移动时间波形。离散时间同理：DTFT 模 \\(2\\pi\\) 周期化，频移后的谱可能绕回主区间；不能把绕回误作频率成分消失。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "低通滤波器对输入 \\(x(t)=3\\cos(2t)+2\\cos(20t)\\) 的响应为 \\(H(j2)=1\\)、\\(H(j20)=0\\)，冲激响应为实函数。输出是什么？若将原输入乘 \\(\\cos(30t)\\)，得到哪些正频率？",
+              "solution": "零状态输出只余 \\(3\\cos(2t)\\)。原输入乘余弦时，由 \\(2\\cos a\\cos b=\\cos(a+b)+\\cos(a-b)\\)，得正频率 \\(28,32,10,50\\,\\mathrm{rad/s}\\)，各对振幅分别为1.5和1。两种操作不同。"
+            }
+          ],
+          "example": "低通滤波器对输入 \\(x(t)=3\\cos(2t)+2\\cos(20t)\\) 的响应为 \\(H(j2)=1\\)、\\(H(j20)=0\\)，冲激响应为实函数。输出是什么？若将原输入乘 \\(\\cos(30t)\\)，得到哪些正频率？",
+          "mistake": "时域卷积与时域逐点乘法不是同一种运算；乘载波的频移不是 LTI 系统自动产生的新频率。",
+          "diagram": "fa-shift"
+        },
+        {
+          "id": "signal-systems-frequency-analysis-parseval-power",
+          "number": "04.05",
+          "title": "频域能量、功率与 Parseval 应用",
+          "english": "Energy, power and Parseval identities",
+          "definition": "**帕塞瓦尔恒等式**（Parseval identity）说明在一致的傅里叶归一化约定下，信号的平方范数可在时域或频域计算。有限能量信号的能量与周期信号的平均功率需要不同公式，两者不能互换。",
+          "formula": "\\[E=\\int_{-\\infty}^{\\infty}|x(t)|^2dt\\]\\[E=\\frac1{2\\pi}\\int_{-\\infty}^{\\infty}|X(j\\omega)|^2d\\omega\\]",
+          "sections": [
+            {
+              "number": "04.05.01",
+              "title": "有限能量为何可在频域积分",
+              "body": "对平方可积的连续时间信号，傅里叶变换按均方意义定义，帕塞瓦尔恒等式（Plancherel 形式）成立。若还具有足够可积性与光滑性，可从逆变换乘共轭输入后积分得到上述关系；一般平方可积情形由密度延拓成立。若信号是电压且负载为一欧姆，则积分可解释为能量；其他情况量纲应按信号及负载具体确定。"
+            },
+            {
+              "number": "04.05.02",
+              "title": "周期信号用平均功率求和",
+              "body": "非零周期信号通常总能量无限。设 \\(c_k\\) 为复傅里叶级数系数，周期内复指数正交，交叉项平均为零，因此 \\[P=\\frac1{T_0}\\int_0^{T_0}|x(t)|^2dt\\]\\[P=\\sum_k|c_k|^2.\\] 单一实余弦振幅 \\(A\\) 的两个系数模均为 \\(A/2\\)，功率为 \\(A^2/2\\)，而直流值 \\(B\\) 的功率为 \\(B^2\\)。离散时间有限能量的对应公式为 \\[\\sum_n|x[n]|^2=\\frac1{2\\pi}\\int_{-\\pi}^{\\pi}|X(e^{j\\Omega})|^2d\\Omega.\\]"
+            },
+            {
+              "number": "04.05.03",
+              "title": "滤波后的功率与随机过程桥接",
+              "body": "对平方可积输入且输出频谱为 \\(Y=XH\\)，输出能量谱的模平方为 \\(|X|^2|H|^2\\)。对周期输入、适当稳定的 LTI 系统，输出平均功率为 \\(\\sum_k|c_k|^2|H(jk\\omega_0)|^2\\)。随机平稳过程的功率谱密度（PSD）并不等于某条无限长轨迹的普通傅里叶变换模平方；在适当收敛条件下 WSS 输入通过稳定 LTI 系统后有 \\(S_y=|H|^2S_x\\)。这是统计信号处理中相关谱公式的确定性类比，随机过程的严格定义见相关章节。"
+            }
+          ],
+          "examples": [
+            {
+              "prompt": "周期输入 \\(x(t)=1+2\\cos(\\omega_0t)+4\\sin(2\\omega_0t)\\)。理想频率选择模型具有实冲激响应（正负频率的幅度增益相同），直流增益为1、基频幅度增益为1/2、二倍频增益为0。求输入和输出平均功率。",
+              "solution": "输入功率为 \\(1+2^2/2+4^2/2=11\\)。输出的直流功率仍为1，基频功率为 \\((2^2/2)(1/2)^2=0.5\\)，二倍频为零，总计 \\(1.5\\)。相位不改变各正交谐波的平均功率。"
+            }
+          ],
+          "example": "周期输入 \\(x(t)=1+2\\cos(\\omega_0t)+4\\sin(2\\omega_0t)\\)。理想频率选择模型具有实冲激响应（正负频率的幅度增益相同），直流增益为1、基频幅度增益为1/2、二倍频增益为0。求输入和输出平均功率。",
+          "mistake": "周期信号不能直接用普通连续能量谱的平方来求功率，也不能对广义冲激频谱直接取平方。",
+          "diagram": "fa-power"
+        }
+      ]
     }
   ],
   "diagrams": {
@@ -13347,6 +13636,38 @@ window.ATLAS_FOCUS = {
     "sim-uncertainty": {
       "caption": "功率乘积模型中，两输入各自的标准不确定度保持不变，相关系数从−1到0到+1。沿用例题的电压与电流估计及其各自标准不确定度；纵向条高按线性传播标准不确定度，标值保留两位小数。",
       "body": "<text x=\"10\" y=\"18\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">功率标准不确定度 / W</text><line x1=\"28\" y1=\"128\" x2=\"305\" y2=\"128\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"40\" y=\"111.0\" width=\"50\" height=\"17.000000000000007\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"65\" y=\"104.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.10</text><text x=\"65\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">-1</text><rect x=\"138\" y=\"66.70562831711217\" width=\"50\" height=\"61.29437168288782\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"163\" y=\"59.70562831711217\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.36</text><text x=\"163\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"236\" y=\"43.0\" width=\"50\" height=\"85.0\" rx=\"3\" fill=\"#D2F1EE\" stroke=\"#087e76\" stroke-width=\"1.5\"/><text x=\"261\" y=\"36.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.50</text><text x=\"261\" y=\"150\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"303\" y=\"170\" text-anchor=\"end\" style=\"font-size:18px;fill:#17334F\">ρ</text>"
+    },
+    "conv-index-overlap": {
+      "caption": "固定 n=0 的索引交集。蓝色是输入允许位置，绿色为 h[−k] 允许位置，等高标记仅表示索引支撑，不是样本值；下方标出共同索引 −1 与 0。",
+      "body": "<text x=\"10\" y=\"19\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">输入索引</text><line x1=\"45\" y1=\"52\" x2=\"295\" y2=\"52\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"10\" y=\"88\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">平移响应</text><line x1=\"45\" y1=\"120\" x2=\"295\" y2=\"120\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"95\" y1=\"52\" x2=\"95\" y2=\"33\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"95\" cy=\"33\" r=\"4\" fill=\"#075e92\"/><line x1=\"169\" y1=\"52\" x2=\"169\" y2=\"33\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"169\" cy=\"33\" r=\"4\" fill=\"#075e92\"/><line x1=\"243\" y1=\"52\" x2=\"243\" y2=\"33\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"243\" cy=\"33\" r=\"4\" fill=\"#075e92\"/><line x1=\"95\" y1=\"120\" x2=\"95\" y2=\"101\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"95\" cy=\"101\" r=\"4\" fill=\"#087065\"/><line x1=\"169\" y1=\"120\" x2=\"169\" y2=\"101\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"169\" cy=\"101\" r=\"4\" fill=\"#087065\"/><text x=\"95\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"169\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"243\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><line x1=\"95\" y1=\"154\" x2=\"169\" y2=\"154\" stroke=\"#087065\" stroke-width=\"3\"/><text x=\"132\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">交集</text><text x=\"300\" y=\"145\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">k</text>"
+    },
+    "conv-cont-overlap": {
+      "caption": "固定 t=2.5 时，两矩形脉冲在 τ 轴上分别覆盖 [0,2] 与 [1.5,2.5]，深绿色交叠长度 0.5。横向长度按同一比例绘制。",
+      "body": "<text x=\"13\" y=\"19\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">输入</text><rect x=\"30\" y=\"27\" width=\"176\" height=\"25\" rx=\"3\" fill=\"#dbeafe\" stroke=\"#075e92\" stroke-width=\"1.5\"/><line x1=\"30\" y1=\"58\" x2=\"294\" y2=\"58\" stroke=\"#627d97\" stroke-width=\"1.6\"/><text x=\"13\" y=\"86\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">平移响应</text><rect x=\"162\" y=\"94\" width=\"88\" height=\"25\" rx=\"3\" fill=\"#d2f1ee\" stroke=\"#087065\" stroke-width=\"1.5\"/><line x1=\"30\" y1=\"125\" x2=\"294\" y2=\"125\" stroke=\"#627d97\" stroke-width=\"1.6\"/><rect x=\"162\" y=\"27\" width=\"44\" height=\"25\" rx=\"3\" fill=\"#b3e1cf\" stroke=\"#087065\" stroke-width=\"1.5\"/><rect x=\"162\" y=\"94\" width=\"44\" height=\"25\" rx=\"3\" fill=\"#b3e1cf\" stroke=\"#087065\" stroke-width=\"1.5\"/><text x=\"30\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"162\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.5</text><text x=\"206\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"250\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2.5</text><line x1=\"162\" y1=\"153\" x2=\"206\" y2=\"153\" stroke=\"#087065\" stroke-width=\"3\"/><text x=\"184\" y=\"168\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">重叠</text><text x=\"299\" y=\"142\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">τ</text>"
+    },
+    "conv-causal-stability": {
+      "caption": "上方 h₁ 仅在 −1 处为单位冲激；下方 h₂ 从 0 开始恒为 1，省略号表示持续到正无穷。两行同一索引尺度。",
+      "body": "<text x=\"10\" y=\"19\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">提前一拍</text><line x1=\"42\" y1=\"65\" x2=\"300\" y2=\"65\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"85\" y1=\"65\" x2=\"85\" y2=\"32\" stroke=\"#075e92\" stroke-width=\"3\"/><circle cx=\"85\" cy=\"32\" r=\"4\" fill=\"#075e92\"/><text x=\"85\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"135\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"285\" y=\"85\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">n</text><text x=\"10\" y=\"105\" text-anchor=\"start\" style=\"font-size:18px;fill:#17334F\">累加器</text><line x1=\"42\" y1=\"146\" x2=\"300\" y2=\"146\" stroke=\"#627d97\" stroke-width=\"1.6\"/><line x1=\"135\" y1=\"146\" x2=\"135\" y2=\"117\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"135\" cy=\"117\" r=\"4\" fill=\"#087065\"/><line x1=\"185\" y1=\"146\" x2=\"185\" y2=\"117\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"185\" cy=\"117\" r=\"4\" fill=\"#087065\"/><line x1=\"235\" y1=\"146\" x2=\"235\" y2=\"117\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"235\" cy=\"117\" r=\"4\" fill=\"#087065\"/><line x1=\"285\" y1=\"146\" x2=\"285\" y2=\"117\" stroke=\"#087065\" stroke-width=\"3\"/><circle cx=\"285\" cy=\"117\" r=\"4\" fill=\"#087065\"/><text x=\"85\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−1</text><text x=\"135\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"185\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"235\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"285\" y=\"169\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">…</text>"
+    },
+    "fa-lines": {
+      "caption": "例题的双边幅值线谱：横轴频率（Hz），纵轴为级数系数的模。零频值2，±2 Hz为1.5，±4 Hz为0.5。",
+      "body": "<path d=\"M25 145L305 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M55 145L55 120.0\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"4\"/><text x=\"55\" y=\"112.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><path d=\"M110 145L110 70.0\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"4\"/><text x=\"110\" y=\"62.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.5</text><path d=\"M165 145L165 45\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"4\"/><text x=\"165\" y=\"37\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><path d=\"M220 145L220 70.0\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"4\"/><text x=\"220\" y=\"62.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1.5</text><path d=\"M275 145L275 120.0\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"4\"/><text x=\"275\" y=\"112.0\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.5</text><text x=\"55\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−4</text><text x=\"110\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−2</text><text x=\"165\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"220\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><text x=\"275\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text>"
+    },
+    "fa-eigen": {
+      "caption": "两点移动平均：横轴拍号 n=0…4，绿色输入2,0,−2,0,2；蓝色输出1,1,−1,−1,1。竖直比例为每单位27像素；蓝点略右移以识别颜色，不表示时间延迟。",
+      "body": "<path d=\"M20 90L310 90\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M45 90L45 36\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><circle cx=\"45\" cy=\"36\" r=\"4\" fill=\"#087E76\"/><path d=\"M52 90L52 63\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"52\" cy=\"63\" r=\"4\" fill=\"#345973\"/><text x=\"47\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><path d=\"M105 90L105 90\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><circle cx=\"105\" cy=\"90\" r=\"4\" fill=\"#087E76\"/><path d=\"M112 90L112 63\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"112\" cy=\"63\" r=\"4\" fill=\"#345973\"/><text x=\"107\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><path d=\"M165 90L165 144\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><circle cx=\"165\" cy=\"144\" r=\"4\" fill=\"#087E76\"/><path d=\"M172 90L172 117\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"172\" cy=\"117\" r=\"4\" fill=\"#345973\"/><text x=\"167\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text><path d=\"M225 90L225 90\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><circle cx=\"225\" cy=\"90\" r=\"4\" fill=\"#087E76\"/><path d=\"M232 90L232 117\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"232\" cy=\"117\" r=\"4\" fill=\"#345973\"/><text x=\"227\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">3</text><path d=\"M285 90L285 36\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><circle cx=\"285\" cy=\"36\" r=\"4\" fill=\"#087E76\"/><path d=\"M292 90L292 63\" fill=\"none\" stroke=\"#345973\" stroke-width=\"3\"/><circle cx=\"292\" cy=\"63\" r=\"4\" fill=\"#345973\"/><text x=\"287\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">4</text>"
+    },
+    "fa-bode": {
+      "caption": "精确一阶低通幅频曲线（绿色）与渐近折线（蓝色）。横轴为归一化角频率 ωτ（对数坐标），纵轴 dB。截止点真实值约 −3 dB，高频接近每十倍频率下降20 dB。",
+      "body": "<path d=\"M40 25L40 148\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><path d=\"M40 148L300 148\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"40.00,25.24 42.60,25.26 45.20,25.29 47.80,25.31 50.40,25.34 53.00,25.38 55.60,25.41 58.20,25.45 60.80,25.49 63.40,25.54 66.00,25.59 68.60,25.65 71.20,25.71 73.80,25.78 76.40,25.85 79.00,25.93 81.60,26.02 84.20,26.12 86.80,26.22 89.40,26.34 92.00,26.46 94.60,26.60 97.20,26.75 99.80,26.91 102.40,27.08 105.00,27.28 107.60,27.49 110.20,27.71 112.80,27.96 115.40,28.22 118.00,28.51 120.60,28.83 123.20,29.17 125.80,29.53 128.40,29.93 131.00,30.35 133.60,30.81 136.20,31.30 138.80,31.83 141.40,32.40 144.00,33.00 146.60,33.65 149.20,34.34 151.80,35.08 154.40,35.86 157.00,36.68 159.60,37.56 162.20,38.48 164.80,39.46 167.40,40.48 170.00,41.56 172.60,42.68 175.20,43.86 177.80,45.08 180.40,46.36 183.00,47.68 185.60,49.06 188.20,50.48 190.80,51.94 193.40,53.45 196.00,55.00 198.60,56.60 201.20,58.23 203.80,59.90 206.40,61.61 209.00,63.35 211.60,65.13 214.20,66.93 216.80,68.77 219.40,70.63 222.00,72.51 224.60,74.42 227.20,76.36 229.80,78.31 232.40,80.29 235.00,82.28 237.60,84.28 240.20,86.31 242.80,88.35 245.40,90.40 248.00,92.46 250.60,94.54 253.20,96.62 255.80,98.72 258.40,100.82 261.00,102.93 263.60,105.05 266.20,107.18 268.80,109.31 271.40,111.45 274.00,113.59 276.60,115.74 279.20,117.89 281.80,120.05 284.40,122.21 287.00,124.38 289.60,126.54 292.20,128.71 294.80,130.89 297.40,133.06 300.00,135.24\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><path d=\"M40 25L170 25\" fill=\"none\" stroke=\"#345973\" stroke-width=\"2\"/><path d=\"M170 25L300 135\" fill=\"none\" stroke=\"#345973\" stroke-width=\"2\"/><text x=\"40\" y=\"167\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0.1</text><text x=\"170\" y=\"167\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><text x=\"300\" y=\"167\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">10</text><text x=\"19\" y=\"31\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><text x=\"20\" y=\"141\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−20</text>"
+    },
+    "fa-shift": {
+      "caption": "乘实余弦引起双边频谱副本：假设原谱仅占基带（上），两份频移副本各一半幅度（下）；示意无重叠情形，横轴为角频率。",
+      "body": "<path d=\"M25 67L305 67\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"125.00,67.00 165.00,30.00 205.00,67.00\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><text x=\"165\" y=\"88\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><path d=\"M25 145L305 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><polyline points=\"35.00,145.00 75.00,126.00 115.00,145.00\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><polyline points=\"215.00,145.00 255.00,126.00 295.00,145.00\" fill=\"none\" stroke=\"#087E76\" stroke-width=\"3\"/><text x=\"75\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">−ωm</text><text x=\"255\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">ωm</text>"
+    },
+    "fa-power": {
+      "caption": "例题各谐波输入（绿）和输出（蓝）的平均功率柱。直流一、基频二、二倍频八；滤波后分别为1、0.5、0。横轴是谐波序号；柱高每单位14像素。",
+      "body": "<path d=\"M25 145L305 145\" fill=\"none\" stroke=\"#527DA6\" stroke-width=\"2\"/><rect x=\"55\" y=\"131\" width=\"22\" height=\"14\" fill=\"#087E76\"/><rect x=\"80\" y=\"131\" width=\"22\" height=\"14\" fill=\"#345973\"/><text x=\"78\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">0</text><rect x=\"142\" y=\"117\" width=\"22\" height=\"28\" fill=\"#087E76\"/><rect x=\"167\" y=\"138.0\" width=\"22\" height=\"7.0\" fill=\"#345973\"/><text x=\"165\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">1</text><rect x=\"229\" y=\"33\" width=\"22\" height=\"112\" fill=\"#087E76\"/><rect x=\"254\" y=\"145\" width=\"22\" height=\"0\" fill=\"#345973\"/><text x=\"252\" y=\"166\" text-anchor=\"middle\" style=\"font-size:18px;fill:#17334F\">2</text>"
     }
   }
 };
