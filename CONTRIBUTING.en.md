@@ -30,7 +30,7 @@ This static site supports offline learning by opening `index.html` directly in a
 
 - Keep tree rows fully clickable, expand/collapse, search, active location, smaller heading anchors, and keyboard navigation functional. Fixed sidebar controls must not scroll with the long tree; the tree scrolls independently. Reading width adapts when the sidebar is collapsed. Existing home, overview, chapter deep links and cross-disciplinary links must not break.
 - One continuous page per chapter, without a duplicate chapter outline. Navigation to sections and smaller headings must scroll precisely without unnecessarily rebuilding content, resetting interactive parameters, or revealing solutions.
-- Test actual desktop and mobile layouts, focusing on 320/390px mobile widths, 1024/1440/1920px desktop widths, open/collapsed sidebar and long content. A passing code test or simulated DOM alone does not demonstrate good usability.
+- Treat desktop as the primary reading experience (desktop-first). Test affected desktop sizes, open/collapsed sidebar, long content and interactions in depth. Run a representative narrow-screen mobile smoke test for readable content, usable essential controls, and no math or page horizontal overflow; expand coverage for mobile-specific changes or regressions. A passing code test or simulated DOM alone does not demonstrate good usability.
 
 ## 4. Contribution steps (Fork / Pull Request)
 
