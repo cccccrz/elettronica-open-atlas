@@ -86,14 +86,14 @@ const targetFor=(n,cls)=>n.kind==="subtopic"?subtopicHash(n):!n.alias&&(n.kind==
 function navLink(n,cls=""){const a=el("a",cls,labelOf(n));a.href=targetFor(n,cls);a.dataset.nav=n.id;return a;}
 function setMobileOpen(open){
  $("sidebar").classList.toggle("mobile-open",open);$("nav-toggle").setAttribute("aria-expanded",String(open));$("nav-toggle").setAttribute("aria-label",open?"关闭目录":"打开目录");$("nav-toggle").title=open?"关闭目录":"打开目录";
- if(open)revealSelectedTreeRow();
+ if(open)revealReaderRow();
 }
 function setSidebarCollapsed(closed){
  sidebarCollapsed=closed;
  $("layout").classList.toggle("sidebar-collapsed",closed);
  $("show-sidebar").setAttribute("aria-expanded",String(!closed));
  $("hide-sidebar").setAttribute("aria-expanded",String(!closed));
- if(closed)$("show-sidebar").focus();else {$("hide-sidebar").focus();revealSelectedTreeRow();}
+ if(closed)$("show-sidebar").focus();else {$("hide-sidebar").focus();revealReaderRow();}
 }
 function updateTreeTools(){
  const keys=branchKeys(),allOpen=keys.length>0&&keys.every(id=>expanded.has(id));
@@ -115,6 +115,15 @@ function jump(hash,opts={}){
  else location.hash=hash==="#"?"":hash;
 }
 function wireLink(a,n){a.addEventListener("click",ev=>{if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||ev.button!==0)return;ev.preventDefault();jump(targetFor(n,a.className),{card:n.kind==="topic"?n.id:null,clear:n.kind!=="topic"&&n.kind!=="planned"&&n.kind!=="subtopic"});});return a;}
+function setBranchOpen(n,toggle,next){
+ const children=$(toggle.getAttribute("aria-controls"));
+ if(next)expanded.add(n.id);else expanded.delete(n.id);
+ children.hidden=!next;
+ if(next)renderChildren(n,children,Number(toggle.closest(".branch").dataset.depth));else children.replaceChildren();
+ toggle.querySelector(".tree-chevron").innerHTML=treeChevron(next);
+ toggle.setAttribute("aria-expanded",String(next));toggle.setAttribute("aria-label",(next?"收起":"展开")+labelOf(n));
+ updateTreeTools();
+}
 function makeBranch(n,depth=0){
  const box=el("div","branch branch-"+n.kind),row=el("div","tree-row");
  box.dataset.depth=String(depth);row.style.setProperty("--depth",String(depth));
@@ -131,11 +140,8 @@ function makeBranch(n,depth=0){
  children.hidden=!open;
  toggle.addEventListener("click",()=>{
   const next=!expanded.has(n.id);
-  if(next)expanded.add(n.id);else expanded.delete(n.id);
-  children.hidden=!next;
-  if(next)renderChildren(n,children,depth);else children.replaceChildren();
-  icon.innerHTML=treeChevron(next);toggle.setAttribute("aria-expanded",String(next));toggle.setAttribute("aria-label",(next?"收起":"展开")+labelOf(n));
-  updateTreeTools();
+  setBranchOpen(n,toggle,next);
+  if(!next)reading?.fold(n.id);
   // Expanding opens the matching chapter/subject; closing only affects the tree.
   if(next){pendingTreeFocus=n.id;jump(n.kind==="topic"?sectionHash(n):nodeHash(n),{close:false,focus:false});}
  });
@@ -167,7 +173,7 @@ function revealSelectedTreeRow(){
  const row=[...$("categories").querySelectorAll('[aria-current="page"],[aria-current="location"]')].find(x=>x.dataset.nav===pendingTreeReveal);
  if(!row){pendingTreeReveal=null;return;}
  const view=scroller.getBoundingClientRect(),item=row.getBoundingClientRect();
- if(item.top<view.top+4||item.bottom>view.bottom-4)scroller.scrollTop+=(item.top+item.height/2)-(view.top+scroller.clientHeight/2);
+ if(item.top<view.top||item.bottom>view.bottom)scroller.scrollTop+=(item.top+item.height/2)-(view.top+scroller.clientHeight/2);
  pendingTreeReveal=null;
 }
 function renderNav(){
@@ -465,7 +471,89 @@ function showPlanned(id){
  const chapter=el("section","related");chapter.append(el("h2","","本章知识点"));for(const n of t.parent.children.filter(x=>x!==t&&!x.alias)){const a=wireLink(navLink(n),n);if(n.kind==="planned")a.append(el("small","planned","待建"));chapter.append(a);}body.append(chapter);
  shell.append(header,body);reader.append(crumb,shell);document.title=t.title+"（待建） · Elettronica";window.scrollTo(0,0);reader.focus({preventScroll:true});
 }
+// Reading position is transient. Only explicit navigation changes the URL,
+// moves focus or rebuilds the reader. Keep existing tree elements in place.
+let reading=null;
+function revealReaderRow(){
+ if(reading)pendingTreeReveal=$("categories").querySelector("[aria-current]")?.dataset.nav;
+ revealSelectedTreeRow();
+}
+function followReader(){
+ const reader=$("reader"),body=reader.querySelector(".reader-body");
+ const chapter=nodes.get(currentChapter),single=canonical.get(currentTopic);
+ if(reader.hidden||!body||(!chapter&&!single))return null;
+ const root=chapter||single,bar=document.querySelector(".topbar");
+ const sections=chapter?[...body.querySelectorAll(":scope > .chapter-subsection[data-topic]")]:[body];
+ const blocks=sections.reverse().map(element=>({
+  element,topic:chapter?topicNode(element.dataset.topic):single,
+  parts:[...element.querySelectorAll(":scope > .pilot-explanation[data-subtopic]")].reverse()
+ }));
+ const closed=new Set();
+ let active=currentSubtopic||topicNode(currentTopic)||root;
+ function mark(reveal){
+  const nav=$("categories"),old=nav.querySelector("[aria-current]")?.dataset.nav;
+  for(const item of nav.querySelectorAll("[aria-current],.active-ancestor,.related-current")){
+   item.removeAttribute("aria-current");item.classList.remove("active-ancestor","related-current");
+  }
+  // Never open a manually folded path. Mark its nearest visible ancestor.
+  let row=null;
+  for(const node of ancestors(active)){
+   const next=nav.querySelector('[data-nav="'+node.id+'"]:not([href^="#topic/"])');
+   if(!next)break;
+   if(row)row.classList.add("active-ancestor");
+   row=next;
+   if(node.kind==="topic"&&active.kind==="subtopic"&&!expanded.has(node.id)&&!closed.has(node.id)){
+    setBranchOpen(node,row,true);
+   }
+  }
+  if(!row)return;
+  row.setAttribute("aria-current",row.classList.contains("tree-subtopic")?"location":"page");
+  if(reveal&&old!==row.dataset.nav)revealReaderRow();
+ }
+ function position(){
+  if(scrollY<=0)return root;
+  // Match the top reading line just below the sticky header. At the end
+  // even a short final section may never be able to reach that line.
+  // The mobile drawer temporarily covers the text, not the reading line.
+  const line=bar.getBoundingClientRect().bottom+Math.min(56,innerHeight*.08);
+  const end=scrollY+innerHeight>=document.documentElement.scrollHeight-1;
+  const block=end?blocks[0]:blocks.find(b=>b.element.getBoundingClientRect().top<=line);
+  if(!block)return root;
+  // A part ends at its own boundary. Examples, demos and chapter code
+  // must not inherit the last subheading or become navigation targets.
+  const part=block.parts[0]?.getBoundingClientRect().bottom>line
+   ?block.parts.find(el=>el.getBoundingClientRect().top<=line):null;
+  return subtopicByKey.get(part?.dataset.subtopic)||block.topic;
+ }
+ let frame=0,y=scrollY,moved=false;
+ function update(){
+  frame=0;
+  if(scrollY!==y){moved=true;y=scrollY;}
+  if(!moved)return; // Keep direct links, including bottom-clamped anchors.
+  const next=position();
+  if(next===active)return;
+  active=next;mark(true);
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+ const resize=new ResizeObserver(schedule);
+ resize.observe(reader);
+ window.addEventListener("scroll",schedule,{passive:true});
+ window.addEventListener("resize",schedule);
+ return {
+  fold(id){closed.add(id);pendingTreeReveal=null;mark(false);},
+  rebuild(){pendingTreeReveal=null;mark(false);},
+  stop(){
+   cancelAnimationFrame(frame);resize.disconnect();
+   window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);
+  }
+ };
+}
 function route(){
+ reading?.stop();reading=null;
+ renderRoute();
+ reading=followReader();
+}
+function renderRoute(){
  const hash=location.hash;
  if(!hash||hash==="#"){showPortal();return;}
  $("portal").hidden=true;$("layout").classList.remove("portal-active");
@@ -477,8 +565,8 @@ function route(){
  window.scrollTo(0,0);if(focusMain)$("content").focus({preventScroll:true});focusMain=false;
 }
 $("nav-toggle").addEventListener("click",()=>{if(!$("portal").hidden){jump("#overview",{close:false,focus:false});setMobileOpen(true);return;}setMobileOpen($("nav-toggle").getAttribute("aria-expanded")!=="true");});
-$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;for(const id of branchKeys())expanded.add(id);renderNav();$("expand-tree").focus();});
-$("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;expanded.clear();renderNav();$("collapse-tree").focus();});
+$("expand-tree").addEventListener("click",()=>{if($("expand-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;for(const id of branchKeys())expanded.add(id);renderNav();reading?.rebuild();$("expand-tree").focus();});
+$("collapse-tree").addEventListener("click",()=>{if($("collapse-tree").getAttribute("aria-disabled")==="true")return;pendingTreeReveal=null;expanded.clear();renderNav();reading?.rebuild();$("collapse-tree").focus();});
 $("hide-sidebar").addEventListener("click",()=>setSidebarCollapsed(true));
 $("show-sidebar").addEventListener("click",()=>setSidebarCollapsed(false));
 $("query").addEventListener("input",()=>{search=$("query").value;$("tree-query").value=search;renderBrowse();});
