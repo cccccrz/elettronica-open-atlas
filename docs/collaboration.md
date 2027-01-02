@@ -1,6 +1,6 @@
 # Elettronica · 多 AI 与多人协作流程
 
-本项目采用与[AI 协作流程 v0.5](https://github.com/cccccrz/ai-engineering-workflows-open/blob/b418b4849ac1a670bd5cc8a211edfa7ef2a41997/docs/collaboration-mirror.md) 一致的任务边界、唯一权威源和独立 QA。人工贡献者与 AI 辅助贡献者遵循相同标准；不要求安装新的插件、开启自动同步或授予额外权限。具体内容要求见 [贡献规范](../CONTRIBUTING.md)。通用[共享 Skill 目录](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.md)和[分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md)为项目共同规则，不依赖任何个人技能安装清单。
+本项目采用与[AI 协作流程 v0.5](https://github.com/cccccrz/ai-engineering-workflows-open/blob/b418b4849ac1a670bd5cc8a211edfa7ef2a41997/docs/collaboration-mirror.md) 一致的任务边界、唯一权威源和独立 QA。人工贡献者与 AI 辅助贡献者遵循相同标准；不要求安装新的插件、开启自动同步或授予额外权限。具体内容要求见 [贡献规范](../CONTRIBUTING.md)。通用[共享 Skill 目录](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/skills.md)和[分支生命周期](https://github.com/cccccrz/ai-engineering-workflows-open/blob/de9805658ef1ea6e9d9662399e2c7d03dd47f3df/docs/branch-lifecycle.md)为项目共同规则，不依赖任何个人技能安装清单。
 
 ## 1. 主线、候选与已发布版本
 
@@ -33,7 +33,8 @@
 - 每条固定通道同一时刻至多一个待合并 PR；一批可含多个已独立审核的任务。选择最贴近改动的通道；跨方向共享资产先由唯一整合者协调，不为每章重新开远端 branch。外部贡献者仍可使用自己的 Fork。
 - 开始下一批前核对 main、通道 HEAD、开放 PR 和未交付工作。通道干净且当前 HEAD 可达于 main 时，使用正常 fast-forward 同步到 main；若分叉，先保留成果、审查并合并主线或确认恢复方案，禁止硬重置/强推来复用。优先正常 merge commit，使通道历史可达；squash/rebase 后必须单独证明改动已等价保存，不能盲目复用。
 - 固定通道上的 PR 可以逐批重复创建，历史 PR 和提交永久可追溯；合并/实际发布、同步和记录完成后释放任务，不删除固定通道。小修、异常隔离及一次性实验才用有 owner/退出条件的临时分支；在明确已合并、无开放 PR/依赖、可恢复且获授权后回收。不得合理化堆积：每批在关闭前检查临时分支，无法删除时登记真实阻塞并安排重试。
-- 固定通道不取消独立 QA、精确 SHA、发布回读、权限边界或基于证据的旧分支清理。仓库自动删除 head 的配置若会误删固定通道，不得启用该全局设置；可对临时分支做有条件清理。
+- 固定通道不取消独立 QA、精确 SHA、发布回读、权限边界或基于证据的旧分支清理。项目是大型公开协作仓库，正式 main 只接收独立 QA 后的 PR 合并（含文档、发布记录更新）；开发可直接推固定通道，不能直接推 main 或以生产写入替代 Git 合并。
+- 2027-01-02 已实际启用 [GitHub 分支 Ruleset](https://github.com/cccccrz/elettronica-open-atlas/settings/rules)：`Protect stable and reusable branches` 状态 Active，目标 Default（main）、publish、dev/*；只启用 Restrict deletions 与 Block force pushes，无绕过名单，不限制正常提交。其后在 [General](https://github.com/cccccrz/elettronica-open-atlas/settings) 打开 Automatically delete head branches 并重新加载确认。合并临时分支前核查安全回收条件；合并固定分支后核查仍存在并正常 FF 同步。PR #50 已实际验证固定 `dev/computing` 合入、保留并同步至 main；该开关不追溯清理历史分支。GitHub 的 Require PR before merging 尚未作为服务器门禁启用，本文所述 main 仅接收 PR 是项目执行约定。
 
 **EN:** Keep `main` and `publish` plus a small, reusable set of domain lanes (signals, computing, electronics, math, UI, infrastructure), created only when needed. One open PR and one integration owner per lane; authors may prepare independent scoped patches in parallel. Merge each verified batch, then fast-forward the idle lane to main without force. Temporary branches and forks remain available for isolated changes and external contributions, and are reclaimed only after verified safe closure. Preserve QA, exact SHAs, release evidence, recovery and permissions.
 
@@ -94,7 +95,7 @@
 - 发布后核对 Pages 实际发布源、部署和候选提交，检查真实匿名访问入口、页面深链、相关交互/文件、版本或资产哈希是否匹配；不以构建请求当作上线。若主线和正式快照不同，README 如实记录。必要时以受审查的还原提交或授权部署已验证快照回退，不删除历史。
 - 保持只读派生环境单向同步到经批准的新权威 commit，不自动双向覆盖。记录完整的已批准来源 SHA → 目标 SHA、允许的文件范围、清单及哈希，先核对目标是否存在未提交修改、分叉或额外文件。仅在目标干净且同权限情况下同步；发现目标未交付修改或分叉则保留副本、停止覆盖，由维护者/指定整合者决定如何处理。记录最终状态、提交、证据及未测项，然后释放 Issue 范围；不无意义地重复拉取相同信息。
 
-- 按[分支生命周期 v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/9edb60d7978668e87b42a48ccfd6c33e7c827520/docs/branch-lifecycle.md)收尾：完成时记录基线/候选/合并/发布 SHA、关联 PR、实际清理或保留的理由、owner 和复查日期/释放条件。保留正式 Pages source、当前与至少上一可回滚验证版，保留未合并/未知/独有成果、有开放 PR/依赖及保护分支。只读盘点与独立 dry-run 可评估候选，实际删除必须获具体分支/HEAD 的明确授权并读回，禁止自动批量删除或仅凭名称判断。历史分支只读盘点不等于删除授权。
+- 按[分支生命周期 v0.4](https://github.com/cccccrz/ai-engineering-workflows-open/blob/de9805658ef1ea6e9d9662399e2c7d03dd47f3df/docs/branch-lifecycle.md)收尾：完成时记录基线/候选/合并/发布 SHA、关联 PR、实际清理或保留的理由、owner 和复查日期/释放条件。保留正式 Pages source、当前与至少上一可回滚验证版，保留未合并/未知/独有成果、有开放 PR/依赖及保护分支。只读盘点与独立 dry-run 可评估候选，实际删除必须获具体分支/HEAD 的明确授权并读回，禁止自动批量删除或仅凭名称判断。历史分支只读盘点不等于删除授权。
 
 ### PR 等待状态（与任务状态分开）
 
@@ -119,4 +120,4 @@ PR 模板同时记录一个当前等待状态、责任人、具体下一步及�
 
 当前尚未声明统一的代码/内容许可证与贡献授权条款。公共可见不意味着复制、修改、再分发已获许可。欢迎公开 Issue 提出问题和方案；代码或文档贡献及其授权条款由维护者确认后才可接收，来源不清的素材不纳入正文。一般数学事实可自主讲解，引用来源应可追溯，不复制受保护的教材段落、图或示例；贡献者自行确认其贡献权利。无需在公开 Issue、PR 或 QA 记录中披露任何私人身份信息、聊天、账号或密钥。
 
-以上是协作规约，不代表已经配置分支保护、CI、自动同步、外部 AI 工具权限或贡献许可。维护者可以在明确获准后逐步接入实际可用工具。
+以上是协作规约；仅前述 Ruleset 与自动删除设置实际核实生效，不代表已配置其他 CI、权限或贡献许可。维护者可以在明确获准后逐步接入实际可用工具。
