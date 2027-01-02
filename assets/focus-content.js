@@ -643,6 +643,18 @@ window.ATLAS_FOCUS = {
           "output": "信号量第一次: True\n信号量第二次: False\n只有通知: False\n谓词成立: True\n"
         },
         {
+          "title": "编程示例：空闲的传感器还要等吗？",
+          "language": "python",
+          "intro": "三个传感器线程分两轮汇总脉冲数。第二轮，B 收到一次读数 0，C 没有采样任务。先让 C 照常报到，再让它提前退出，观察 A 和 B 能否交出第二轮结果。将代码保存为 sensors.py，用 Python 3.12 标准库运行 python3 sensors.py。",
+          "code": "from threading import Barrier, BrokenBarrierError, Thread\n\ndef collect(skip_idle):\n    gate = Barrier(3, timeout=2)\n    data = [([2, 4], [3]), ([5], [0]), ([1, 7], [])]\n    logs = [[], [], []]  # 每个传感器只写自己的记录\n\n    def sensor(batches, log):\n        for batch in batches:\n            if not batch and skip_idle:\n                log.append(\"缺席\")\n                return\n            total = sum(batch) if batch else \"空闲\"\n            try:\n                gate.wait()  # 两轮共用同一个屏障\n            except BrokenBarrierError:\n                log.append(\"屏障破坏\")\n                return\n            log.append(total)  # 通过后才记入本轮结果\n\n    workers = [Thread(target=sensor, args=(batches, log))\n               for batches, log in zip(data, logs)]\n    for worker in workers:\n        worker.start()\n    for worker in workers:\n        worker.join()\n    print(\"broken =\", gate.broken)\n    for name, log in zip(\"ABC\", logs):\n        print(name, *log)\n\ncollect(skip_idle=False)\ncollect(skip_idle=True)\n",
+          "explanation": [
+            "每次调用 collect 都新建一个三方屏障。第一次实验中，B 的 [0] 是有效数据，C 的 [] 表示空闲。两者都调用 wait()，三方到齐后，第二轮的 3、0 和“空闲”才写入记录。",
+            "第二次实验中，C 在第一轮通过后退出。第二轮只有 A 和 B 报到。一方等待超时会破坏屏障，另一方无论已在等待还是随后才到，都会遇到 BrokenBarrierError。两者都放弃本轮结果并退出。",
+            "主线程用 join() 等所有线程结束，再按传感器名称打印两轮记录。行序不表示到达顺序。示例假定正常汇合都能在 2 秒内完成，机器负载过高也可能触发超时。"
+          ],
+          "output": "broken = False\nA 6 3\nB 5 0\nC 8 空闲\nbroken = True\nA 6 屏障破坏\nB 5 屏障破坏\nC 8 缺席\n"
+        },
+        {
           "title": "编程示例：子进程退出后，什么留给了父进程",
           "language": "c",
           "intro": "在支持进程共享信号量的 Linux 上，将代码保存为 shared.c，用 gcc -std=c11 -Wall -Wextra -pthread shared.c -o shared 编译，运行 ./shared。先预测父进程能否同时看到变量的修改和新增的许可。",
