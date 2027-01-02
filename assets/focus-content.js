@@ -1899,6 +1899,11 @@ window.ATLAS_FOCUS = {
               "number": "01.03.03",
               "title": "显式转换与输入验证",
               "body": "**类型转换**（Type conversion）按目标类型的规则处理原值，例如 int(\"27\") 得到整数 27，str(27) 得到字符串 \"27\"；int(\"27.5\") 引发 ValueError。int(-3.9) 截去小数部分得到 -3，不是向下取整；浮点二进制表示也可能使某些十进制小数无法精确保存。字符串是否为空与文本所表达的逻辑值不同：bool(\"False\") 为 True，因为这是非空字符串。采集数据时应先解析、再验证范围和单位；不能仅凭解析成功就认为输入符合业务约束。"
+            },
+            {
+              "number": "01.03.04",
+              "title": "Python 的基本内置类型与名称绑定",
+              "body": "Python 的值都是对象，对象有类型、值及身份。入门时常把 int（整数）、float（浮点数）、complex（复数）、bool（布尔值）和 str（字符串）称为基本或 primitive types；这不是语言中独立于对象的正式分类。None 是表示缺失值的唯一 NoneType 实例。Python 没有内置 char 类型，单个字符也是长度为 1 的 str；内置 int 不是固定 int8、int32 或 int64，而是支持任意精度、受可用内存限制。列表、元组、字典和集合也是内置对象类型。赋值执行时，名称绑定（name binding）到求得的对象。再次赋值可让同一名称指向另一类型的对象，不是把原对象的类型改变，也不是自动把一个值转换成另一类型。例如 sample = 12、saved = sample、sample = \"12\"，sample 现在绑定字符串，saved 仍绑定整数。type(sample) 和 type(saved) 可观察当前类型。这里的动态绑定是运行时名称重新绑定，不等同于面向对象的方法动态派发。"
             }
           ],
           "example": "不用执行程序，判断 2 + 0.5、\"2\" + \"3\"、int(\"2\") + 3、2 + \"3\"、bool(\"0\") 的行为。",
@@ -1910,6 +1915,10 @@ window.ATLAS_FOCUS = {
             {
               "prompt": "一个 12 位无符号 ADC 接收文本 \"4096\" 与 \"3.5\"。两者执行 int 后是否可以直接存入采样码？",
               "solution": "int(\"4096\") 可解析，但 12 位最大编码为 \\(2^{12}-1=4095\\)，故越界；int(\"3.5\") 本身引发 ValueError。两种失败原因不同。"
+            },
+            {
+              "prompt": "依次执行 sample = 12、saved = sample、sample = \"12\"。type(sample).__name__、type(saved).__name__ 分别是什么？saved 的值变了吗？若执行 saved + sample 又怎样？",
+              "solution": "分别是 'str'、'int'。saved 仍等于整数 12；重新绑定 sample 并未改变原整数对象。saved + sample 引发 TypeError；如果确实要做数值加法，先显式执行 saved + int(sample)，结果为 24。"
             }
           ],
           "mistake": "动态类型不等于任意类型可以混合运算；注解也不自动执行输入校验。"
