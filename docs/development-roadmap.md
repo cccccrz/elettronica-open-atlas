@@ -13,6 +13,12 @@
 | 7 | 模拟电子 / Analog electronics | 偏置、小信号放大、差分级、运算放大器、反馈、频率响应、滤波及噪声。 |
 | 8 | 微电子 / Microelectronics | 半导体器件物理、工艺、模拟/数字集成电路、综合、物理设计与 STA、可靠性。 |
 
+## 当前执行重点 / Current execution focus
+
+当前新任务仅聚焦信号与系统、信号处理（统计信号处理与 DSP）和实时系统与自动化（Python、OS）。既已认领的其他方向任务按原范围完成审核与发布，不中断或扩大；之后暂不新开其他方向。八项长期路线保留，待维护者调整当前重点后再恢复。数学按上述当前方向的实际依赖补充。
+
+Current new tasks focus only on signals and systems, signal processing (statistical signal processing and DSP), and real-time systems and automation (Python and operating systems). Finish and review already-started work in other areas, without expanding it; defer new work elsewhere until the maintainer changes the current focus. The eight long-term priorities above remain unchanged.
+
 ## 调度和验收 / Scheduling and acceptance
 
 1. 先查各方向的实际规划与已验收知识点；优先解决高优先级未建章节、明显理解缺口及被指出的质量问题，而不是为提高数量重复写已有内容。
