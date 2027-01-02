@@ -46,6 +46,10 @@
    const before=[...work];work=work.map((v,j)=>v+allocation[i][j]);done[i]=true;history.push({i,before,after:[...work]});
    const s=state();message=s==="safe"?"全部进程已模拟完成，这是一条安全序列。":s==="unsafe"?"仍有未完成进程，但无一满足 Need ≤ Work；本状态不安全，不等于已经死锁。":`P${i} 已模拟完成，回收其初始 Allocation；继续尝试。`;render();}
   safeBtn.addEventListener("click",()=>init("safe"));unsafeBtn.addEventListener("click",()=>init("unsafe"));reset.addEventListener("click",()=>init(preset));buttons.forEach((b,i)=>b.addEventListener("click",()=>step(i)));
-  box.append(title,intro,controls,formula,table,legend,panel,choices,msg,hist,note);init("safe");return box;
+  box.append(title,intro,controls,formula,table,legend,panel,choices,msg,hist,note);init("safe");
+  if(!window.ATLAS_DEADLOCK_COMPARISON)return box;
+  const pair=document.createDocumentFragment();
+  pair.append(box,window.ATLAS_DEADLOCK_COMPARISON());
+  return pair;
  };
 })();
