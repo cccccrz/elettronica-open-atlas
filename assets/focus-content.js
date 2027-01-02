@@ -1601,12 +1601,21 @@ window.ATLAS_FOCUS = {
               "number": "02.02.03",
               "title": "多态不必依赖共同父类",
               "body": "Python 常根据对象实际支持的操作使用它（Duck typing）：只要两个对象均符合约定的 push、pop 等行为，调用代码就能同时处理它们，即使没有共同的显式用户定义基类。多态关注统一调用方式与不同实现，继承关注类之间的结构复用关系。可以通过抽象接口与测试使行为约定清楚，而不是仅从类型名做判断。章末两个栈实现将演示这一点。"
+            },
+            {
+              "number": "02.02.04",
+              "title": "Python 实例方法绑定与 super()",
+              "body": "在 Python 的普通实例方法中，实例访问方法（例如 counter.read）会得到绑定方法（bound method），携带原实例；调用 counter.read() 时 Python 自动把 counter 作为第一个参数 self 传入。若直接通过类调用同一个普通函数，则写 Counter.read(counter)。self 只是约定的参数名，不是关键字。特别地，super() 返回一个代理对象，按方法解析顺序（MRO）在当前类之后继续查找属性；它不是创建一个父类实例。单继承中，子类构造器通常用 super().__init__(...) 复用基类初始化，self 已绑定，不重复传入。注意括号：super 是类型，super() 才是在合适上下文中创建代理；若子类自行定义 __init__，基类的 __init__ 不会因此自动执行。"
             }
           ],
           "examples": [
             {
               "prompt": "两个不相关类均提供 area()，且都返回几何面积。函数 total_area(objects) 依次调用各对象的 area() 并求和。这体现了哪种性质？如果其中一个 area() 改为返回周长，调用还能否正确？",
               "solution": "在共享面积行为契约时，同一调用适用于不同对象，是多态；两类不需要通过继承产生关系。返回周长即破坏契约，即便方法名仍相同，求和结果也不再代表总面积。"
+            },
+            {
+              "prompt": "简单计数类 Counter 的构造器接受 start，方法 read 返回 self.value。子类 StepCounter 在 __init__(self, start, step) 中执行 super().__init__(start)，然后保存 self.step。实例 c = StepCounter(4, 2)，执行 c.read() 和 Counter.read(c) 分别得到什么？若漏掉基类初始化且没有其他代码创建 value，会怎样？",
+              "solution": "两个调用都返回 4。前者自动绑定 c，后者显式传入 c。遗漏基类初始化且 value 未建立时，read 读取 self.value 会触发 AttributeError。super() 不改变 c 的身份，也没有新建一个 Counter 实例。"
             }
           ],
           "example": "两个不相关类均提供 area()，且都返回几何面积。函数 total_area(objects) 依次调用各对象的 area() 并求和。这体现了哪种性质？如果其中一个 area() 改为返回周长，调用还能否正确？",
