@@ -8,7 +8,7 @@
 | 搜索 ATL-01/02 | 首页搜索→`#overview`、目录搜索 | `#portal-query`, `#query`, `#tree-query`, `#results .card`, `#empty`; 中文、英文、公式或相关标题；空查询/无结果、清除；可用键盘 |
 | 学科树 ATL-02 | `#domain/electronics`, `#field/stat-signal`, `#chapter/signal-systems-time-convolution` | `#categories`, `#tree-scroll`, `#expand-tree`, `#collapse-tree`, `#nav-toggle`; active/expanded 状态、返回、刷新；移动端打开/关闭不改变目标路由 |
 | 章/节/小标题 ATL-02/04 | `#chapter/signal-systems-time-convolution/section/signal-systems-time-convolution-discrete-convolution/subtopic/03.02.01` | `.subsection-written`, `.subsection-current`, `.subtopic-current`；原文、号、focus/滚动目标唯一，题解折叠；返回旧 `#topic/convolution`, `#topic/adc`, `#topic/lti` |
-| Reader/dev ATL-03 | 普通链接；`index.html?mode=dev#overview`；选取当前账本确认为 planned 的 canonical ID（例如仍待建时 `#topic/calculus-series-sequence`） | reader 不展示待建内容（待建路由回 overview）；dev 保留规划标记，`#topic-count`, `#plan-count` 与独立 ledger 计数；别名只作为关联入口 |
+| Reader/dev ATL-03 | 普通链接；`index.html?mode=dev#overview`；选取当前账本确认为 planned 的 canonical ID（例如仍待建时 `#topic/vector-calculus-geometry-coordinates`） | reader 不展示待建内容（待建路由回 overview）；dev 保留规划标记，`#topic-count`, `#plan-count` 与独立 ledger 计数；别名只作为关联入口 |
 | 数学与图 ATL-04 | 目标章与小标题 | `#reader math`, `.math-fallback`, `.math-display`, `.figure svg`；数学符号/界限实际重算、无原始控制符泄露及全页横溢、窄屏字体/对比/不裁切、不遮挡；不只看元素存在 |
 | 折叠算例/编程 ATL-04/05 | 目标章的 `details.chapter-example`；`#chapter/parallel-threads` | 默认题解收起、实际展开；`.chapter-code-example`、`.chapter-code-source code`、`.chapter-code-output` 完整显示，长行局部滚动，实际编译器/解释器运行真实示例 |
 | 实验 ATL-05 | `#learning-start` 相位示例，`#chapter/probability-families` 分布例 | `#hero-phase`、`#hero-phase-value` 实际参数与数值/图变化、边界及复位；分布参数、函数及结果独立复算，故障需明确异常处理 |
