@@ -637,6 +637,18 @@ window.ATLAS_FOCUS = {
             "这是 Python threading API 的示意。上一个 C 示例使用 POSIX pthread_mutex/pthread_cond 接口，具体函数名称和超时返回约定不同，但保护共享状态、重新检查谓词的原理一致。"
           ],
           "output": "信号量第一次: True\n信号量第二次: False\n只有通知: False\n谓词成立: True\n"
+        },
+        {
+          "title": "编程示例：子进程退出后，什么留给了父进程",
+          "language": "c",
+          "intro": "在支持进程共享信号量的 Linux 上，将代码保存为 shared.c，用 gcc -std=c11 -Wall -Wextra -pthread shared.c -o shared 编译，运行 ./shared。先预测父进程能否同时看到变量的修改和新增的许可。",
+          "code": "#define _GNU_SOURCE\n#include <errno.h>\n#include <semaphore.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <sys/wait.h>\n#include <unistd.h>\n\nint main(void) {\n    int local = 0, status, ok = 0;\n    sem_t *event = mmap(NULL, sizeof *event, PROT_READ | PROT_WRITE,\n                        MAP_SHARED | MAP_ANONYMOUS, -1, 0);\n    if (event == MAP_FAILED) { perror(\"mmap\"); return 1; }\n    if (sem_init(event, 1, 0) == -1) {\n        perror(\"sem_init\");\n        munmap(event, sizeof *event);\n        return 1;\n    }\n\n    pid_t child = fork();\n    if (child == 0) {\n        local = 1;  // 只修改子进程的副本\n        _exit(sem_post(event) == 0 ? 0 : 1);\n    }\n    if (child < 0) {\n        perror(\"fork\");\n    } else {\n        // 先确认子进程已退出，再检查留下的许可\n        while (waitpid(child, &status, 0) == -1) {\n            if (errno == EINTR) continue;\n            perror(\"waitpid\");\n            return 1;  // 未确认子进程状态，避免提前销毁\n        }\n        if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {\n            if (sem_trywait(event) == 0) {\n                printf(\"local=%d, permit taken\\n\", local);\n                ok = 1;\n            } else perror(\"sem_trywait\");\n        } else fputs(\"child failed\\n\", stderr);\n    }\n    if (sem_destroy(event) == -1) { perror(\"sem_destroy\"); ok = 0; }\n    if (munmap(event, sizeof *event) == -1) { perror(\"munmap\"); ok = 0; }\n    return !ok;\n}",
+          "explanation": [
+            "fork 前创建共享映射。MAP_ANONYMOUS 表示无需文件作后端，MAP_SHARED 让父子共享其中的存储。sem_init 的第二个参数允许跨进程使用，初值为零。仅修改这个参数无法把普通私有变量变成共享存储。",
+            "子进程把自己的 local 改成 1，向共享对象投放一个许可，然后退出。父进程用 waitpid 确认子进程成功结束，排除检查过早的可能。父进程的 local 仍为 0。",
+            "sem_trywait 不阻塞。初始零个许可，子进程增加一个，父进程取走一个后又回到零。若在成功分支立刻再取一次，无其他投放时会失败并设置 errno 为 EAGAIN。这里用退出状态确认投放成功，许可本身不携带变量值。"
+          ],
+          "output": "local=0, permit taken"
         }
       ]
     },
