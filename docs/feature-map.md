@@ -12,6 +12,7 @@
 | 数学与图 ATL-04 | 目标章与小标题 | `#reader math`, `.math-fallback`, `.math-display`, `.figure svg`；数学符号/界限实际重算、无原始控制符泄露及全页横溢、窄屏字体/对比/不裁切、不遮挡；不只看元素存在 |
 | 折叠算例/编程 ATL-04/05 | 目标章的 `details.chapter-example`；`#chapter/parallel-threads` | 默认题解收起、实际展开；`.chapter-code-example`、`.chapter-code-source code`、`.chapter-code-output` 完整显示，长行局部滚动，实际编译器/解释器运行真实示例 |
 | 实验 ATL-05 | `#learning-start` 相位示例，`#chapter/probability-families` 分布例 | `#hero-phase`、`#hero-phase-value` 实际参数与数值/图变化、边界及复位；分布参数、函数及结果独立复算，故障需明确异常处理 |
+| 连续卷积重叠实验 ATL-05 | `#chapter/signal-systems-time-convolution/section/signal-systems-time-convolution-continuous-convolution` | `[data-demo="continuous-convolution"]` 唯一实例；时间滑块 −1…3 s、默认和复位0.5 s；边界0/2输出0、峰值1输出1；阴影、交点、三角形输出及数值同步，键盘/触摸、固定布局、章内深链接和已有实验回归。实际物理手机及屏幕阅读器仍待测试。 |
 | 离线/开放 ATL-06 | 解压确切提交→本地打开 `index.html`; 共建入口 | 离线真实浏览器不产生必要外部资源请求；只读文档/原始公开引用合法，读者无需账户，贡献链接存在 |
 | 发布 ATL-07/08 | Git `main`、`publish`、Actions及公开URL | 精确 approved SHA、普通FF、实际成功部署、匿名 index/运行资源哈希、主要新旧深链；历史引用保留。任务结束给出 owner、merge/release、保留或已验证清理理由 |
 
